@@ -1,0 +1,144 @@
+import "server-only";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { join } from "node:path";
+
+// Read-only access to data/quran.db (built by `npm run data`). Used at build time to prerender pages.
+
+export interface Surah {
+  id: number;
+  name_ar: string;
+  name_translit: string;
+  name_en: string;
+  revelation_type: "Meccan" | "Medinan";
+  revelation_order: number;
+  ayah_count: number;
+  rukus: number;
+  basmala: string | null;
+}
+
+export interface Ayah {
+  id: number;
+  surah: number;
+  ayah: number;
+  text_uthmani: string;
+  text_simple: string;
+  juz: number;
+  hizb_quarter: number;
+  page: number;
+  manzil: number;
+  sajda: "recommended" | "obligatory" | null;
+}
+
+export interface TafsirEntry {
+  source_id: string;
+  title: string;
+  author: string;
+  ayah_from: number;
+  ayah_to: number;
+  html: string;
+}
+
+export interface WaqfType {
+  key: string;
+  code: string;
+  symbol: string;
+  name: string;
+  rule: string;
+}
+
+export interface WaqfMark {
+  word_index: number;
+  type: string;
+}
+
+export interface Source {
+  id: string;
+  kind: string;
+  title: string;
+  author: string | null;
+  author_death_hijri: number | null;
+  description: string | null;
+  license: string | null;
+  url: string | null;
+  notice: string | null;
+}
+
+let db: DatabaseSync | undefined;
+const statements = new Map<string, StatementSync>();
+
+function stmt(sql: string): StatementSync {
+  db ??= new DatabaseSync(join(process.cwd(), "data", "quran.db"), { readOnly: true });
+  let s = statements.get(sql);
+  if (!s) {
+    s = db.prepare(sql);
+    statements.set(sql, s);
+  }
+  return s;
+}
+
+const rows = <T>(sql: string, ...params: (string | number)[]) =>
+  stmt(sql).all(...params) as unknown as T[];
+const row = <T>(sql: string, ...params: (string | number)[]) =>
+  stmt(sql).get(...params) as unknown as T | undefined;
+
+export const getSurahs = () => rows<Surah>("SELECT * FROM surahs ORDER BY id");
+
+export const getSurah = (id: number) => row<Surah>("SELECT * FROM surahs WHERE id = ?", id);
+
+export const getAyahsOfSurah = (surah: number) =>
+  rows<Ayah>("SELECT * FROM ayahs WHERE surah = ? ORDER BY ayah", surah);
+
+export const getAyah = (surah: number, ayah: number) =>
+  row<Ayah>("SELECT * FROM ayahs WHERE surah = ? AND ayah = ?", surah, ayah);
+
+export const getAyahsOfJuz = (juz: number) =>
+  rows<Ayah>("SELECT * FROM ayahs WHERE juz = ? ORDER BY id", juz);
+
+export const getJuzStarts = () =>
+  rows<{ juz: number; surah: number; ayah: number }>(
+    "SELECT juz, surah, ayah FROM ayahs WHERE id IN (SELECT min(id) FROM ayahs GROUP BY juz) ORDER BY juz",
+  );
+
+export const getTafsirsForAyah = (surah: number, ayah: number) =>
+  rows<TafsirEntry>(
+    `SELECT e.source_id, s.title, s.author, e.ayah_from, e.ayah_to, e.html
+     FROM tafsir_entries e JOIN sources s ON s.id = e.source_id
+     WHERE e.surah = ? AND ? BETWEEN e.ayah_from AND e.ayah_to
+     ORDER BY s.rowid`,
+    surah,
+    ayah,
+  );
+
+export const getWaqfTypes = () => rows<WaqfType>("SELECT * FROM waqf_types");
+
+export const getWaqfMarks = (ayahId: number) =>
+  rows<WaqfMark>(
+    "SELECT word_index, type FROM waqf_marks WHERE ayah_id = ? ORDER BY word_index",
+    ayahId,
+  );
+
+export const getSources = () => rows<Source>("SELECT * FROM sources ORDER BY rowid");
+
+/** Waqf types keyed by their mark character, for rendering. */
+export const getWaqfTypeMap = () => new Map(getWaqfTypes().map((w) => [w.code, w]));
+
+export const getAyahsOfPage = (page: number) =>
+  rows<Ayah>("SELECT * FROM ayahs WHERE page = ? ORDER BY id", page);
+
+/** Compact data for client-side search: surah names/counts and every ayah's simple text. */
+export function getSearchIndex() {
+  const surahs = getSurahs();
+  const texts = rows<{ text_simple: string }>("SELECT text_simple FROM ayahs ORDER BY id").map((r) =>
+    // Drop standalone pause/hizb/sajda marks: only letters and spaces remain.
+    r.text_simple
+      .split(" ")
+      .filter((w) => w && !/^[ۖ-ۭ]+$/.test(w))
+      .join(" "),
+  );
+  return {
+    names: surahs.map((s) => s.name_ar),
+    counts: surahs.map((s) => s.ayah_count),
+    texts,
+  };
+}
+export type SearchIndex = ReturnType<typeof getSearchIndex>;

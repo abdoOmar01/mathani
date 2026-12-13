@@ -1,0 +1,91 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { arNum } from "@/lib/quran-text";
+import {
+  SCALE_MAX,
+  SCALE_MIN,
+  SETTINGS_KEY,
+  applySettings,
+  parseSettings,
+  readPref,
+  subscribePrefs,
+  writePref,
+  type Settings,
+  type Theme,
+} from "@/lib/prefs";
+
+const THEMES: [Theme, string][] = [
+  ["system", "تلقائي"],
+  ["light", "فاتح"],
+  ["dark", "داكن"],
+];
+
+/** Reader settings (theme, Quran text size) in a popover in the header. */
+export function SettingsMenu() {
+  const raw = useSyncExternalStore(subscribePrefs, () => readPref(SETTINGS_KEY), () => null);
+  const settings = parseSettings(raw);
+
+  const update = (patch: Partial<Settings>) => {
+    const next = { ...settings, ...patch };
+    next.scale = Math.round(Math.min(SCALE_MAX, Math.max(SCALE_MIN, next.scale)) * 10) / 10;
+    applySettings(next);
+    writePref(SETTINGS_KEY, JSON.stringify(next));
+  };
+
+  const btn = "size-9 grid place-items-center rounded-lg border border-border hover:border-accent disabled:opacity-40";
+
+  return (
+    <>
+      <button
+        popoverTarget="reader-settings"
+        aria-label="إعدادات القراءة"
+        title="إعدادات القراءة"
+        className="size-9 grid place-items-center rounded-lg text-muted hover:text-foreground hover:bg-accent-soft"
+      >
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" strokeLinecap="round" />
+          <circle cx="16" cy="7" r="2" />
+          <circle cx="10" cy="17" r="2" />
+        </svg>
+      </button>
+      <div
+        id="reader-settings"
+        popover="auto"
+        className="settings-popover m-0 w-72 rounded-2xl border border-border bg-surface text-foreground p-4 shadow-xl space-y-4"
+      >
+        <div>
+          <p className="text-sm font-bold mb-2">حجم خط المصحف</p>
+          <div className="flex items-center gap-3">
+            <button className={btn} onClick={() => update({ scale: settings.scale - 0.1 })} disabled={settings.scale <= SCALE_MIN} aria-label="تصغير الخط">
+              −
+            </button>
+            <span className="flex-1 text-center quran text-2xl leading-normal" style={{ fontSize: `calc(1.5rem * ${settings.scale})` }}>
+              بِسْمِ ٱللَّهِ
+            </span>
+            <button className={btn} onClick={() => update({ scale: settings.scale + 0.1 })} disabled={settings.scale >= SCALE_MAX} aria-label="تكبير الخط">
+              +
+            </button>
+          </div>
+          <p className="text-xs text-muted text-center mt-1">{arNum(Math.round(settings.scale * 100))}٪</p>
+        </div>
+        <div>
+          <p className="text-sm font-bold mb-2">المظهر</p>
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-background p-1" role="radiogroup" aria-label="المظهر">
+            {THEMES.map(([value, label]) => (
+              <button
+                key={value}
+                role="radio"
+                aria-checked={settings.theme === value}
+                onClick={() => update({ theme: value })}
+                className={`rounded-lg py-1.5 text-sm ${settings.theme === value ? "bg-surface shadow font-bold" : "text-muted"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

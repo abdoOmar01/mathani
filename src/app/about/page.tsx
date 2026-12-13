@@ -1,0 +1,83 @@
+import type { Metadata } from "next";
+import { getSources, getWaqfTypes } from "@/lib/db";
+
+export const metadata: Metadata = { title: "المصادر والتراخيص" };
+
+const KIND_LABEL: Record<string, string> = {
+  quran_text: "نص القرآن",
+  metadata: "بيانات المصحف",
+  tafsir: "التفسير",
+};
+
+export default function AboutPage() {
+  const sources = getSources();
+  const waqfTypes = getWaqfTypes();
+  return (
+    <article className="space-y-8 text-sm leading-7">
+      <header>
+        <h1 className="text-2xl font-bold mb-2">المصادر والتراخيص</h1>
+        <p className="text-muted">
+          كل معلومة في هذا التطبيق منسوبة إلى مصدرها. هذه هي المصادر المستخدمة حاليًا.
+        </p>
+      </header>
+
+      <section>
+        <ul className="space-y-3">
+          {sources.map((s) => (
+            <li key={s.id} className="rounded-xl border border-border bg-surface px-4 py-3">
+              <span className="text-xs text-accent">{KIND_LABEL[s.kind] ?? s.kind}</span>
+              <h2 className="font-bold">{s.title}</h2>
+              {s.author && (
+                <p className="text-muted">
+                  {s.author}
+                  {s.author_death_hijri && ` (ت ${s.author_death_hijri}هـ)`}
+                </p>
+              )}
+              {s.description && <p>{s.description}</p>}
+              <p className="text-xs text-muted">
+                {s.license}
+                {s.url && (
+                  <>
+                    {" · "}
+                    <a href={s.url} className="underline" dir="ltr">
+                      {s.url}
+                    </a>
+                  </>
+                )}
+              </p>
+              {s.notice && (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-xs text-muted">نص الترخيص</summary>
+                  <pre dir="ltr" className="mt-2 text-[11px] leading-5 whitespace-pre-wrap text-left text-muted">
+                    {s.notice}
+                  </pre>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted mt-3">
+          يعرض التطبيق البسملة في أول كل سورة عنوانًا غير مرقّم كما في المصحف المطبوع، دون أي تغيير في نص
+          الآيات.
+        </p>
+      </section>
+
+      <section>
+        <h2 className="text-lg font-bold mb-2">علامات الوقف</h2>
+        <ul className="grid sm:grid-cols-2 gap-2">
+          {waqfTypes.map((w) => (
+            <li key={w.key} className="flex gap-3 items-center rounded-xl border border-border bg-surface px-4 py-2">
+              <span className="grid place-items-center min-w-12 h-12 px-2 shrink-0 rounded-xl bg-accent-soft text-accent text-xl font-bold">
+                {w.symbol}
+              </span>
+              <span>
+                <strong>{w.name}</strong>
+                <span className="block text-muted">{w.rule}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </article>
+  );
+}

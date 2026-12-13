@@ -1,0 +1,210 @@
+@import "tailwindcss";
+
+/* Theme: follows the system unless the reader picks one (html[data-theme], see SettingsMenu). */
+:root {
+  color-scheme: light;
+  --background: #fbf8f1;
+  --surface: #ffffff;
+  --foreground: #1f2421;
+  --muted: #6b6f68;
+  --border: #e6dfcf;
+  --accent: #0f6b4f;
+  --accent-soft: #e3f1ea;
+  --gold: #a87a1d;
+  --warn: #b4372f;
+  --t-blue: #1d5fa8;
+  --t-red: #a8322b;
+  --t-brown: #8a5a20;
+  --quran-scale: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #121513;
+    --surface: #1a1e1b;
+    --foreground: #e9e6dd;
+    --muted: #9aa097;
+    --border: #2b312d;
+    --accent: #5cc49b;
+    --accent-soft: #1d2e26;
+    --gold: #d9b25a;
+    --warn: #f08a80;
+    --t-blue: #8db8ea;
+    --t-red: #ec948c;
+    --t-brown: #d9ad72;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #121513;
+  --surface: #1a1e1b;
+  --foreground: #e9e6dd;
+  --muted: #9aa097;
+  --border: #2b312d;
+  --accent: #5cc49b;
+  --accent-soft: #1d2e26;
+  --gold: #d9b25a;
+  --warn: #f08a80;
+  --t-blue: #8db8ea;
+  --t-red: #ec948c;
+  --t-brown: #d9ad72;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-gold: var(--gold);
+  --font-sans: var(--font-naskh);
+  --font-quran: var(--font-amiri-quran);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* ---------- Quran text ---------- */
+.quran {
+  font-family: var(--font-amiri-quran), serif;
+  line-height: 2.6;
+  word-spacing: 0.08em;
+}
+
+/* Sizes scale with the reader's setting (--quran-scale). */
+.q-row {
+  font-size: calc(1.75rem * var(--quran-scale));
+}
+.q-hero {
+  font-size: calc(2rem * var(--quran-scale));
+}
+.q-page {
+  font-size: calc(1.6rem * var(--quran-scale));
+}
+.q-basmala {
+  font-size: calc(1.75rem * var(--quran-scale));
+}
+@media (min-width: 640px) {
+  .q-row {
+    font-size: calc(2rem * var(--quran-scale));
+  }
+  .q-hero {
+    font-size: calc(2.4rem * var(--quran-scale));
+  }
+  .q-page {
+    font-size: calc(1.9rem * var(--quran-scale));
+  }
+  .q-basmala {
+    font-size: calc(2rem * var(--quran-scale));
+  }
+}
+
+.ayah-end {
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+/* Long surahs: let the browser skip layout/paint of rows that are off screen. */
+.ayah-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 10rem;
+}
+
+/* Pause marks with an explanation on hover / focus (tap on touch screens). */
+.waqf {
+  position: relative;
+  color: var(--accent);
+  cursor: help;
+  border-radius: 0.25rem;
+  outline: none;
+}
+.waqf:hover,
+.waqf:focus-visible,
+.waqf:focus {
+  background: var(--accent-soft);
+}
+/* The tooltip text per mark type is emitted by <WaqfDefinitions>. */
+.waqf::after {
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  right: 50%;
+  transform: translateX(50%);
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--foreground);
+  color: var(--background);
+  font-family: var(--font-naskh), sans-serif;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  white-space: normal;
+  text-align: right;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms;
+  z-index: 20;
+}
+.waqf:hover::after,
+.waqf:focus::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+.waqf-lazim,
+.waqf-mamnu {
+  color: var(--warn);
+}
+
+/* Copy/share feedback (set by AyahActionsHandler). */
+.ayah-action[data-done]::after {
+  content: " ✓";
+  color: var(--accent);
+}
+
+/* Reader settings popover, under the header's settings button (left end in RTL). */
+.settings-popover {
+  position: fixed;
+  inset: 3.75rem auto auto 1rem;
+}
+@media (min-width: 56rem) {
+  .settings-popover {
+    left: calc((100vw - 56rem) / 2 + 1rem);
+  }
+}
+
+/* ---------- Tafsir HTML (sanitized in pipeline/build-db.ts) ---------- */
+.tafsir {
+  line-height: 2.1;
+  font-size: 1.05rem;
+}
+.tafsir p {
+  margin-bottom: 0.9em;
+}
+.tafsir .qpc-hafs {
+  font-family: var(--font-amiri-quran), serif;
+  color: var(--accent);
+}
+.tafsir .reference {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.tafsir .blue {
+  color: var(--t-blue);
+}
+.tafsir .red {
+  color: var(--t-red);
+}
+.tafsir .brown {
+  color: var(--t-brown);
+}
+.tafsir .green {
+  color: var(--accent);
+}
