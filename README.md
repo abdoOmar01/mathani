@@ -4,21 +4,30 @@ A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah
 
 ## Quick start
 
-```bash
-npm install
-npm run data     # download sources → build data/quran.db → run sanity checks
-npm run dev      # http://localhost:3000
-npm run build    # prerenders ~7,100 pages (~2.5 min); runs `npm run data` first if the DB is missing
-npm start
-```
+1. Create a project in the [Quran Foundation Developer Console](https://dev-console.quran.foundation/projects)
+   (production content read access is granted immediately) and copy its credentials:
+   ```bash
+   cp .env.example .env.local   # then fill in QF_CLIENT_ID and QF_CLIENT_SECRET
+   ```
+2. Build and run:
+   ```bash
+   npm install
+   npm run data     # Tanzil download → Content Sync → build data/quran.db → sanity checks
+   npm run dev      # http://localhost:3000
+   npm run build    # always syncs first (prebuild), then prerenders ~7,100 pages
+   npm start
+   npm test         # sync client + database build tests (mock API, no credentials needed)
+   ```
 
-Requires Node 24+ (uses the built-in `node:sqlite` and native TypeScript for the pipeline).
+Requires Node 24.2+ (built-in `node:sqlite`, native TypeScript, `import.meta.main`).
+`npm run data:qf-list` prints the Arabic tafsir ids your credentials can see.
 
 ## How it works
 
 ```
-pipeline/download.ts  → data/raw/            Tanzil text + metadata, 3 tafsirs from the Quran.com API (cached)
-pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite
+pipeline/download.ts  → data/raw/            Tanzil text + metadata (cached)
+pipeline/qf-sync.ts   → data/qf-sync/        3 tafsirs via Quran Foundation Content Sync (bootstrap, then deltas)
+pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
 pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks…
 src/app/**                                   Next.js pages read the DB at build time (no runtime backend)
 ```
@@ -50,10 +59,30 @@ Routes: `/` (surahs, juz, continue reading), `/surah/[n]`, `/surah/[n]/[ayah]` (
 ## Sources
 
 - **Quran text & metadata:** [Tanzil](https://tanzil.net) (CC BY 3.0, verbatim). The basmala Tanzil prefixes to verse 1 is shown as an un-numbered surah heading; the verse text is otherwise unchanged.
-- **Tafsir:** al-Muyassar, al-Sa'di, Ibn Kathir via the public [Quran.com API v4](https://api.quran.com/api/v4). HTML is reduced to an allowlist (`p`, `span`, `br` + a few classes) at build time.
+- **Tafsir:** al-Muyassar, al-Sa'di, Ibn Kathir from the [Quran Foundation](https://quran.foundation) via
+  [Content Sync](https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/). HTML is reduced
+  to an allowlist (`p`, `span`, `br` + a few classes) at build time.
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
 
-Before a public launch, review the Quran Foundation API terms (they now offer an authenticated API) and each tafsir edition's license.
+## Quran Foundation terms: what this project does to comply
+
+The [Developer Terms](https://api-docs.quran.foundation/legal/developer-terms/) allow storing their content
+only through Content Sync, refreshed at least every 7 days; a website built once and never re-synced is a
+forbidden "build-time bundle". So:
+
+- **Every build syncs first** (`prebuild` → `npm run data`), and `build-db` refuses a copy older than 7 days
+  (`QF_ALLOW_STALE=1` overrides it for local experiments only; never deploy such a build).
+- **Rebuild at least weekly.** `.github/workflows/refresh-content.yml` calls your host's deploy hook every
+  3 days. Set the repository secret `DEPLOY_HOOK_URL`, and `QF_CLIENT_ID` / `QF_CLIENT_SECRET` on the host.
+  GitHub emails you when a scheduled run fails: fix it before 7 days pass.
+- **Device copies expire.** The service worker drops cached pages older than 7 days whenever the network is
+  reachable (offline, the last copy keeps working, which the terms allow).
+- **No content in git.** `data/` is ignored; the terms count their content in a source repository as
+  redistribution.
+- **Attribution** to the Quran Foundation in the footer and on `/about`, with each tafsir's last sync date.
+
+Still open before a public launch: confirm the setup with the Quran Foundation (developers@quran.com) and the
+rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex).
 
 ## Roadmap
 
