@@ -1,0 +1,28 @@
+# Quran Foundation terms: a website may serve their content only if it is refreshed through
+# Content Sync at least every 7 days. Each deploy syncs before building (npm "prebuild"), so this
+# triggers a fresh deploy every 3 days — leaving room for a failed run to be retried in time.
+#
+# Setup: create a deploy hook on your host (Vercel / Netlify / Cloudflare Pages …) and save its URL
+# as the repository secret DEPLOY_HOOK_URL. The host itself needs QF_CLIENT_ID / QF_CLIENT_SECRET.
+name: Refresh Quran Foundation content
+
+on:
+  schedule:
+    - cron: "17 3 */3 * *" # 03:17 UTC every 3 days
+  workflow_dispatch:
+
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger a fresh deploy (which re-syncs the tafsirs)
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "::error::Repository secret DEPLOY_HOOK_URL is not set, so the site is not being refreshed."
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 3 --retry-all-errors -X POST "$DEPLOY_HOOK_URL" > /dev/null
+          echo "Deploy triggered."
