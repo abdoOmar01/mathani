@@ -85,8 +85,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer className="border-t border-border text-xs text-muted py-4 px-4 text-center">
           نص القرآن من{" "}
           <a href="https://tanzil.net" className="underline">مشروع تنزيل</a>
-          {" "}· التفاسير عبر{" "}
-          <a href="https://quran.com" className="underline">Quran.com</a>
+          {" "}· التفاسير من{" "}
+          <a href="https://quran.foundation" className="underline">Quran Foundation</a>
           {" "}· <Link href="/about" className="underline">المصادر والتراخيص</Link>
         </footer>
         <WaqfDefinitions />

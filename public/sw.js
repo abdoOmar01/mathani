@@ -1,16 +1,51 @@
 // Offline support: pages and data are cached as they are visited.
 // - Build assets (/_next/static, fonts, icons) are immutable → cache first.
 // - Pages and RSC payloads → network first, falling back to the cache when offline.
-const VERSION = "v2";
+//
+// Pages contain Quran Foundation tafsir text, which their terms let device copies keep only if
+// refreshed at least every 7 days when connectivity permits. So each cached page is stamped with
+// the time it was stored, and whenever the network is reachable, copies older than 7 days are
+// deleted. While offline, the last copy keeps working (the terms allow this).
+const VERSION = "v3";
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
 const PRECACHE = ["/", "/manifest.webmanifest", "/icon-192.png"];
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const STAMP = "x-sw-cached-at";
+
+async function putStamped(request, response) {
+  const headers = new Headers(response.headers);
+  headers.set(STAMP, String(Date.now()));
+  const body = await response.blob();
+  const cache = await caches.open(PAGES_CACHE);
+  await cache.put(request, new Response(body, { status: response.status, statusText: response.statusText, headers }));
+}
+
+let lastPurge = 0;
+async function purgeExpired() {
+  if (Date.now() - lastPurge < 60 * 60 * 1000) return; // at most hourly
+  lastPurge = Date.now();
+  const cache = await caches.open(PAGES_CACHE);
+  for (const request of await cache.keys()) {
+    const res = await cache.match(request);
+    const stamped = Number(res?.headers.get(STAMP));
+    if (!stamped || Date.now() - stamped > MAX_AGE_MS) await cache.delete(request);
+  }
+}
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(PAGES_CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    Promise.all(
+      PRECACHE.map(async (path) => {
+        const response = await fetch(path);
+        if (response.ok) await putStamped(path, response);
+      }),
+    ).then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
+  // Old cache versions (including pages stored before stamping existed) are deleted.
   event.waitUntil(
     caches
       .keys()
@@ -30,10 +65,13 @@ async function cacheFirst(request) {
   return response;
 }
 
-async function networkFirst(request) {
+async function networkFirst(event) {
+  const { request } = event;
   try {
     const response = await fetch(request);
-    if (response.ok) (await caches.open(PAGES_CACHE)).put(request, response.clone());
+    if (response.ok) {
+      event.waitUntil(putStamped(request, response.clone()).then(purgeExpired));
+    }
     return response;
   } catch (err) {
     const cached = await caches.match(request);
@@ -50,5 +88,5 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  event.respondWith(isStatic(url) ? cacheFirst(request) : networkFirst(request));
+  event.respondWith(isStatic(url) ? cacheFirst(request) : networkFirst(event));
 });

@@ -61,13 +61,16 @@ export interface Source {
   license: string | null;
   url: string | null;
   notice: string | null;
+  synced_at: string | null; // last Quran Foundation Content Sync, for synced sources
 }
 
 let db: DatabaseSync | undefined;
 const statements = new Map<string, StatementSync>();
 
 function stmt(sql: string): StatementSync {
-  db ??= new DatabaseSync(join(process.cwd(), "data", "quran.db"), { readOnly: true });
+  // QURAN_DATA_DIR matches pipeline/common.ts (used by tests); default: ./data
+  const dir = process.env.QURAN_DATA_DIR ?? join(process.cwd(), "data");
+  db ??= new DatabaseSync(join(dir, "quran.db"), { readOnly: true });
   let s = statements.get(sql);
   if (!s) {
     s = db.prepare(sql);

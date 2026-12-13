@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
 import { getSources, getWaqfTypes } from "@/lib/db";
+import { arNum } from "@/lib/quran-text";
+
+const syncDate = (iso: string) => {
+  const d = new Date(iso);
+  return `${arNum(d.getUTCFullYear())}/${arNum(d.getUTCMonth() + 1)}/${arNum(d.getUTCDate())}`;
+};
 
 export const metadata: Metadata = { title: "المصادر والتراخيص" };
 
@@ -19,6 +25,13 @@ export default function AboutPage() {
         <p className="text-muted">
           كل معلومة في هذا التطبيق منسوبة إلى مصدرها. هذه هي المصادر المستخدمة حاليًا.
         </p>
+        <p className="text-muted">
+          نصوص التفاسير مقدَّمة من{" "}
+          <a href="https://quran.foundation" className="underline">
+            مؤسسة القرآن (Quran Foundation)
+          </a>{" "}
+          عبر خدمة المزامنة (Content Sync)، وتُحدَّث كل سبعة أيام على الأكثر.
+        </p>
       </header>
 
       <section>
@@ -36,6 +49,7 @@ export default function AboutPage() {
               {s.description && <p>{s.description}</p>}
               <p className="text-xs text-muted">
                 {s.license}
+                {s.synced_at && ` · آخر مزامنة: ${syncDate(s.synced_at)}`}
                 {s.url && (
                   <>
                     {" · "}
