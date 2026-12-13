@@ -1,13 +1,10 @@
-// Builds data/quran.db from data/raw/. Usage: node pipeline/build-db.ts
+// Builds data/quran.db from data/raw/ (Tanzil) and data/qf-sync/ (Quran Foundation Content Sync).
+// Usage: node pipeline/build-db.ts   (set QF_ALLOW_STALE=1 to accept a sync older than 7 days locally)
 import { readFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import {
-  RAW_DIR,
-  DB_PATH,
-  TAFSIRS,
-  WAQF_TYPES,
-} from "./common.ts";
+import { RAW_DIR, DB_PATH, MAX_SYNC_AGE_MS, TAFSIRS, WAQF_TYPES } from "./common.ts";
+import { loadCopy, type TafsirRow } from "./qf-sync.ts";
 
 // ---------- helpers ----------
 const raw = (name: string) => readFileSync(join(RAW_DIR, name), "utf8");
@@ -106,7 +103,8 @@ db.exec(`
     description TEXT,
     license TEXT,
     url TEXT,
-    notice TEXT                      -- copyright notice that must be reproduced, if any
+    notice TEXT,                     -- copyright notice that must be reproduced, if any
+    synced_at TEXT                   -- last successful Content Sync (ISO time), for synced sources
   );
 
   CREATE TABLE surahs (
@@ -188,9 +186,29 @@ db.exec(`
 `);
 
 const insSource = db.prepare(
-  `INSERT INTO sources (id, kind, title, author, author_death_hijri, description, license, url, notice)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  `INSERT INTO sources (id, kind, title, author, author_death_hijri, description, license, url, notice, synced_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
+
+// Load each tafsir's Content Sync copy up front and refuse stale or missing data: the Quran
+// Foundation terms allow serving their content only if it was synced within the last 7 days.
+const QF_ENV = process.env.QF_ENV ?? "production";
+const allowStale = process.env.QF_ALLOW_STALE === "1";
+const tafsirCopies = new Map<string, { rows: TafsirRow[]; syncedAt: string }>();
+for (const t of TAFSIRS) {
+  const { state, rows } = await loadCopy(QF_ENV, t.qfResourceId);
+  if (!state?.lastSyncAt) {
+    throw new Error(`No Content Sync copy of ${t.slug} (tafsirs:${t.qfResourceId}). Run: npm run data:sync`);
+  }
+  if (state.deleted) throw new Error(`${t.slug} (tafsirs:${t.qfResourceId}) was deleted upstream`);
+  const ageMs = Date.now() - Date.parse(state.lastSyncAt);
+  if (!(ageMs <= MAX_SYNC_AGE_MS)) {
+    const msg = `${t.slug} was last synced ${(ageMs / 86_400_000).toFixed(1)} days ago (limit: 7). Run: npm run data:sync`;
+    if (!allowStale) throw new Error(msg);
+    console.warn(`warning: ${msg} (QF_ALLOW_STALE=1, do not deploy this build)`);
+  }
+  tafsirCopies.set(t.slug, { rows: Object.values(rows), syncedAt: state.lastSyncAt });
+}
 
 db.exec("BEGIN");
 db.exec("PRAGMA defer_foreign_keys = ON");
@@ -198,22 +216,22 @@ db.exec("PRAGMA defer_foreign_keys = ON");
 insSource.run(
   "tanzil-uthmani", "quran_text", "Tanzil Quran Text (Uthmani)", "Tanzil Project", null,
   "نص المصحف بالرسم العثماني مع علامات الوقف", "CC BY 3.0 (verbatim only)", "https://tanzil.net",
-  tanzilCopyright("quran-uthmani.txt"),
+  tanzilCopyright("quran-uthmani.txt"), null,
 );
 insSource.run(
   "tanzil-simple", "quran_text", "Tanzil Quran Text (Simple Clean)", "Tanzil Project", null,
   "نص إملائي مجرد من التشكيل (للبحث)", "CC BY 3.0 (verbatim only)", "https://tanzil.net",
-  tanzilCopyright("quran-simple-clean.txt"),
+  tanzilCopyright("quran-simple-clean.txt"), null,
 );
 insSource.run(
   "tanzil-metadata", "metadata", "Tanzil Quran Metadata", "Tanzil Project", null,
-  "بيانات السور والأجزاء والأحزاب والصفحات والسجدات", "CC BY 3.0", "https://tanzil.net/docs/quran_metadata", null,
+  "بيانات السور والأجزاء والأحزاب والصفحات والسجدات", "CC BY 3.0", "https://tanzil.net/docs/quran_metadata", null, null,
 );
 for (const t of TAFSIRS) {
   insSource.run(
     t.slug, "tafsir", t.title, t.author, t.authorDeathHijri, t.description,
-    "Classical text; digital edition via Quran.com API",
-    `https://quran.com/1:1/tafsirs/ar-tafsir-${t.slug}`, null,
+    "Quran Foundation — Content Sync (refreshed at least every 7 days)",
+    "https://quran.foundation", null, tafsirCopies.get(t.slug)!.syncedAt,
   );
 }
 
@@ -279,38 +297,39 @@ for (const s of suras) {
   );
 }
 
-// tafsir
+// tafsir: one entry per Content Sync row with text. Rows carry a verse range
+// (start_verse_id..end_verse_id, mushaf-order ids = ayahs.id); rows without text belong to a
+// neighbouring row's range.
 const insTafsir = db.prepare(
   `INSERT INTO tafsir_entries (source_id, surah, ayah_from, ayah_to, html) VALUES (?, ?, ?, ?, ?)`,
 );
-const ayahCount = new Map(suras.map((s) => [Number(s.index), Number(s.ayas)]));
+const ayahById = new Map<number, { surah: number; ayah: number }>();
+const idByKey = new Map<string, number>();
+for (const r of db.prepare("SELECT id, surah, ayah FROM ayahs").all() as { id: number; surah: number; ayah: number }[]) {
+  ayahById.set(r.id, { surah: r.surah, ayah: r.ayah });
+  idByKey.set(`${r.surah}:${r.ayah}`, r.id);
+}
 for (const t of TAFSIRS) {
   let groups = 0;
-  for (let surah = 1; surah <= 114; surah++) {
-    const json = JSON.parse(raw(join("tafsir", t.slug, `${surah}.json`)));
-    const recs: { ayah: number; html: string }[] = json.tafsirs
-      .map((r: { verse_key: string; text: string }) => ({
-        ayah: Number(r.verse_key.split(":")[1]),
-        html: sanitizeTafsirHtml(r.text),
-      }))
-      .filter((r: { html: string }) => r.html.length > 0)
-      .sort((a: { ayah: number }, b: { ayah: number }) => a.ayah - b.ayah);
-
-    // Collapse consecutive identical texts, then extend each entry until the next one starts:
-    // the API omits verses that share a tafsir passage with the verse before them.
-    const entries: { from: number; html: string }[] = [];
-    for (const r of recs) {
-      const last = entries.at(-1);
-      if (last && last.html === r.html) continue;
-      entries.push({ from: r.ayah, html: r.html });
+  const seen = new Set<string>();
+  for (const row of tafsirCopies.get(t.slug)!.rows) {
+    const html = row.text ? sanitizeTafsirHtml(row.text) : "";
+    if (!html) continue;
+    const from = ayahById.get(row.start_verse_id);
+    const to = ayahById.get(row.end_verse_id);
+    if (!from || !to) throw new Error(`${t.slug} row ${row.id}: verse ids ${row.start_verse_id}..${row.end_verse_id} out of range`);
+    // Cross-check the ids against the verse keys when the row has them.
+    for (const [k, vid] of [[row.group_verse_key_from, row.start_verse_id], [row.group_verse_key_to, row.end_verse_id]] as const) {
+      if (k && idByKey.get(k) !== vid) throw new Error(`${t.slug} row ${row.id}: ${k} is not verse id ${vid}`);
     }
-    entries.forEach((e, i) => {
-      const to = i + 1 < entries.length ? entries[i + 1].from - 1 : ayahCount.get(surah)!;
-      if (to > e.from) groups++;
-      insTafsir.run(t.slug, surah, e.from, to, e.html);
-    });
+    if (from.surah !== to.surah) throw new Error(`${t.slug} row ${row.id}: range crosses surahs`);
+    const dedupe = `${row.start_verse_id}-${row.end_verse_id}`;
+    if (seen.has(dedupe)) continue; // the same passage repeated on several rows
+    seen.add(dedupe);
+    if (to.ayah > from.ayah) groups++;
+    insTafsir.run(t.slug, from.surah, from.ayah, to.ayah, html);
   }
-  console.log(`tafsir ${t.slug}: ${groups} multi-verse passages`);
+  console.log(`tafsir ${t.slug}: ${seen.size} passages, ${groups} multi-verse`);
 }
 
 db.exec("COMMIT");

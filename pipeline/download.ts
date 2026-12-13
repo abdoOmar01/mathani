@@ -1,8 +1,9 @@
-// Downloads raw source data into data/raw/. Safe to re-run: existing files are skipped.
+// Downloads the Tanzil Quran text and metadata into data/raw/. Safe to re-run: existing files are
+// skipped. (Tafsirs come from Quran Foundation Content Sync instead: pipeline/qf-sync.ts.)
 // Usage: node pipeline/download.ts [--force]
 import { mkdir, writeFile, access } from "node:fs/promises";
 import { join } from "node:path";
-import { RAW_DIR, TAFSIRS } from "./common.ts";
+import { RAW_DIR } from "./common.ts";
 
 const force = process.argv.includes("--force");
 
@@ -49,16 +50,3 @@ for (const [name, url] of Object.entries(TANZIL_FILES)) {
   console.log(`${got ? "downloaded" : "cached    "} ${name}`);
 }
 
-for (const t of TAFSIRS) {
-  const dir = join(RAW_DIR, "tafsir", t.slug);
-  await mkdir(dir, { recursive: true });
-  let fetched = 0;
-  for (let surah = 1; surah <= 114; surah++) {
-    const url = `https://api.quran.com/api/v4/tafsirs/${t.quranComId}/by_chapter/${surah}?per_page=300&page=1`;
-    if (await save(join(dir, `${surah}.json`), url)) {
-      fetched++;
-      await sleep(250); // be polite to the API
-    }
-  }
-  console.log(`tafsir ${t.slug}: fetched ${fetched}, cached ${114 - fetched}`);
-}

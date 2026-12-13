@@ -2,12 +2,19 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const RAW_DIR = join(ROOT, "data", "raw");
-export const DB_PATH = join(ROOT, "data", "quran.db");
+// QURAN_DATA_DIR lets tests run the pipeline in an isolated directory.
+export const DATA_DIR = process.env.QURAN_DATA_DIR ?? join(ROOT, "data");
+export const RAW_DIR = join(DATA_DIR, "raw");
+export const QF_SYNC_DIR = join(DATA_DIR, "qf-sync");
+export const DB_PATH = join(DATA_DIR, "quran.db");
+
+/** Quran Foundation terms: synced content must be refreshed at least every 7 days. */
+export const MAX_SYNC_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface TafsirDef {
   slug: string;
-  quranComId: number;
+  /** Quran Foundation resource id (tafsirs:<id> in Content Sync). */
+  qfResourceId: number;
   title: string;
   author: string;
   authorDeathHijri: number | null;
@@ -18,7 +25,7 @@ export interface TafsirDef {
 export const TAFSIRS: TafsirDef[] = [
   {
     slug: "muyassar",
-    quranComId: 16,
+    qfResourceId: 16,
     title: "التفسير الميسر",
     author: "نخبة من العلماء (مجمع الملك فهد)",
     authorDeathHijri: null,
@@ -26,7 +33,7 @@ export const TAFSIRS: TafsirDef[] = [
   },
   {
     slug: "saadi",
-    quranComId: 91,
+    qfResourceId: 91,
     title: "تيسير الكريم الرحمن",
     author: "عبد الرحمن بن ناصر السعدي",
     authorDeathHijri: 1376,
@@ -34,7 +41,7 @@ export const TAFSIRS: TafsirDef[] = [
   },
   {
     slug: "ibn-kathir",
-    quranComId: 14,
+    qfResourceId: 14,
     title: "تفسير القرآن العظيم",
     author: "إسماعيل بن عمر ابن كثير",
     authorDeathHijri: 774,

@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -40,6 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# data pipeline output (rebuild with `npm run data`)
-/data/raw/
-/data/quran.db
+# data pipeline output (rebuild with `npm run data`). Never commit it: the Quran Foundation
+# terms count their content in a source repository as redistribution.
+/data/
