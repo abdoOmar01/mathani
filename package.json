@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test pipeline/",
+    "test": "node --test \"pipeline/*.test.ts\"",
     "data:download": "node pipeline/download.ts",
     "data:sync": "node --env-file-if-exists=.env.local pipeline/qf-sync.ts",
     "data:qf-list": "node --env-file-if-exists=.env.local pipeline/qf-sync.ts --list",
