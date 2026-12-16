@@ -13,6 +13,7 @@ const KIND_LABEL: Record<string, string> = {
   quran_text: "نص القرآن",
   metadata: "بيانات المصحف",
   tafsir: "التفسير",
+  layout: "صفحات المصحف وأسطره",
 };
 
 export default function AboutPage() {

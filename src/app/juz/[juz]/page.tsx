@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AyahList } from "@/components/AyahList";
+import { RevealCurrent } from "@/components/RevealCurrent";
+import { SurahBanner } from "@/components/SurahBanner";
 import { TrackVisibleAyahs } from "@/components/ReadingProgress";
 import { getAyahsOfJuz, getSurahs, getWaqfTypeMap, type Ayah } from "@/lib/db";
 import { arNum } from "@/lib/quran-text";
@@ -37,14 +39,20 @@ export default async function JuzPage({ params }: PageProps<"/juz/[juz]">) {
 
   return (
     <article className="space-y-8">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-3xl font-bold">الجزء {arNum(juz)}</h1>
-        <nav className="flex gap-1 flex-wrap justify-end max-w-[60%]">
+        {/* Phones: one scrollable row of finger-sized buttons; larger screens: a compact grid. */}
+        <nav
+          id="juz-list"
+          aria-label="الأجزاء"
+          className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:max-w-[60%] sm:flex-wrap sm:justify-end sm:gap-1 sm:px-0 sm:pb-0"
+        >
           {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => (
             <Link
               key={n}
               href={`/juz/${n}`}
-              className={`size-7 grid place-items-center rounded-md text-xs ${
+              aria-current={n === juz ? "page" : undefined}
+              className={`size-10 shrink-0 grid place-items-center rounded-lg text-sm sm:size-7 sm:rounded-md sm:text-xs ${
                 n === juz ? "bg-accent text-surface" : "border border-border hover:border-accent"
               }`}
             >
@@ -52,17 +60,14 @@ export default async function JuzPage({ params }: PageProps<"/juz/[juz]">) {
             </Link>
           ))}
         </nav>
+        <RevealCurrent list="juz-list" />
       </header>
 
       {groups.map((g) => {
         const s = surahs[g.surah - 1];
         return (
           <section key={g.surah} className="space-y-4">
-            <h2 className="text-xl font-bold text-center">
-              <Link href={`/surah/${s.id}`} className="hover:text-accent">
-                سورة {s.name_ar}
-              </Link>
-            </h2>
+            <SurahBanner surah={s} variant="heading" />
             {g.ayahs[0].ayah === 1 && s.basmala && (
               <p className="quran q-basmala text-center">{s.basmala}</p>
             )}

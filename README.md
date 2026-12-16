@@ -14,8 +14,8 @@ A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah
    npm install
    npm run data     # Tanzil download → Content Sync → build data/quran.db → sanity checks
    npm run dev      # http://localhost:3000
-   npm run build    # always syncs first (prebuild), then prerenders ~7,100 pages
-   npm start
+   npm run build    # always syncs first (prebuild), then exports ~7,000 static pages to out/
+   npm start        # serves out/ locally
    npm test         # sync client + database build tests (mock API, no credentials needed)
    ```
 
@@ -25,23 +25,34 @@ Requires Node 24.2+ (built-in `node:sqlite`, native TypeScript, `import.meta.mai
 ## How it works
 
 ```
-pipeline/download.ts  → data/raw/            Tanzil text + metadata (cached)
+pipeline/download.ts  → data/raw/            Tanzil text + metadata, mushaf line layout (cached)
 pipeline/qf-sync.ts   → data/qf-sync/        3 tafsirs via Quran Foundation Content Sync (bootstrap, then deltas)
 pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
-pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks…
+pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks, 15-line pages…
 src/app/**                                   Next.js pages read the DB at build time (no runtime backend)
 ```
 
 Routes: `/` (surahs, juz, continue reading), `/surah/[n]`, `/surah/[n]/[ayah]` (tafsir & sciences), `/juz/[n]`,
-`/page/[1-604]` (Madinah mushaf pages; ← → keys turn pages), `/search`, `/about` (sources & licenses).
+`/page/[1-604]` (Madinah mushaf pages, line for line; ← → keys or a swipe turn pages), `/search`, `/about`
+(sources & licenses).
 
 ### Reader features
 
+- **Mushaf pages** (`/page/N`): the Madinah mushaf of the King Fahd Complex, 1421H print, 604 pages of 15
+  lines (8 on pages 1–2), each line as in print: same words, justified to the page width, surah names
+  and basmalas on their own lines (a name can close a page with its basmala opening the next). The font
+  size follows the page width; lines a screen font draws wider than the calligraphy are shrunk to fit
+  (`MushafFit`). On phones the page fills the screen and a swipe turns it.
+- **Surah banners** (`SurahBanner`): each surah title in a decorated frame (star medallions with the ayah
+  count and Meccan/Medinan, lobed cartouche), in the mushaf and on surah and juz pages.
 - **Search** (`src/lib/search.ts`, client-side over `/search-index.json`, works offline once loaded): ignores
   diacritics and hamza/ta-marbuta/alef-maqsura variants; references like `2:255`, `البقرة 255`, `الكهف`,
   `صفحة 50` jump directly; exact-phrase matches rank first; 1–2 letter words match whole words only.
-- **Reading settings** (header): Quran text size and light/dark/system theme, saved in localStorage and
-  applied before first paint (`settingsBootScript` in `src/lib/prefs.ts`).
+- **Reading settings** (header): Quran font (Amiri Quran, Scheherazade New, Noto Naskh), text size and
+  light/dark/system theme, saved in localStorage and applied before first paint (`settingsBootScript`
+  in `src/lib/prefs.ts`).
+- **Phones**: every page fits 320px screens without sideways scrolling; pause-mark explanations open on
+  tap in a box kept on screen (`WaqfTooltip`); the mushaf's page buttons stay at the bottom of the screen.
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
 - **Copy / share** each ayah with its reference (one delegated handler: `AyahActionsHandler`).
 
@@ -51,7 +62,8 @@ Routes: `/` (surahs, juz, continue reading), `/surah/[n]`, `/surah/[n]/[ayah]` (
 |---|---|
 | `sources` | every source with author, license, URL, and required copyright notice |
 | `surahs` | names, Meccan/Medinan, revelation order, ayah count, opening basmala as written |
-| `ayahs` | Uthmani + simple text, juz, hizb quarter, page, manzil, sajda |
+| `ayahs` | Uthmani + simple text, juz, hizb quarter, page (1421H print), manzil, sajda |
+| `mushaf_lines` | the 15 lines of every page: surah name, basmala, or a run of words `(ayah, word)…(ayah, word)` |
 | `tafsir_entries` | `(source, surah, ayah_from, ayah_to, html)` — passages can span several ayahs |
 | `waqf_types`, `waqf_marks` | the 7 Madinah-mushaf pause marks and where each occurs (word index) |
 | `asbab_nuzul`, `naskh_opinions` | empty, schema ready for the next phases (attributed opinions, not verdicts) |
@@ -63,6 +75,42 @@ Routes: `/` (surahs, juz, continue reading), `/surah/[n]`, `/surah/[n]/[ayah]` (
   [Content Sync](https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/). HTML is reduced
   to an allowlist (`p`, `span`, `br` + a few classes) at build time.
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
+- **Mushaf layout:** page and line of every word in the King Fahd Complex's 1421H Madinah print, from the
+  public [Quran.com API](https://api.quran.com/api/v4) (`v2_page`, `line_v2`; the same layout as QUL's
+  "KFGQPC V2"). `pipeline/layout.ts` aligns it to the Tanzil words and keeps only the numbers. Tanzil's own
+  page numbers are those of the 1405H print, whose page breaks differ in 25 places, so the app uses the
+  1421H pages throughout.
+
+## Deploying
+
+`npm run build` exports the whole site as static files in `out/` (no server, no runtime database), so any
+static host works. Every build needs `QF_CLIENT_ID` / `QF_CLIENT_SECRET` and must rerun at least every 7
+days (next section). The build needs Node 24.2+ and network access to tanzil.net, api.quran.com and the
+Quran Foundation API.
+
+### Vercel (recommended)
+
+1. On vercel.com, **Add New → Project** and import this repository. The defaults are right (framework
+   Next.js, `npm run build`; Vercel serves `out/` and picks Node 24 from `engines` in package.json).
+2. **Settings → Environment Variables:** add `QF_CLIENT_ID` and `QF_CLIENT_SECRET` (Production), then redeploy.
+3. **Settings → Git → Deploy Hooks:** create a hook for `main` and copy its URL.
+4. In GitHub, **Settings → Secrets and variables → Actions:** add the secret `DEPLOY_HOOK_URL` with that URL.
+   `refresh-content.yml` then redeploys every 3 days (run it once from the Actions tab to check).
+
+Vercel's free Hobby plan is for non-commercial use.
+
+### GitHub Pages
+
+1. **Settings → Pages → Build and deployment → Source:** GitHub Actions.
+2. **Settings → Secrets and variables → Actions:** secrets `QF_CLIENT_ID` and `QF_CLIENT_SECRET`, and under
+   Variables, `DEPLOY_TARGET` = `github-pages` (this switches `deploy-pages.yml` on and `refresh-content.yml`
+   off).
+3. Push to `main`, or run **Deploy to GitHub Pages** from the Actions tab. The site is published at
+   `https://<user>.github.io/<repo>/`; the workflow sets the sub-path (`NEXT_PUBLIC_BASE_PATH`) itself.
+
+GitHub Pages publishes at most 1 GB. The export is about 0.8 GB before the tafsir text, and the tafsirs
+(Ibn Kathir's long passages appear on the page of every ayah they cover) may push it over: the workflow
+stops with an error if so. Vercel documents no limit on build output, which is why it is the recommended host.
 
 ## Quran Foundation terms: what this project does to comply
 
@@ -72,17 +120,18 @@ forbidden "build-time bundle". So:
 
 - **Every build syncs first** (`prebuild` → `npm run data`), and `build-db` refuses a copy older than 7 days
   (`QF_ALLOW_STALE=1` overrides it for local experiments only; never deploy such a build).
-- **Rebuild at least weekly.** `.github/workflows/refresh-content.yml` calls your host's deploy hook every
-  3 days. Set the repository secret `DEPLOY_HOOK_URL`, and `QF_CLIENT_ID` / `QF_CLIENT_SECRET` on the host.
-  GitHub emails you when a scheduled run fails: fix it before 7 days pass.
+- **Rebuild at least weekly.** Every 3 days, `.github/workflows/refresh-content.yml` calls your host's
+  deploy hook (Vercel and others), or `.github/workflows/deploy-pages.yml` rebuilds the GitHub Pages site
+  (see Deploying). GitHub emails you when a scheduled run fails: fix it before 7 days pass.
 - **Device copies expire.** The service worker drops cached pages older than 7 days whenever the network is
   reachable (offline, the last copy keeps working, which the terms allow).
 - **No content in git.** `data/` is ignored; the terms count their content in a source repository as
   redistribution.
 - **Attribution** to the Quran Foundation in the footer and on `/about`, with each tafsir's last sync date.
 
-Still open before a public launch: confirm the setup with the Quran Foundation (developers@quran.com) and the
-rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex).
+Still open before a public launch: confirm the setup with the Quran Foundation (developers@quran.com), including
+the use of the mushaf line layout from the Quran.com API (`pipeline/layout.ts`, fetched once and cached, never
+committed), and the rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex).
 
 ## Roadmap
 

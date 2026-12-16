@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import Form from "next/form";
-import { Amiri_Quran, Noto_Naskh_Arabic } from "next/font/google";
+import { Amiri, Amiri_Quran, Noto_Naskh_Arabic, Scheherazade_New } from "next/font/google";
 import { AyahActionsHandler } from "@/components/AyahActions";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { settingsBootScript } from "@/lib/prefs";
 import { WaqfDefinitions } from "@/components/WaqfDefinitions";
+import { WaqfTooltip } from "@/components/WaqfTooltip";
 import "./globals.css";
 
 const amiriQuran = Amiri_Quran({
@@ -18,6 +19,22 @@ const amiriQuran = Amiri_Quran({
 const naskh = Noto_Naskh_Arabic({
   subsets: ["arabic"],
   variable: "--font-naskh",
+});
+
+// Optional Quran font (reading settings): only downloaded when chosen.
+const scheherazade = Scheherazade_New({
+  weight: "400",
+  subsets: ["arabic"],
+  variable: "--font-scheherazade",
+  preload: false,
+});
+
+// Surah names in their decorated banners.
+const amiri = Amiri({
+  weight: "700",
+  subsets: ["arabic"],
+  variable: "--font-amiri",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -39,7 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="ar"
       dir="rtl"
-      className={`${amiriQuran.variable} ${naskh.variable} h-full antialiased`}
+      className={`${amiriQuran.variable} ${naskh.variable} ${scheherazade.variable} ${amiri.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -47,17 +64,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col font-sans">
         <header className="border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-30">
-          <nav className="mx-auto max-w-4xl flex items-center gap-4 sm:gap-6 px-4 h-14">
-            <Link href="/" className="font-bold text-lg text-accent shrink-0">
+          <nav className="mx-auto max-w-4xl flex items-center gap-3 sm:gap-6 px-3 sm:px-4 h-14">
+            <Link href="/" className="font-bold text-base min-[380px]:text-lg text-accent shrink-0">
               علوم القرآن
             </Link>
-            <div className="flex gap-3 sm:gap-4 text-sm text-muted">
+            <div className="flex min-w-0 gap-3 sm:gap-4 overflow-x-auto whitespace-nowrap text-sm text-muted [scrollbar-width:none]">
               <Link href="/" className="hover:text-foreground">السور</Link>
               <Link href="/page/1" className="hover:text-foreground">المصحف</Link>
               <Link href="/juz/1" className="hover:text-foreground">الأجزاء</Link>
               <Link href="/about" className="hover:text-foreground hidden sm:inline">المصادر</Link>
             </div>
-            <div className="ms-auto flex items-center gap-1">
+            <div className="ms-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
               <Form action="/search" className="hidden md:block">
                 <input
                   type="search"
@@ -81,7 +98,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </nav>
         </header>
-        <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-6">{children}</main>
+        <main className="flex-1 mx-auto w-full max-w-4xl px-3 sm:px-4 py-4 sm:py-6">{children}</main>
         <footer className="border-t border-border text-xs text-muted py-4 px-4 text-center">
           نص القرآن من{" "}
           <a href="https://tanzil.net" className="underline">مشروع تنزيل</a>
@@ -90,6 +107,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {" "}· <Link href="/about" className="underline">المصادر والتراخيص</Link>
         </footer>
         <WaqfDefinitions />
+        <WaqfTooltip />
         <AyahActionsHandler />
         <ServiceWorkerRegister />
       </body>

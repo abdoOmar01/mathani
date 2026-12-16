@@ -16,6 +16,17 @@
   --t-red: #a8322b;
   --t-brown: #8a5a20;
   --quran-scale: 1;
+  /* Quran font (reading settings) and how many of its em fit across a mushaf line. */
+  --quran-font: var(--font-amiri-quran);
+  --mushaf-k: 19;
+}
+:root[data-qfont="scheherazade"] {
+  --quran-font: var(--font-scheherazade);
+  --mushaf-k: 20;
+}
+:root[data-qfont="naskh"] {
+  --quran-font: var(--font-naskh);
+  --mushaf-k: 20;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -62,7 +73,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-gold: var(--gold);
   --font-sans: var(--font-naskh);
-  --font-quran: var(--font-amiri-quran);
+  --font-quran: var(--quran-font);
 }
 
 body {
@@ -72,7 +83,7 @@ body {
 
 /* ---------- Quran text ---------- */
 .quran {
-  font-family: var(--font-amiri-quran), serif;
+  font-family: var(--quran-font), serif;
   line-height: 2.6;
   word-spacing: 0.08em;
 }
@@ -84,9 +95,6 @@ body {
 .q-hero {
   font-size: calc(2rem * var(--quran-scale));
 }
-.q-page {
-  font-size: calc(1.6rem * var(--quran-scale));
-}
 .q-basmala {
   font-size: calc(1.75rem * var(--quran-scale));
 }
@@ -97,9 +105,6 @@ body {
   .q-hero {
     font-size: calc(2.4rem * var(--quran-scale));
   }
-  .q-page {
-    font-size: calc(1.9rem * var(--quran-scale));
-  }
   .q-basmala {
     font-size: calc(2rem * var(--quran-scale));
   }
@@ -108,6 +113,167 @@ body {
 .ayah-end {
   color: var(--gold);
   white-space: nowrap;
+}
+
+/* ---------- Mushaf page (/page/N): the 15 lines of the Madinah mushaf ----------
+   Every line spans the page width, so the font size follows the width: 1/--mushaf-k of it (set
+   per font at the top of this file). At that size 4 in 5 of the 8,820 text lines fit, measured in
+   each font; <MushafFit> shrinks the others (by 5% for most, about 20% at worst). The page is as wide as the screen on phones; on larger screens
+   the reader's text size sets its width. */
+.mushaf-width {
+  width: min(100%, calc(34rem * var(--quran-scale)));
+  margin-inline: auto;
+}
+.mushaf-frame {
+  padding: 0.75rem 0.75rem 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 4px color-mix(in srgb, var(--gold) 35%, transparent);
+  container-type: inline-size; /* 100cqi = the width of a line */
+}
+@media (min-width: 640px) {
+  .mushaf-frame {
+    padding: 1.25rem 1.5rem 0.5rem;
+  }
+}
+.mushaf-line {
+  font-family: var(--quran-font), serif;
+  font-size: calc(100cqi / var(--mushaf-k) * var(--fit, 1));
+  height: calc(100cqi / var(--mushaf-k) * 2.15);
+  line-height: calc(100cqi / var(--mushaf-k) * 2.15);
+  white-space: nowrap;
+  text-align: justify;
+  text-align-last: justify;
+  word-spacing: 0;
+}
+.mushaf-line .quran {
+  line-height: inherit;
+  word-spacing: 0;
+}
+/* Set by <MushafFit> while it measures each line's natural width. */
+.mushaf-measuring .mushaf-line {
+  width: max-content;
+  text-align: start;
+  text-align-last: start;
+}
+.mushaf-centered {
+  text-align: center;
+  text-align-last: center;
+}
+.mushaf-line .ayah-end {
+  margin-inline: 0.1em;
+}
+/* Surah title banner (<SurahBanner>), one line high in the mushaf. */
+.mushaf-surah-name {
+  height: calc(100cqi / var(--mushaf-k) * 2.15);
+}
+/* Pages 1–2: a few centred lines in the middle of the page, as in print. */
+.mushaf-opening {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100cqi / var(--mushaf-k) * 2.15 * 15);
+  padding-inline: 12%;
+}
+.mushaf-opening .mushaf-line {
+  font-size: calc(100cqi / var(--mushaf-k) * 1.1 * var(--fit, 1));
+}
+.mushaf-folio {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+  padding-block: 0.25rem;
+}
+
+.pager-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding-inline: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+}
+.pager-btn:hover {
+  border-color: var(--accent);
+}
+/* On phones the bottom pager stays at hand while reading. */
+@media (max-width: 639px) {
+  .mushaf-pager-bottom {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    width: auto;
+    margin-inline: -0.75rem;
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--background) 92%, transparent);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* ---------- Surah banner (<SurahBanner>) ---------- */
+.surah-banner a,
+.surah-banner > svg {
+  display: block;
+}
+.surah-banner-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 884 / 100;
+  overflow: visible;
+}
+.surah-banner-heading {
+  max-width: 40rem;
+  margin-inline: auto;
+}
+.sb-band {
+  fill: var(--accent-soft);
+  stroke: var(--gold);
+  stroke-width: 3;
+}
+.sb-rule {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.2;
+  opacity: 0.8;
+}
+.sb-lozenge {
+  fill: color-mix(in srgb, var(--gold) 55%, transparent);
+}
+.sb-star rect {
+  fill: var(--surface);
+  stroke: var(--gold);
+  stroke-width: 2;
+}
+.sb-medallion {
+  fill: var(--accent-soft);
+  stroke: var(--gold);
+  stroke-width: 1.5;
+}
+.sb-cartouche {
+  fill: var(--surface);
+  stroke: var(--gold);
+  stroke-width: 2.5;
+}
+.sb-name {
+  fill: var(--foreground);
+  font-family: var(--font-amiri), var(--font-naskh), serif;
+  font-weight: 700;
+  font-size: 44px;
+}
+.sb-small {
+  fill: var(--accent);
+  font-family: var(--font-naskh), serif;
+  font-weight: 700;
+  font-size: 14px;
+}
+.surah-banner a:hover .sb-name {
+  fill: var(--accent);
 }
 
 /* Long surahs: let the browser skip layout/paint of rows that are off screen. */
@@ -129,14 +295,17 @@ body {
 .waqf:focus {
   background: var(--accent-soft);
 }
-/* The tooltip text per mark type is emitted by <WaqfDefinitions>. */
+/* The tooltip text per mark type is emitted by <WaqfDefinitions>. <WaqfTooltip> shows it in a
+   box kept inside the screen; this pseudo-element is only the fallback before scripts load. It is
+   display:none when hidden so it never widens the page. */
 .waqf::after {
+  display: none;
   position: absolute;
   bottom: calc(100% + 0.25rem);
   right: 50%;
   transform: translateX(50%);
   width: max-content;
-  max-width: 16rem;
+  max-width: min(16rem, 80vw);
   padding: 0.4rem 0.6rem;
   border-radius: 0.5rem;
   background: var(--foreground);
@@ -147,15 +316,24 @@ body {
   white-space: normal;
   text-align: right;
   pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 120ms;
   z-index: 20;
 }
-.waqf:hover::after,
-.waqf:focus::after {
-  opacity: 1;
-  visibility: visible;
+:root:not(.waqf-tips) .waqf:hover::after,
+:root:not(.waqf-tips) .waqf:focus::after {
+  display: block;
+}
+.waqf-tooltip {
+  position: fixed;
+  z-index: 50;
+  max-width: min(18rem, calc(100vw - 1.5rem));
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.85rem;
+  line-height: 1.7;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
 }
 
 .waqf-lazim,
@@ -189,7 +367,7 @@ body {
   margin-bottom: 0.9em;
 }
 .tafsir .qpc-hafs {
-  font-family: var(--font-amiri-quran), serif;
+  font-family: var(--quran-font), serif;
   color: var(--accent);
 }
 .tafsir .reference {

@@ -2,6 +2,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { DB_PATH, TAFSIRS } from "./common.ts";
 
+import { isWordToken } from "./common.ts";
+
 const db = new DatabaseSync(DB_PATH, { readOnly: true });
 const one = (sql: string, ...p: (string | number)[]) =>
   db.prepare(sql).get(...p) as Record<string, number | string | null>;
@@ -36,24 +38,41 @@ check(
   one("SELECT juz FROM ayahs WHERE surah = 2 AND ayah = 255").juz === 3,
 );
 
-// Every ayah is covered by exactly one entry of every tafsir.
+// Tafsir coverage. Quran Foundation's data has a few gaps (ayahs no passage covers) and
+// overlaps (passages whose ranges intersect). The reader copes with both: an uncovered ayah
+// just lacks that tafsir's tab, and an overlap shows the narrowest passage. So small gaps are
+// warnings; only coverage that points to a broken sync (a tenth of the Quran missing) fails.
+const MAX_UNCOVERED_SHARE = 0.1;
+const totalAyahs = Number(one("SELECT count(*) n FROM ayahs").n);
+const keys = (rows: Record<string, number | string | null>[]) =>
+  rows.map((r) => `${r.surah}:${r.ayah}`);
 for (const t of TAFSIRS) {
-  const r = one(
-    `SELECT
-       (SELECT count(*) FROM ayahs a WHERE NOT EXISTS (
-          SELECT 1 FROM tafsir_entries e WHERE e.source_id = ? AND e.surah = a.surah
-            AND a.ayah BETWEEN e.ayah_from AND e.ayah_to)) uncovered,
-       (SELECT count(*) FROM ayahs a WHERE (
-          SELECT count(*) FROM tafsir_entries e WHERE e.source_id = ? AND e.surah = a.surah
-            AND a.ayah BETWEEN e.ayah_from AND e.ayah_to) > 1) overlapping,
-       (SELECT max(ayah_to - ayah_from + 1) FROM tafsir_entries WHERE source_id = ?) widest`,
-    t.slug, t.slug, t.slug,
+  const coverage = all(
+    `SELECT a.surah, a.ayah, (SELECT count(*) FROM tafsir_entries e WHERE e.source_id = ?
+       AND e.surah = a.surah AND a.ayah BETWEEN e.ayah_from AND e.ayah_to) n
+     FROM ayahs a ORDER BY a.id`,
+    t.slug,
   );
+  const uncovered = coverage.filter((r) => r.n === 0);
+  const overlapping = coverage.filter((r) => Number(r.n) > 1);
+  const widest = one(
+    "SELECT max(ayah_to - ayah_from + 1) n FROM tafsir_entries WHERE source_id = ?",
+    t.slug,
+  ).n;
+  const missingSurahs = all(
+    `SELECT s.id FROM surahs s WHERE NOT EXISTS
+       (SELECT 1 FROM tafsir_entries e WHERE e.source_id = ? AND e.surah = s.id)`,
+    t.slug,
+  ).map((r) => r.id);
+  const sample = (k: string[]) => k.slice(0, 12).join(" ") + (k.length > 12 ? " …" : "");
   check(
-    `tafsir ${t.slug} covers every ayah once`,
-    r.uncovered === 0 && r.overlapping === 0,
-    `uncovered=${r.uncovered} overlapping=${r.overlapping} widest passage=${r.widest} ayahs`,
+    `tafsir ${t.slug} covers the Quran`,
+    uncovered.length <= totalAyahs * MAX_UNCOVERED_SHARE,
+    `${totalAyahs - uncovered.length}/${totalAyahs} ayahs covered, widest passage ${widest} ayahs`,
   );
+  if (uncovered.length) console.log(`      warning: ${uncovered.length} ayahs without ${t.slug}: ${sample(keys(uncovered))}`);
+  if (missingSurahs.length) console.log(`      warning: surahs without ${t.slug}: ${missingSurahs.join(" ")}`);
+  if (overlapping.length) console.log(`      note: ${overlapping.length} ayahs in more than one ${t.slug} passage (the narrowest is shown): ${sample(keys(overlapping))}`);
 }
 
 // Waqf marks
@@ -79,6 +98,75 @@ const badIndex = one(`
   SELECT count(*) n FROM waqf_marks w JOIN ayahs a ON a.id = w.ayah_id
   WHERE w.word_index < 0`);
 check("waqf word indexes are valid", badIndex.n === 0);
+
+// Mushaf layout (Madinah, 1421H print): 15 lines a page, 8 on the first two.
+const lineCounts = all("SELECT page, count(*) n, min(line) lo, max(line) hi FROM mushaf_lines GROUP BY page");
+check(
+  "mushaf: 604 pages of 15 lines (pages 1–2: 8)",
+  lineCounts.length === 604 &&
+    lineCounts.every((r) => (Number(r.page) <= 2 ? r.n === 8 && r.hi === 8 : r.n === 15 && r.hi === 15) && r.lo === 1),
+  JSON.stringify(lineCounts.filter((r) => r.n !== (Number(r.page) <= 2 ? 8 : 15)).slice(0, 5)),
+);
+check(
+  "mushaf: 114 surah names and 112 basmalas",
+  one("SELECT count(*) n FROM mushaf_lines WHERE kind = 'surah_name'").n === 114 &&
+    one("SELECT count(*) n FROM mushaf_lines WHERE kind = 'basmala'").n === 112,
+);
+check(
+  "mushaf: every ayah's page matches its lines",
+  one(`SELECT count(*) n FROM mushaf_lines l JOIN ayahs a ON a.id IN (l.first_ayah, l.last_ayah)
+       WHERE a.page != l.page`).n === 0,
+);
+{
+  // Walking the text lines in order must visit every word and end-of-ayah sign once, in order,
+  // and each surah must open with its name (and basmala) right before its first word.
+  const ayahs = all("SELECT id, surah, ayah, text_uthmani FROM ayahs ORDER BY id");
+  const wordCount = ayahs.map((a) => String(a.text_uthmani).split(" ").filter((t) => t && isWordToken(t)).length);
+  let ayah = 0; // index into ayahs
+  let word = 0; // next position expected (word index; = wordCount for the end sign)
+  let pendingHeading: string[] = [];
+  let problem = "";
+  for (const l of all("SELECT * FROM mushaf_lines ORDER BY page, line")) {
+    const where = `page ${l.page} line ${l.line}`;
+    if (l.kind !== "text") {
+      pendingHeading.push(`${l.kind}:${l.surah}`);
+      continue;
+    }
+    if (l.first_ayah !== ayahs[ayah]?.id || l.first_word !== word) {
+      problem ||= `${where} starts at ${l.first_ayah}/${l.first_word}, expected ${ayahs[ayah]?.id}/${word}`;
+      break;
+    }
+    while (ayah < ayahs.length) {
+      const a = ayahs[ayah];
+      if (word === 0 && a.ayah === 1) {
+        const s = Number(a.surah);
+        const want = s === 1 || s === 9 ? [`surah_name:${s}`] : [`surah_name:${s}`, `basmala:${s}`];
+        if (pendingHeading.join() !== want.join()) problem ||= `${where}: surah ${s} opens after [${pendingHeading}]`;
+        pendingHeading = [];
+      } else if (pendingHeading.length) {
+        problem ||= `${where}: heading [${pendingHeading}] is not followed by its surah`;
+      }
+      const last = a.id === l.last_ayah && word === l.last_word;
+      if (word++ === wordCount[ayah]) {
+        ayah++;
+        word = 0;
+      }
+      if (last) break;
+    }
+  }
+  if (!problem && ayah !== ayahs.length) problem = `stopped at ayah id ${ayahs[ayah]?.id}`;
+  check("mushaf: lines cover every word in order, headings in place", !problem, problem);
+}
+const lineOf = (s: number, a: number) =>
+  one(`SELECT l.page, l.line FROM mushaf_lines l JOIN ayahs a ON a.id = l.first_ayah
+       WHERE a.surah = ? AND a.ayah = ? AND l.first_word = 0`, s, a);
+check("mushaf: 2:6 opens page 3", JSON.stringify(lineOf(2, 6)) === JSON.stringify({ page: 3, line: 1 }));
+check("mushaf: 2:255 is on page 42", one("SELECT page FROM ayahs WHERE surah = 2 AND ayah = 255").page === 42);
+check(
+  "mushaf: page 604 ends with 114:6",
+  JSON.stringify(one("SELECT a.surah, a.ayah FROM mushaf_lines l JOIN ayahs a ON a.id = l.last_ayah WHERE l.page = 604 AND l.line = 15")) ===
+    JSON.stringify({ surah: 114, ayah: 6 }),
+);
 
 db.close();
 if (failures) {

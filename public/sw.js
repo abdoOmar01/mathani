@@ -6,10 +6,12 @@
 // refreshed at least every 7 days when connectivity permits. So each cached page is stamped with
 // the time it was stored, and whenever the network is reachable, copies older than 7 days are
 // deleted. While offline, the last copy keeps working (the terms allow this).
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
-const PRECACHE = ["/", "/manifest.webmanifest", "/icon-192.png"];
+// The site may live under a sub-path (e.g. /quran/ on GitHub Pages): the worker's scope is its root.
+const BASE = new URL(self.registration.scope).pathname; // ends with "/"
+const PRECACHE = [BASE, `${BASE}manifest.webmanifest`, `${BASE}icon-192.png`];
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const STAMP = "x-sw-cached-at";
 
@@ -55,7 +57,7 @@ self.addEventListener("activate", (event) => {
 });
 
 const isStatic = (url) =>
-  url.pathname.startsWith("/_next/static/") || /\.(png|svg|ico|woff2?)$/.test(url.pathname);
+  url.pathname.startsWith(`${BASE}_next/static/`) || /\.(png|svg|ico|woff2?)$/.test(url.pathname);
 
 async function cacheFirst(request) {
   const cached = await caches.match(request);
@@ -77,7 +79,7 @@ async function networkFirst(event) {
     const cached = await caches.match(request);
     if (cached) return cached;
     if (request.mode === "navigate") {
-      const home = await caches.match("/");
+      const home = await caches.match(BASE);
       if (home) return home;
     }
     throw err;
