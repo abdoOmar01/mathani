@@ -25,23 +25,34 @@ Requires Node 24.2+ (built-in `node:sqlite`, native TypeScript, `import.meta.mai
 ## How it works
 
 ```
-pipeline/download.ts  → data/raw/            Tanzil text + metadata (cached)
+pipeline/download.ts  → data/raw/            Tanzil text + metadata, mushaf line layout (cached)
 pipeline/qf-sync.ts   → data/qf-sync/        3 tafsirs via Quran Foundation Content Sync (bootstrap, then deltas)
 pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
-pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks…
+pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks, 15-line pages…
 src/app/**                                   Next.js pages read the DB at build time (no runtime backend)
 ```
 
 Routes: `/` (surahs, juz, continue reading), `/surah/[n]`, `/surah/[n]/[ayah]` (tafsir & sciences), `/juz/[n]`,
-`/page/[1-604]` (Madinah mushaf pages; ← → keys turn pages), `/search`, `/about` (sources & licenses).
+`/page/[1-604]` (Madinah mushaf pages, line for line; ← → keys or a swipe turn pages), `/search`, `/about`
+(sources & licenses).
 
 ### Reader features
 
+- **Mushaf pages** (`/page/N`): the Madinah mushaf of the King Fahd Complex, 1421H print, 604 pages of 15
+  lines (8 on pages 1–2), each line as in print: same words, justified to the page width, surah names
+  and basmalas on their own lines (a name can close a page with its basmala opening the next). The font
+  size follows the page width; lines a screen font draws wider than the calligraphy are shrunk to fit
+  (`MushafFit`). On phones the page fills the screen and a swipe turns it.
+- **Surah banners** (`SurahBanner`): each surah title in a decorated frame (star medallions with the ayah
+  count and Meccan/Medinan, lobed cartouche), in the mushaf and on surah and juz pages.
 - **Search** (`src/lib/search.ts`, client-side over `/search-index.json`, works offline once loaded): ignores
   diacritics and hamza/ta-marbuta/alef-maqsura variants; references like `2:255`, `البقرة 255`, `الكهف`,
   `صفحة 50` jump directly; exact-phrase matches rank first; 1–2 letter words match whole words only.
-- **Reading settings** (header): Quran text size and light/dark/system theme, saved in localStorage and
-  applied before first paint (`settingsBootScript` in `src/lib/prefs.ts`).
+- **Reading settings** (header): Quran font (Amiri Quran, Scheherazade New, Noto Naskh), text size and
+  light/dark/system theme, saved in localStorage and applied before first paint (`settingsBootScript`
+  in `src/lib/prefs.ts`).
+- **Phones**: every page fits 320px screens without sideways scrolling; pause-mark explanations open on
+  tap in a box kept on screen (`WaqfTooltip`); the mushaf's page buttons stay at the bottom of the screen.
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
 - **Copy / share** each ayah with its reference (one delegated handler: `AyahActionsHandler`).
 
@@ -51,7 +62,8 @@ Routes: `/` (surahs, juz, continue reading), `/surah/[n]`, `/surah/[n]/[ayah]` (
 |---|---|
 | `sources` | every source with author, license, URL, and required copyright notice |
 | `surahs` | names, Meccan/Medinan, revelation order, ayah count, opening basmala as written |
-| `ayahs` | Uthmani + simple text, juz, hizb quarter, page, manzil, sajda |
+| `ayahs` | Uthmani + simple text, juz, hizb quarter, page (1421H print), manzil, sajda |
+| `mushaf_lines` | the 15 lines of every page: surah name, basmala, or a run of words `(ayah, word)…(ayah, word)` |
 | `tafsir_entries` | `(source, surah, ayah_from, ayah_to, html)` — passages can span several ayahs |
 | `waqf_types`, `waqf_marks` | the 7 Madinah-mushaf pause marks and where each occurs (word index) |
 | `asbab_nuzul`, `naskh_opinions` | empty, schema ready for the next phases (attributed opinions, not verdicts) |
@@ -63,6 +75,11 @@ Routes: `/` (surahs, juz, continue reading), `/surah/[n]`, `/surah/[n]/[ayah]` (
   [Content Sync](https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/). HTML is reduced
   to an allowlist (`p`, `span`, `br` + a few classes) at build time.
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
+- **Mushaf layout:** page and line of every word in the King Fahd Complex's 1421H Madinah print, from the
+  public [Quran.com API](https://api.quran.com/api/v4) (`v2_page`, `line_v2`; the same layout as QUL's
+  "KFGQPC V2"). `pipeline/layout.ts` aligns it to the Tanzil words and keeps only the numbers. Tanzil's own
+  page numbers are those of the 1405H print, whose page breaks differ in 25 places, so the app uses the
+  1421H pages throughout.
 
 ## Quran Foundation terms: what this project does to comply
 
@@ -81,8 +98,9 @@ forbidden "build-time bundle". So:
   redistribution.
 - **Attribution** to the Quran Foundation in the footer and on `/about`, with each tafsir's last sync date.
 
-Still open before a public launch: confirm the setup with the Quran Foundation (developers@quran.com) and the
-rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex).
+Still open before a public launch: confirm the setup with the Quran Foundation (developers@quran.com), including
+the use of the mushaf line layout from the Quran.com API (`pipeline/layout.ts`, fetched once and cached, never
+committed), and the rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex).
 
 ## Roadmap
 

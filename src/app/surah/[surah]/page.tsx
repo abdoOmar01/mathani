@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AyahList } from "@/components/AyahList";
+import { SurahBanner } from "@/components/SurahBanner";
 import { TrackVisibleAyahs } from "@/components/ReadingProgress";
 import { getAyahsOfSurah, getSurah, getSurahs, getWaqfTypeMap } from "@/lib/db";
 import { arNum, revelationLabel } from "@/lib/quran-text";
@@ -28,7 +29,7 @@ export default async function SurahPage({ params }: PageProps<"/surah/[surah]">)
   return (
     <article className="space-y-6">
       <header className="text-center space-y-2">
-        <h1 className="text-3xl font-bold">سورة {s.name_ar}</h1>
+        <SurahBanner surah={s} variant="heading" as="h1" link={false} />
         <p className="text-sm text-muted">
           {revelationLabel(s.revelation_type)} · آياتها {arNum(s.ayah_count)} · ترتيبها في النزول{" "}
           {arNum(s.revelation_order)} · {s.name_translit} ({s.name_en})

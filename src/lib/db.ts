@@ -51,6 +51,20 @@ export interface WaqfMark {
   type: string;
 }
 
+/** One of the 15 lines of a mushaf page (see mushaf_lines in pipeline/build-db.ts). */
+export interface MushafLine {
+  page: number;
+  line: number;
+  kind: "surah_name" | "basmala" | "text";
+  surah: number;
+  /** Text lines: first and last position, as ayah id + word index (= word count: the end sign). */
+  first_ayah: number | null;
+  first_word: number | null;
+  last_ayah: number | null;
+  last_word: number | null;
+  centered: 0 | 1;
+}
+
 export interface Source {
   id: string;
   kind: string;
@@ -127,6 +141,9 @@ export const getWaqfTypeMap = () => new Map(getWaqfTypes().map((w) => [w.code, w
 
 export const getAyahsOfPage = (page: number) =>
   rows<Ayah>("SELECT * FROM ayahs WHERE page = ? ORDER BY id", page);
+
+export const getMushafLines = (page: number) =>
+  rows<MushafLine>("SELECT * FROM mushaf_lines WHERE page = ? ORDER BY line", page);
 
 /** Compact data for client-side search: surah names/counts and every ayah's simple text. */
 export function getSearchIndex() {

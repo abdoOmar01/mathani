@@ -1,9 +1,11 @@
-// Downloads the Tanzil Quran text and metadata into data/raw/. Safe to re-run: existing files are
-// skipped. (Tafsirs come from Quran Foundation Content Sync instead: pipeline/qf-sync.ts.)
+// Downloads the Tanzil Quran text and metadata, and the Madinah mushaf line layout
+// (pipeline/layout.ts), into data/raw/. Safe to re-run: existing files are skipped.
+// (Tafsirs come from Quran Foundation Content Sync instead: pipeline/qf-sync.ts.)
 // Usage: node pipeline/download.ts [--force]
 import { mkdir, writeFile, access } from "node:fs/promises";
 import { join } from "node:path";
-import { RAW_DIR } from "./common.ts";
+import { LAYOUT_FILE, RAW_DIR } from "./common.ts";
+import { downloadLayout, saveLayout } from "./layout.ts";
 
 const force = process.argv.includes("--force");
 
@@ -50,3 +52,11 @@ for (const [name, url] of Object.entries(TANZIL_FILES)) {
   console.log(`${got ? "downloaded" : "cached    "} ${name}`);
 }
 
+
+// The layout is aligned word by word to the Tanzil text, so refetch it whenever that text is.
+if (force || !(await exists(LAYOUT_FILE))) {
+  saveLayout(await downloadLayout());
+  console.log("downloaded mushaf-layout.json (604 pages)");
+} else {
+  console.log("cached     mushaf-layout.json");
+}

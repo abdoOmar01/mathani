@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { arNum } from "@/lib/quran-text";
 import {
+  QURAN_FONTS,
   SCALE_MAX,
   SCALE_MIN,
   SETTINGS_KEY,
@@ -21,7 +22,13 @@ const THEMES: [Theme, string][] = [
   ["dark", "داكن"],
 ];
 
-/** Reader settings (theme, Quran text size) in a popover in the header. */
+const FONT_VAR: Record<string, string> = {
+  amiri: "var(--font-amiri-quran)",
+  scheherazade: "var(--font-scheherazade)",
+  naskh: "var(--font-naskh)",
+};
+
+/** Reader settings (Quran font and text size, theme) in a popover in the header. */
 export function SettingsMenu() {
   const raw = useSyncExternalStore(subscribePrefs, () => readPref(SETTINGS_KEY), () => null);
   const settings = parseSettings(raw);
@@ -52,7 +59,7 @@ export function SettingsMenu() {
       <div
         id="reader-settings"
         popover="auto"
-        className="settings-popover m-0 w-72 rounded-2xl border border-border bg-surface text-foreground p-4 shadow-xl space-y-4"
+        className="settings-popover m-0 w-72 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-border bg-surface text-foreground p-4 shadow-xl space-y-4"
       >
         <div>
           <p className="text-sm font-bold mb-2">حجم خط المصحف</p>
@@ -68,6 +75,30 @@ export function SettingsMenu() {
             </button>
           </div>
           <p className="text-xs text-muted text-center mt-1">{arNum(Math.round(settings.scale * 100))}٪</p>
+          <p className="text-xs text-muted text-center mt-1">
+            صفحة المصحف تملأ عرض الشاشة في الهاتف، ويتّسع عرضها بهذا الحجم في الشاشات الكبيرة.
+          </p>
+        </div>
+        <div>
+          <p className="text-sm font-bold mb-2">خط المصحف</p>
+          <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="خط المصحف">
+            {QURAN_FONTS.map((f) => (
+              <button
+                key={f.id}
+                role="radio"
+                aria-checked={settings.font === f.id}
+                onClick={() => update({ font: f.id })}
+                className={`rounded-xl border px-1 pt-1 pb-1.5 ${
+                  settings.font === f.id ? "border-accent bg-accent-soft" : "border-border hover:border-accent"
+                }`}
+              >
+                <span className="block text-xl leading-10" style={{ fontFamily: FONT_VAR[f.id] }}>
+                  ٱلْحَمْدُ لِلَّهِ
+                </span>
+                <span className="block text-xs text-muted">{f.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <div>
           <p className="text-sm font-bold mb-2">المظهر</p>

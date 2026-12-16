@@ -3,7 +3,8 @@
 import { readFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { RAW_DIR, DB_PATH, MAX_SYNC_AGE_MS, TAFSIRS, WAQF_TYPES } from "./common.ts";
+import { RAW_DIR, DB_PATH, MAX_SYNC_AGE_MS, TAFSIRS, WAQF_TYPES, isWordToken, splitBasmala } from "./common.ts";
+import { LINES_PER_PAGE, PAGES, loadLayout } from "./layout.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
 
 // ---------- helpers ----------
@@ -81,7 +82,11 @@ function divisionOf(tag: string): Int16Array {
 }
 const juzOf = divisionOf("juz");
 const quarterOf = divisionOf("quarter");
-const pageOf = divisionOf("page");
+// Tanzil's pages are those of the 1405H print; the app follows the 1421H print's 15-line layout,
+// whose page breaks differ by an ayah in 25 places. Both have 604 pages.
+const tanzilPages = xmlElements(meta, "page").length;
+if (tanzilPages !== PAGES) throw new Error(`expected ${PAGES} pages, got ${tanzilPages}`);
+const layout = loadLayout();
 const manzilOf = divisionOf("manzil");
 const sajdaAt = new Map(
   xmlElements(meta, "sajda").map((e) => [gidx(Number(e.sura), Number(e.aya)), e.type]),
@@ -127,10 +132,25 @@ db.exec(`
     text_simple TEXT NOT NULL,
     juz INTEGER NOT NULL,
     hizb_quarter INTEGER NOT NULL,   -- 1..240 (hizb = ceil(q/4))
-    page INTEGER NOT NULL,           -- Madinah mushaf page 1..604
+    page INTEGER NOT NULL,           -- Madinah mushaf page 1..604 (1421H print)
     manzil INTEGER NOT NULL,
     sajda TEXT,                      -- recommended | obligatory | NULL
     UNIQUE (surah, ayah)
+  );
+
+  -- The 15 lines of each page of the Madinah mushaf (1421H print). Text lines cover a run of
+  -- positions: (ayah id, word index), where word index = the ayah's word count is its end sign.
+  CREATE TABLE mushaf_lines (
+    page INTEGER NOT NULL,
+    line INTEGER NOT NULL,           -- 1..15 (pages 1 and 2: 1..8)
+    kind TEXT NOT NULL,              -- surah_name | basmala | text
+    surah INTEGER NOT NULL,          -- the heading's surah, or the surah of the line's first word
+    first_ayah INTEGER REFERENCES ayahs(id),
+    first_word INTEGER,
+    last_ayah INTEGER REFERENCES ayahs(id),
+    last_word INTEGER,
+    centered INTEGER NOT NULL,       -- 1: a short line set in the middle instead of justified
+    PRIMARY KEY (page, line)
   );
 
   CREATE TABLE tafsir_entries (
@@ -225,7 +245,12 @@ insSource.run(
 );
 insSource.run(
   "tanzil-metadata", "metadata", "Tanzil Quran Metadata", "Tanzil Project", null,
-  "بيانات السور والأجزاء والأحزاب والصفحات والسجدات", "CC BY 3.0", "https://tanzil.net/docs/quran_metadata", null, null,
+  "بيانات السور والأجزاء والأحزاب والسجدات", "CC BY 3.0", "https://tanzil.net/docs/quran_metadata", null, null,
+);
+insSource.run(
+  "mushaf-layout", "layout", "Madinah Mushaf layout (1421H print)", "مجمع الملك فهد لطباعة المصحف الشريف", null,
+  "توزيع الآيات على صفحات مصحف المدينة النبوية (٦٠٤ صفحات) وأسطرها (١٥ سطرًا)، كما في بيانات Quran.com",
+  null, "https://quran.com", null, null,
 );
 for (const t of TAFSIRS) {
   insSource.run(
@@ -242,20 +267,10 @@ const insWaqf = db.prepare(`INSERT INTO waqf_marks VALUES (?, ?, ?, 'tanzil-uthm
 for (const w of WAQF_TYPES) insWaqfType.run(w.key, w.code, w.symbol, w.name, w.rule);
 const waqfByCode = new Map<string, string>(WAQF_TYPES.map((w) => [w.code, w.key]));
 
-// Tanzil prefixes the basmala to verse 1 of every surah except 1 and 9 (with small per-surah
-// differences, e.g. a shadda on the ba in 95 and 97). A printed mushaf shows it as an un-numbered
-// heading, so we keep its exact text in surahs.basmala and store the verse text without it.
-const stripMarks = (t: string) =>
-  t.replace(/[ً-ٰٟۖ-ۭـ]/g, "").replace(/ٱ/g, "ا");
-function splitBasmala(text: string, surah: number, ayah: number): [string | null, string] {
-  if (surah === 1 || surah === 9 || ayah !== 1) return [null, text];
-  const words = text.split(" ");
-  const basmala = words.slice(0, 4).join(" ");
-  if (stripMarks(basmala) !== "بسم الله الرحمن الرحيم") throw new Error(`no basmala prefix at ${surah}:1`);
-  return [basmala, words.slice(4).join(" ")];
-}
+// The basmala Tanzil prefixes to verse 1 is kept as the surah's heading (see splitBasmala).
 const basmalaOf = new Map<number, string>();
 
+const ayahWords = new Map<number, string[]>(); // ayah id -> its words
 let id = 0;
 for (const s of suras) {
   const surah = Number(s.index);
@@ -268,8 +283,14 @@ for (const s of suras) {
     const [, textS] = splitBasmala(p, surah, ayah);
     if (basmala) basmalaOf.set(surah, basmala);
     const g = id++;
+    const place = layout.ayahs[key];
+    const words = textU.split(" ").filter((t) => t && isWordToken(t));
+    if (!place || place.w.length !== words.length) {
+      throw new Error(`layout of ${key} does not match its text; run: npm run data:download -- --force`);
+    }
+    ayahWords.set(g + 1, words);
     insAyah.run(
-      g + 1, surah, ayah, textU, textS, juzOf[g], quarterOf[g], pageOf[g], manzilOf[g],
+      g + 1, surah, ayah, textU, textS, juzOf[g], quarterOf[g], place.p, manzilOf[g],
       sajdaAt.get(g) ?? null,
     );
     // Tanzil writes each mark as its own space-separated token after the word it belongs to.
@@ -279,7 +300,7 @@ for (const s of suras) {
       if (type) {
         if (wordIndex < 0) throw new Error(`waqf mark before first word at ${key}`);
         insWaqf.run(g + 1, wordIndex, type);
-      } else if (tok.length > 1 || !/[ۖ-ۭ]/.test(tok)) {
+      } else if (isWordToken(tok)) {
         wordIndex++;
       }
     }
@@ -295,6 +316,75 @@ for (const s of suras) {
     sid, s.name, s.tname, s.ename, s.type, Number(s.order), Number(s.ayas), Number(s.rukus),
     basmalaOf.get(sid) ?? null,
   );
+}
+
+// mushaf lines
+{
+  type Pos = { ayah: number; word: number; surah: number };
+  const text = new Map<string, Pos[]>(); // "page:line" -> positions in reading order
+  const headings: { page: number; line: number; kind: "surah_name" | "basmala"; surah: number }[] = [];
+  const at = (page: number, line: number) => {
+    const k = `${page}:${line}`;
+    if (!text.has(k)) text.set(k, []);
+    return text.get(k)!;
+  };
+  const rows = db.prepare("SELECT id, surah, ayah FROM ayahs ORDER BY id").all() as { id: number; surah: number; ayah: number }[];
+  for (const r of rows) {
+    const place = layout.ayahs[`${r.surah}:${r.ayah}`];
+    if (r.ayah === 1) {
+      // A surah opens with its name, then (except 1 and 9) the basmala, on the lines just before
+      // its first word; they may begin on the last line of the previous page.
+      const kinds = r.surah === 1 || r.surah === 9 ? (["surah_name"] as const) : (["surah_name", "basmala"] as const);
+      let page = place.p;
+      let line = place.w[0] - kinds.length;
+      if (line < 1) {
+        page--;
+        line += LINES_PER_PAGE;
+      }
+      for (const kind of kinds) {
+        headings.push({ page, line, kind, surah: r.surah });
+        if (++line > LINES_PER_PAGE) {
+          page++;
+          line = 1;
+        }
+      }
+    }
+    place.w.forEach((line, word) => at(place.p, line).push({ ayah: r.id, word, surah: r.surah }));
+    at(place.p, place.e).push({ ayah: r.id, word: place.w.length, surah: r.surah });
+  }
+
+  // Short lines (pages 1–2, some surah endings) are centred like in print. Line length is
+  // estimated in letters: a line with under 60% of the page's typical length is short.
+  const letters = (p: Pos) => {
+    const word = ayahWords.get(p.ayah)![p.word];
+    return word === undefined ? 3 : word.replace(/[^ء-يٱ]/g, "").length + 1; // undefined: end sign
+  };
+  const lengthOf = new Map([...text].map(([k, ps]) => [k, ps.reduce((n, p) => n + letters(p), 0)]));
+
+  const insLine = db.prepare(`INSERT INTO mushaf_lines VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  for (let page = 1; page <= PAGES; page++) {
+    const own = [...lengthOf].filter(([k]) => k.startsWith(`${page}:`)).map(([, n]) => n).sort((a, b) => a - b);
+    const typical = own[Math.floor(own.length * 0.75)];
+    const count = page <= 2 ? 8 : LINES_PER_PAGE;
+    for (let line = 1; line <= count; line++) {
+      const ps = text.get(`${page}:${line}`);
+      const hs = headings.filter((h) => h.page === page && h.line === line);
+      if (ps && !hs.length) {
+        const [a, b] = [ps[0], ps.at(-1)!];
+        const centered = page <= 2 || lengthOf.get(`${page}:${line}`)! < typical * 0.6;
+        insLine.run(page, line, "text", a.surah, a.ayah, a.word, b.ayah, b.word, centered ? 1 : 0);
+      } else if (hs.length === 1 && !ps) {
+        insLine.run(page, line, hs[0].kind, hs[0].surah, null, null, null, null, 1);
+      } else {
+        throw new Error(`mushaf page ${page} line ${line}: ${ps ? "text and a heading" : hs.length ? "two headings" : "empty"}`);
+      }
+    }
+    for (const k of text.keys()) {
+      const [p, l] = k.split(":").map(Number);
+      if (p === page && l > count) throw new Error(`mushaf page ${page} has a line ${l}`);
+    }
+  }
+  console.log(`mushaf layout: ${text.size} text lines, ${headings.length} heading lines`);
 }
 
 // tafsir: one entry per Content Sync row with text. Rows carry a verse range
