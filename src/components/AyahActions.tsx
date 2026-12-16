@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { withBase } from "@/lib/base-path";
 
 /**
  * One delegated click handler for every copy/share button on the page, so long surahs don't
@@ -21,7 +22,7 @@ export function AyahActionsHandler() {
       clone.querySelectorAll(".ayah-end").forEach((n) => n.remove());
       const ayahText = (clone.textContent ?? "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
       const text = `${ayahText} ﴿${ref}﴾`;
-      const url = new URL(href, location.origin).toString();
+      const url = new URL(withBase(href), location.origin).toString();
 
       try {
         if (ayahAction === "share" && navigator.share) {

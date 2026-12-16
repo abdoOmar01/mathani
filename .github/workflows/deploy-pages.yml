@@ -1,0 +1,67 @@
+# Builds the site (syncing the tafsirs first, see package.json "prebuild") and publishes it to
+# GitHub Pages. Runs on every push to main and every 3 days: the Quran Foundation terms allow
+# serving their content only if it was refreshed through Content Sync within the last 7 days.
+#
+# Setup (README, "Deploying"): Settings → Pages → Source: GitHub Actions; repository secrets
+# QF_CLIENT_ID and QF_CLIENT_SECRET; repository variable DEPLOY_TARGET = github-pages.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 */3 * *" # 03:17 UTC every 3 days
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: vars.DEPLOY_TARGET == 'github-pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - name: Sync content and build the static site
+        run: npm run build
+        env:
+          QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
+          QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+          # "/<repo>" for https://<user>.github.io/<repo>/, empty for a custom domain.
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - name: Check the site fits GitHub Pages (1 GB)
+        run: |
+          size=$(du -sb out | cut -f1)
+          echo "Site size: $((size / 1048576)) MB"
+          if [ "$size" -gt 1000000000 ]; then
+            echo "::error::The site is $((size / 1048576)) MB; GitHub Pages publishes at most 1 GB. Deploy to Vercel instead (README, Deploying)."
+            exit 1
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

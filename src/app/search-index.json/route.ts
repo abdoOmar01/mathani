@@ -1,6 +1,8 @@
 import { getSearchIndex } from "@/lib/db";
 
-// Prerendered at build time; fetched once by the search page (and cached offline by the service worker).
+export const dynamic = "force-static";
+
+// Prerendered at build time (out/search-index.json); fetched once by the search page (and cached offline by the service worker).
 export function GET() {
   return Response.json(getSearchIndex());
 }

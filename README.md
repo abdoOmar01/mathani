@@ -14,8 +14,8 @@ A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah
    npm install
    npm run data     # Tanzil download → Content Sync → build data/quran.db → sanity checks
    npm run dev      # http://localhost:3000
-   npm run build    # always syncs first (prebuild), then prerenders ~7,100 pages
-   npm start
+   npm run build    # always syncs first (prebuild), then exports ~7,000 static pages to out/
+   npm start        # serves out/ locally
    npm test         # sync client + database build tests (mock API, no credentials needed)
    ```
 
@@ -81,6 +81,37 @@ Routes: `/` (surahs, juz, continue reading), `/surah/[n]`, `/surah/[n]/[ayah]` (
   page numbers are those of the 1405H print, whose page breaks differ in 25 places, so the app uses the
   1421H pages throughout.
 
+## Deploying
+
+`npm run build` exports the whole site as static files in `out/` (no server, no runtime database), so any
+static host works. Every build needs `QF_CLIENT_ID` / `QF_CLIENT_SECRET` and must rerun at least every 7
+days (next section). The build needs Node 24.2+ and network access to tanzil.net, api.quran.com and the
+Quran Foundation API.
+
+### Vercel (recommended)
+
+1. On vercel.com, **Add New → Project** and import this repository. The defaults are right (framework
+   Next.js, `npm run build`; Vercel serves `out/` and picks Node 24 from `engines` in package.json).
+2. **Settings → Environment Variables:** add `QF_CLIENT_ID` and `QF_CLIENT_SECRET` (Production), then redeploy.
+3. **Settings → Git → Deploy Hooks:** create a hook for `main` and copy its URL.
+4. In GitHub, **Settings → Secrets and variables → Actions:** add the secret `DEPLOY_HOOK_URL` with that URL.
+   `refresh-content.yml` then redeploys every 3 days (run it once from the Actions tab to check).
+
+Vercel's free Hobby plan is for non-commercial use.
+
+### GitHub Pages
+
+1. **Settings → Pages → Build and deployment → Source:** GitHub Actions.
+2. **Settings → Secrets and variables → Actions:** secrets `QF_CLIENT_ID` and `QF_CLIENT_SECRET`, and under
+   Variables, `DEPLOY_TARGET` = `github-pages` (this switches `deploy-pages.yml` on and `refresh-content.yml`
+   off).
+3. Push to `main`, or run **Deploy to GitHub Pages** from the Actions tab. The site is published at
+   `https://<user>.github.io/<repo>/`; the workflow sets the sub-path (`NEXT_PUBLIC_BASE_PATH`) itself.
+
+GitHub Pages publishes at most 1 GB. The export is about 0.8 GB before the tafsir text, and the tafsirs
+(Ibn Kathir's long passages appear on the page of every ayah they cover) may push it over: the workflow
+stops with an error if so. Vercel documents no limit on build output, which is why it is the recommended host.
+
 ## Quran Foundation terms: what this project does to comply
 
 The [Developer Terms](https://api-docs.quran.foundation/legal/developer-terms/) allow storing their content
@@ -89,9 +120,9 @@ forbidden "build-time bundle". So:
 
 - **Every build syncs first** (`prebuild` → `npm run data`), and `build-db` refuses a copy older than 7 days
   (`QF_ALLOW_STALE=1` overrides it for local experiments only; never deploy such a build).
-- **Rebuild at least weekly.** `.github/workflows/refresh-content.yml` calls your host's deploy hook every
-  3 days. Set the repository secret `DEPLOY_HOOK_URL`, and `QF_CLIENT_ID` / `QF_CLIENT_SECRET` on the host.
-  GitHub emails you when a scheduled run fails: fix it before 7 days pass.
+- **Rebuild at least weekly.** Every 3 days, `.github/workflows/refresh-content.yml` calls your host's
+  deploy hook (Vercel and others), or `.github/workflows/deploy-pages.yml` rebuilds the GitHub Pages site
+  (see Deploying). GitHub emails you when a scheduled run fails: fix it before 7 days pass.
 - **Device copies expire.** The service worker drops cached pages older than 7 days whenever the network is
   reachable (offline, the last copy keeps working, which the terms allow).
 - **No content in git.** `data/` is ignored; the terms count their content in a source repository as

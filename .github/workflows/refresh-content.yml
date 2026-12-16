@@ -4,6 +4,8 @@
 #
 # Setup: create a deploy hook on your host (Vercel / Netlify / Cloudflare Pages …) and save its URL
 # as the repository secret DEPLOY_HOOK_URL. The host itself needs QF_CLIENT_ID / QF_CLIENT_SECRET.
+# On GitHub Pages (repository variable DEPLOY_TARGET = github-pages), deploy-pages.yml rebuilds on
+# its own schedule instead, and this workflow does nothing.
 name: Refresh Quran Foundation content
 
 on:
@@ -13,6 +15,7 @@ on:
 
 jobs:
   redeploy:
+    if: vars.DEPLOY_TARGET != 'github-pages'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

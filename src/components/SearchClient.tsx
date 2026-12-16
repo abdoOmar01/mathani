@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { withBase } from "@/lib/base-path";
 import { arNum } from "@/lib/quran-text";
 import { findJumps, fold, searchAyahs, type Hit, type Jump, type SearchIndex } from "@/lib/search";
 
@@ -11,7 +12,7 @@ const PAGE_SIZE = 50;
 // Loaded once per session; the service worker keeps it for offline use.
 let indexPromise: Promise<{ index: SearchIndex; folded: string[] }> | undefined;
 const loadIndex = () =>
-  (indexPromise ??= fetch("/search-index.json")
+  (indexPromise ??= fetch(withBase("/search-index.json"))
     .then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json() as Promise<SearchIndex>;
