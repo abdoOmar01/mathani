@@ -14,7 +14,7 @@ import {
   getWaqfTypeMap,
   getWaqfTypes,
 } from "@/lib/db";
-import { arNum, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
+import { arNum, ayahHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
 
 // Prerender all 6236 ayah pages.
 export function generateStaticParams() {
@@ -63,6 +63,7 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
         ? { s: surah.id + 1, a: 1 }
         : null;
 
+  const inReader = ayahHref(surah.id, ayah.ayah, ayah.page);
   const info: [string, React.ReactNode][] = [
     ["السورة", `${surah.name_ar} (${revelationLabel(surah.revelation_type)})`],
     ["رقم الآية", `${arNum(ayah.ayah)} من ${arNum(surah.ayah_count)}`],
@@ -70,8 +71,8 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
     ["الحزب", hizbLabel(ayah.hizb_quarter)],
     [
       "الصفحة",
-      <Link key="p" href={`/page/${ayah.page}`} className="text-accent hover:underline">
-        {arNum(ayah.page)} — اقرأ في المصحف
+      <Link key="p" href={inReader} className="text-accent hover:underline">
+        {arNum(ayah.page)}
       </Link>,
     ],
     ["المنزل", arNum(ayah.manzil)],
@@ -85,7 +86,7 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
         label={`سورة ${surah.name_ar} · الآية ${arNum(ayah.ayah)}`}
       />
       <nav className="text-sm text-muted">
-        <Link href={`/surah/${surah.id}#a${ayah.ayah}`} className="hover:text-accent">
+        <Link href={inReader} className="hover:text-accent">
           سورة {surah.name_ar}
         </Link>{" "}
         / الآية {arNum(ayah.ayah)}

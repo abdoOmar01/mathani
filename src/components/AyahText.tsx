@@ -10,6 +10,7 @@ interface Props {
   className?: string;
   id?: string; // lets copy/share buttons find this ayah's text
   href?: string; // makes the end-of-ayah sign a link (mushaf page view)
+  anchor?: string; // where the reader can scroll to (data-anchor, see ScrollToHash)
   /** Only words from..to (word indexes, as waqf_marks.word_index); to = word count includes the end sign. */
   from?: number;
   to?: number;
@@ -19,7 +20,7 @@ interface Props {
  * Renders one ayah in Uthmani script. Pause marks show an explanation on hover/focus; the text
  * comes from <WaqfDefinitions>, which must be on the page.
  */
-export function AyahText({ text, number, waqfTypes, className = "", id, href, from = 0, to = Infinity }: Props) {
+export function AyahText({ text, number, waqfTypes, className = "", id, href, anchor, from = 0, to = Infinity }: Props) {
   const tokens = tokenize(text);
   const wordCount = tokens.reduce((n, t) => (t.kind === "word" ? n + 1 : n), 0);
   // Marks belong to the word before them (a rub sign, which comes first, to the first word).
@@ -32,7 +33,7 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, fr
     return o >= from && o <= to;
   });
   return (
-    <span id={id} className={`quran ${className}`}>
+    <span id={id} data-anchor={anchor} className={`quran ${className}`}>
       {tokens.map((t, i) => {
         if (!inRange[i]) return null;
         switch (t.kind) {

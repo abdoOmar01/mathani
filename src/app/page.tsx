@@ -1,26 +1,27 @@
 import Link from "next/link";
 import { ContinueReading } from "@/components/ReadingProgress";
-import { getJuzStarts, getSurahs } from "@/lib/db";
-import { arNum, revelationLabel } from "@/lib/quran-text";
+import { getJuzStarts, getSurahStartPages, getSurahs } from "@/lib/db";
+import { arNum, ayahHref, revelationLabel, surahHref } from "@/lib/quran-text";
 
 export default function Home() {
   const surahs = getSurahs();
   const juzs = getJuzStarts();
+  const starts = getSurahStartPages();
   return (
     <div className="space-y-10">
       <ContinueReading />
       <section>
         <h1 className="text-2xl font-bold mb-1">القرآن الكريم</h1>
         <p className="text-muted text-sm mb-5">
-          اختر سورة لقراءتها بالرسم العثماني، ثم اضغط على «التفسير وعلوم الآية» لعرض تفسيرها وعلومها. أو{" "}
-          <Link href="/page/1" className="text-accent hover:underline">اقرأ صفحات المصحف</Link>، أو{" "}
+          اختر سورة أو جزءًا لقراءته بالرسم العثماني صفحةً صفحة، أو آيةً آية مع تفسير كل آية وعلومها. أو{" "}
+          <Link href="/page/1" className="text-accent hover:underline">ابدأ من الصفحة الأولى</Link>، أو{" "}
           <Link href="/search" className="text-accent hover:underline">ابحث في القرآن</Link>.
         </p>
         <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
           {surahs.map((s) => (
             <li key={s.id}>
               <Link
-                href={`/surah/${s.id}`}
+                href={surahHref(s.id, starts[s.id - 1])}
                 className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 hover:border-accent transition-colors"
               >
                 <span className="grid place-items-center size-9 shrink-0 rounded-lg bg-accent-soft text-accent text-sm font-bold">
@@ -47,7 +48,7 @@ export default function Home() {
           {juzs.map((j) => (
             <li key={j.juz}>
               <Link
-                href={`/juz/${j.juz}`}
+                href={ayahHref(j.surah, j.ayah, j.page)}
                 className="block rounded-xl border border-border bg-surface px-3 py-2 text-center hover:border-accent transition-colors"
               >
                 <span className="block font-bold">الجزء {arNum(j.juz)}</span>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { withBase } from "@/lib/base-path";
-import { arNum } from "@/lib/quran-text";
+import { arNum, surahHref } from "@/lib/quran-text";
 import { findJumps, fold, searchAyahs, type Hit, type Jump, type SearchIndex } from "@/lib/search";
 
 const PAGE_SIZE = 50;
@@ -39,14 +39,15 @@ function Highlight({ hit }: { hit: Hit }) {
   return <>{parts}</>;
 }
 
-function jumpLink(j: Jump, names: string[]) {
+function jumpLink(j: Jump, { names, starts }: SearchIndex) {
   switch (j.kind) {
     case "ayah":
       return { href: `/surah/${j.surah}/${j.ayah}`, label: `سورة ${names[j.surah - 1]} — الآية ${arNum(j.ayah)}` };
     case "surah":
-      return { href: `/surah/${j.surah}`, label: `سورة ${names[j.surah - 1]}` };
+      // An index cached before `starts` existed: the old surah URL redirects to the page.
+      return { href: starts ? surahHref(j.surah, starts[j.surah - 1]) : `/surah/${j.surah}`, label: `سورة ${names[j.surah - 1]}` };
     case "page":
-      return { href: `/page/${j.page}`, label: `الصفحة ${arNum(j.page)} من المصحف` };
+      return { href: `/page/${j.page}`, label: `الصفحة ${arNum(j.page)}` };
   }
 }
 
@@ -125,7 +126,7 @@ export function SearchClient() {
           {result.jumps.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {result.jumps.map((j) => {
-                const { href, label } = jumpLink(j, data.index.names);
+                const { href, label } = jumpLink(j, data.index);
                 return (
                   <li key={href}>
                     <Link
