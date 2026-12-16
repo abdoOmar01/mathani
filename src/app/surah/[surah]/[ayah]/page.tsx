@@ -151,6 +151,9 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
       <section>
         <h2 className="text-lg font-bold mb-3">التفسير</h2>
         <div className="rounded-2xl border border-border bg-surface px-5 sm:px-6 py-5">
+          {tafsirs.length === 0 && (
+            <p className="text-muted">لا يوجد تفسير لهذه الآية في المصادر المتاحة.</p>
+          )}
           <TafsirPanel
             tabs={tafsirs.map((t) => ({
               id: t.source_id,

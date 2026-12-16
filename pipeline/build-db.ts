@@ -419,7 +419,13 @@ for (const t of TAFSIRS) {
     if (to.ayah > from.ayah) groups++;
     insTafsir.run(t.slug, from.surah, from.ayah, to.ayah, html);
   }
-  console.log(`tafsir ${t.slug}: ${seen.size} passages, ${groups} multi-verse`);
+  const { uncovered } = db
+    .prepare(
+      `SELECT count(*) uncovered FROM ayahs a WHERE NOT EXISTS (SELECT 1 FROM tafsir_entries e
+         WHERE e.source_id = ? AND e.surah = a.surah AND a.ayah BETWEEN e.ayah_from AND e.ayah_to)`,
+    )
+    .get(t.slug) as { uncovered: number };
+  console.log(`tafsir ${t.slug}: ${seen.size} passages, ${groups} multi-verse, ${uncovered} ayahs uncovered`);
 }
 
 db.exec("COMMIT");

@@ -116,15 +116,21 @@ export const getJuzStarts = () =>
     "SELECT juz, surah, ayah FROM ayahs WHERE id IN (SELECT min(id) FROM ayahs GROUP BY juz) ORDER BY juz",
   );
 
-export const getTafsirsForAyah = (surah: number, ayah: number) =>
-  rows<TafsirEntry>(
+/**
+ * One passage per tafsir for an ayah. Upstream passages occasionally overlap; the narrowest
+ * one that contains the ayah is the most specific, so that is the one shown.
+ */
+export function getTafsirsForAyah(surah: number, ayah: number) {
+  const found = rows<TafsirEntry>(
     `SELECT e.source_id, s.title, s.author, e.ayah_from, e.ayah_to, e.html
      FROM tafsir_entries e JOIN sources s ON s.id = e.source_id
      WHERE e.surah = ? AND ? BETWEEN e.ayah_from AND e.ayah_to
-     ORDER BY s.rowid`,
+     ORDER BY s.rowid, e.ayah_to - e.ayah_from, e.ayah_from`,
     surah,
     ayah,
   );
+  return found.filter((e, i) => i === 0 || found[i - 1].source_id !== e.source_id);
+}
 
 export const getWaqfTypes = () => rows<WaqfType>("SELECT * FROM waqf_types");
 
