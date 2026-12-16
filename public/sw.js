@@ -6,7 +6,7 @@
 // refreshed at least every 7 days when connectivity permits. So each cached page is stamped with
 // the time it was stored, and whenever the network is reachable, copies older than 7 days are
 // deleted. While offline, the last copy keeps working (the terms allow this).
-const VERSION = "v4";
+const VERSION = "v5";
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
 // The site may live under a sub-path (e.g. /quran/ on GitHub Pages): the worker's scope is its root.

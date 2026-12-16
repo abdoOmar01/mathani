@@ -2,13 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 import { notFound } from "next/navigation";
+import { AyahList } from "@/components/AyahList";
 import { AyahText } from "@/components/AyahText";
 import { MushafFit } from "@/components/MushafFit";
 import { PageKeys } from "@/components/PageKeys";
+import { ScrollToHash } from "@/components/ScrollToHash";
 import { SurahBanner } from "@/components/SurahBanner";
-import { TrackReading } from "@/components/ReadingProgress";
-import { getAyahsOfPage, getMushafLines, getSurahs, getWaqfTypeMap, type MushafLine } from "@/lib/db";
-import { arNum, hizbLabel } from "@/lib/quran-text";
+import { TrackReading, TrackVisibleAyahs } from "@/components/ReadingProgress";
+import { ViewToggle } from "@/components/ViewToggle";
+import {
+  getAyahsOfPage,
+  getMushafLines,
+  getSurahStartPages,
+  getSurahs,
+  getWaqfTypeMap,
+  type Ayah,
+  type MushafLine,
+} from "@/lib/db";
+import { arNum, ayahAnchor, hizbLabel, revelationLabel, surahAnchor, surahHref } from "@/lib/quran-text";
 
 const PAGES = 604;
 
@@ -28,17 +39,31 @@ export async function generateMetadata({ params }: PageProps<"/page/[page]">): P
 }
 
 /**
- * A page of the Madinah mushaf (1421H print) line for line: 15 lines (8 on the first two pages),
- * each justified to the page width, with surah names and basmalas on their own lines.
+ * The reader: one page of the Madinah mushaf (1421H print), in one of two views the reader
+ * switches between (html[data-view], see ViewToggle):
+ * - page: line for line, 15 lines (8 on the first two pages), each justified to the page width,
+ *   with surah names and basmalas on their own lines;
+ * - ayahs: the page's ayahs one per row, with links to each ayah's tafsir.
+ * Both are in the HTML, so switching is instant and works offline.
  */
-export default async function MushafPage({ params }: PageProps<"/page/[page]">) {
+export default async function ReaderPage({ params }: PageProps<"/page/[page]">) {
   const page = await load(params);
-  const ayahs = new Map(getAyahsOfPage(page).map((a) => [a.id, a]));
+  const pageAyahs = getAyahsOfPage(page);
+  const ayahs = new Map(pageAyahs.map((a) => [a.id, a]));
   const lines = getMushafLines(page);
   const surahs = getSurahs();
+  const starts = getSurahStartPages();
   const waqfTypes = getWaqfTypeMap();
 
-  const first = ayahs.values().next().value!;
+  // The ayahs view, grouped by surah.
+  const groups: { surah: number; ayahs: Ayah[] }[] = [];
+  for (const a of pageAyahs) {
+    const last = groups.at(-1);
+    if (last?.surah === a.surah) last.ayahs.push(a);
+    else groups.push({ surah: a.surah, ayahs: [a] });
+  }
+
+  const first = pageAyahs[0];
   const pageSurahs = [...new Set(lines.filter((l) => l.kind === "text").map((l) => l.surah))];
   const prev = page > 1 ? `/page/${page - 1}` : undefined;
   const next = page < PAGES ? `/page/${page + 1}` : undefined;
@@ -55,6 +80,7 @@ export default async function MushafPage({ params }: PageProps<"/page/[page]">) 
             number={a.ayah}
             waqfTypes={waqfTypes}
             href={`/surah/${a.surah}/${a.ayah}`}
+            anchor={ayahAnchor(a.surah, a.ayah)}
             from={id === l.first_ayah ? l.first_word! : 0}
             to={id === l.last_ayah ? l.last_word! : Infinity}
           />{" "}
@@ -93,24 +119,38 @@ export default async function MushafPage({ params }: PageProps<"/page/[page]">) 
     <article className="space-y-3">
       <PageKeys prev={prev} next={next} />
       <MushafFit page={page} />
+      <ScrollToHash />
       <TrackReading href={`/page/${page}`} label={label} />
+      <TrackVisibleAyahs />
 
-      <header className="mushaf-width flex flex-wrap justify-between gap-x-4 text-sm text-muted">
-        <span>{pageSurahs.map((s) => `سورة ${surahs[s - 1].name_ar}`).join(" · ")}</span>
-        <span>
-          الجزء {arNum(first.juz)} · {hizbLabel(first.hizb_quarter)}
-        </span>
+      <header className="mushaf-width flex items-center justify-between gap-3 text-sm text-muted">
+        <div className="min-w-0">
+          <p>
+            {pageSurahs.map((s, i) => (
+              <Fragment key={s}>
+                {i > 0 && " · "}
+                <Link href={surahHref(s, starts[s - 1])} className="hover:text-accent">
+                  سورة {surahs[s - 1].name_ar}
+                </Link>
+              </Fragment>
+            ))}
+          </p>
+          <p>
+            الجزء {arNum(first.juz)} · {hizbLabel(first.hizb_quarter)}
+          </p>
+        </div>
+        <ViewToggle />
       </header>
 
       {pager("top")}
 
-      <div className="mushaf-frame mushaf-width">
+      <div className="view-page mushaf-frame mushaf-width">
         <div className={`mushaf-page${page <= 2 ? " mushaf-opening" : ""}`} data-page={page}>
           {lines.map((l) => {
             const s = surahs[l.surah - 1];
             if (l.kind === "surah_name") {
               return (
-                <div key={l.line} className="mushaf-surah-name">
+                <div key={l.line} className="mushaf-surah-name" data-anchor={surahAnchor(l.surah)}>
                   <SurahBanner surah={s} variant="line" />
                 </div>
               );
@@ -134,9 +174,31 @@ export default async function MushafPage({ params }: PageProps<"/page/[page]">) 
         </p>
       </div>
 
+      <div className="view-ayahs space-y-6">
+        {groups.map((g) => {
+          const s = surahs[g.surah - 1];
+          const opening = g.ayahs[0].ayah === 1;
+          return (
+            <section key={g.surah} className="space-y-4">
+              {opening && (
+                <header id={surahAnchor(s.id)} data-anchor={surahAnchor(s.id)} className="space-y-2 text-center scroll-mt-16">
+                  <SurahBanner surah={s} variant="heading" />
+                  <p className="text-sm text-muted">
+                    {revelationLabel(s.revelation_type)} · آياتها {arNum(s.ayah_count)} · ترتيبها في النزول{" "}
+                    {arNum(s.revelation_order)} · {s.name_translit} ({s.name_en})
+                  </p>
+                  {s.basmala && <p className="quran q-basmala pt-2">{s.basmala}</p>}
+                </header>
+              )}
+              <AyahList ayahs={g.ayahs} waqfTypes={waqfTypes} surahNames={surahs.map((x) => x.name_ar)} />
+            </section>
+          );
+        })}
+      </div>
+
       {pager("bottom")}
       <p className="text-center text-xs text-muted">
-        اضغط على رقم الآية لعرض تفسيرها ·{" "}
+        <span className="view-page">اضغط على رقم الآية لعرض تفسيرها · </span>
         <span className="hidden sm:inline">استخدم الأسهم ← → للتنقل بين الصفحات</span>
         <span className="sm:hidden">اسحب الصفحة يمينًا أو يسارًا لتقليبها</span>
       </p>

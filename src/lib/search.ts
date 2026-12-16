@@ -3,6 +3,7 @@
 export interface SearchIndex {
   names: string[]; // surah names, index = surah - 1
   counts: number[]; // ayah counts
+  starts: number[]; // mushaf page each surah starts on
   texts: string[]; // simple text of every ayah in mushaf order
 }
 

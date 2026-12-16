@@ -3,6 +3,13 @@
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 export const arNum = (n: number) => String(n).replace(/\d/g, (d) => AR_DIGITS[Number(d)]);
 
+// Reader links: a surah's opening, or one ayah, on its mushaf page (ids of the ayahs view; the
+// page view finds the same place through data-anchor, see ScrollToHash).
+export const surahAnchor = (surah: number) => `s${surah}`;
+export const ayahAnchor = (surah: number, ayah: number) => `s${surah}a${ayah}`;
+export const surahHref = (surah: number, page: number) => `/page/${page}#${surahAnchor(surah)}`;
+export const ayahHref = (surah: number, ayah: number, page: number) => `/page/${page}#${ayahAnchor(surah, ayah)}`;
+
 export const revelationLabel = (t: string) => (t === "Meccan" ? "مكية" : "مدنية");
 
 export function hizbLabel(quarter: number) {

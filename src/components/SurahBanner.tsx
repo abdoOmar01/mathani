@@ -52,7 +52,8 @@ interface Props {
   /** "line": one line of a mushaf page; "heading": the title of a surah or juz section. */
   variant: "line" | "heading";
   as?: "h1" | "h2";
-  link?: boolean;
+  /** Makes the banner a link. */
+  href?: string;
 }
 
 /**
@@ -60,7 +61,7 @@ interface Props {
  * name in a lobed cartouche, and star medallions giving the number of ayahs and where it was
  * revealed. Colours come from the theme, so it works in dark mode.
  */
-export function SurahBanner({ surah, variant, as: Tag = "h2", link = true }: Props) {
+export function SurahBanner({ surah, variant, as: Tag = "h2", href }: Props) {
   const name = `سورة ${surah.name_ar}`;
   const svg = (
     <svg viewBox={`0 0 ${W} ${H}`} className="surah-banner-svg" aria-hidden>
@@ -89,8 +90,8 @@ export function SurahBanner({ surah, variant, as: Tag = "h2", link = true }: Pro
   );
   return (
     <Tag className={`surah-banner surah-banner-${variant}`}>
-      {link ? (
-        <Link href={`/surah/${surah.id}`} aria-label={name}>
+      {href ? (
+        <Link href={href} aria-label={name}>
           {svg}
         </Link>
       ) : (

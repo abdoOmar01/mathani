@@ -112,9 +112,13 @@ export const getAyahsOfJuz = (juz: number) =>
   rows<Ayah>("SELECT * FROM ayahs WHERE juz = ? ORDER BY id", juz);
 
 export const getJuzStarts = () =>
-  rows<{ juz: number; surah: number; ayah: number }>(
-    "SELECT juz, surah, ayah FROM ayahs WHERE id IN (SELECT min(id) FROM ayahs GROUP BY juz) ORDER BY juz",
+  rows<{ juz: number; surah: number; ayah: number; page: number }>(
+    "SELECT juz, surah, ayah, page FROM ayahs WHERE id IN (SELECT min(id) FROM ayahs GROUP BY juz) ORDER BY juz",
   );
+
+/** The mushaf page each surah starts on; index = surah - 1. */
+export const getSurahStartPages = () =>
+  rows<{ page: number }>("SELECT min(page) AS page FROM ayahs GROUP BY surah ORDER BY surah").map((r) => r.page);
 
 /**
  * One passage per tafsir for an ayah. Upstream passages occasionally overlap; the narrowest
@@ -164,6 +168,7 @@ export function getSearchIndex() {
   return {
     names: surahs.map((s) => s.name_ar),
     counts: surahs.map((s) => s.ayah_count),
+    starts: getSurahStartPages(),
     texts,
   };
 }

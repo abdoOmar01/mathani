@@ -215,6 +215,26 @@ body {
   }
 }
 
+/* ---------- Reader views (/page/N) ----------
+   Each page holds both views; html[data-view] (a reader setting, set before first paint) picks one. */
+:root:not([data-view="ayahs"]) .view-ayahs,
+:root[data-view="ayahs"] .view-page {
+  display: none;
+}
+/* The ayahs view is as wide as the content, not the mushaf page. */
+:root[data-view="ayahs"] .mushaf-width {
+  width: 100%;
+}
+@media (max-width: 639px) {
+  :root[data-view="ayahs"] .mushaf-pager-bottom {
+    width: auto; /* edge to edge, as in the page view */
+  }
+}
+/* Places the reader scrolls to (see ScrollToHash, ViewToggle): clear of the sticky header. */
+[data-anchor] {
+  scroll-margin-top: 4.5rem;
+}
+
 /* ---------- Surah banner (<SurahBanner>) ---------- */
 .surah-banner a,
 .surah-banner > svg {

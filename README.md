@@ -32,19 +32,24 @@ pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir cove
 src/app/**                                   Next.js pages read the DB at build time (no runtime backend)
 ```
 
-Routes: `/` (surahs, juz, continue reading), `/surah/[n]`, `/surah/[n]/[ayah]` (tafsir & sciences), `/juz/[n]`,
-`/page/[1-604]` (Madinah mushaf pages, line for line; ← → keys or a swipe turn pages), `/search`, `/about`
-(sources & licenses).
+Routes: `/` (surahs, juz, continue reading), `/page/[1-604]` (the reader: one mushaf page, as its 15 lines or
+its ayahs one per row; ← → keys or a swipe turn pages), `/surah/[n]/[ayah]` (tafsir & sciences), `/search`,
+`/about` (sources & licenses). `/surah/[n]` and `/juz/[n]` only redirect old links to the right page.
 
 ### Reader features
 
-- **Mushaf pages** (`/page/N`): the Madinah mushaf of the King Fahd Complex, 1421H print, 604 pages of 15
+- **One reader, two views** (`/page/N`): every surah, juz and saved position opens on its mushaf page,
+  shown either as the printed page or as its ayahs one per row (with tafsir links). A toggle (`ViewToggle`)
+  switches between them at the ayah being read, and the choice is remembered like the other reading
+  settings. Links to a place use `/page/N#s2a255` (`#s2` for a surah's opening); `ScrollToHash` finds it in
+  either view.
+- **Mushaf pages** (page view): the Madinah mushaf of the King Fahd Complex, 1421H print, 604 pages of 15
   lines (8 on pages 1–2), each line as in print: same words, justified to the page width, surah names
   and basmalas on their own lines (a name can close a page with its basmala opening the next). The font
   size follows the page width; lines a screen font draws wider than the calligraphy are shrunk to fit
   (`MushafFit`). On phones the page fills the screen and a swipe turns it.
 - **Surah banners** (`SurahBanner`): each surah title in a decorated frame (star medallions with the ayah
-  count and Meccan/Medinan, lobed cartouche), in the mushaf and on surah and juz pages.
+  count and Meccan/Medinan, lobed cartouche), in both views of the reader.
 - **Search** (`src/lib/search.ts`, client-side over `/search-index.json`, works offline once loaded): ignores
   diacritics and hamza/ta-marbuta/alef-maqsura variants; references like `2:255`, `البقرة 255`, `الكهف`,
   `صفحة 50` jump directly; exact-phrase matches rank first; 1–2 letter words match whole words only.
