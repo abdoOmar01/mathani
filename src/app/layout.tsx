@@ -57,13 +57,13 @@ const description = "القرآن الكريم بالرسم العثماني م�
 export const metadata: Metadata = {
   // Absolute URLs for link previews; the image is app/opengraph-image.png.
   metadataBase: new URL(`${SITE_URL}/`),
-  title: { default: "علوم القرآن", template: "%s | علوم القرآن" },
+  title: { default: "مثاني — علوم القرآن لكل آية", template: "%s | مثاني" },
   description,
-  applicationName: "علوم القرآن",
-  openGraph: { type: "website", locale: "ar", siteName: "علوم القرآن", title: "علوم القرآن", description },
+  applicationName: "مثاني",
+  openGraph: { type: "website", locale: "ar", siteName: "مثاني", title: "مثاني — علوم القرآن لكل آية", description },
   twitter: { card: "summary_large_image" },
   // Opened from the iPhone home screen: full screen, without Safari's bars (as on Android, via the manifest).
-  appleWebApp: { capable: true, title: "علوم القرآن", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "مثاني", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -92,7 +92,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <nav className="mx-auto max-w-4xl flex items-center gap-2 sm:gap-6 px-3 sm:px-4 h-14">
             <NavDrawer />
             <Link href="/" className="font-bold text-base min-[380px]:text-lg text-accent shrink-0">
-              علوم القرآن
+              مثاني
             </Link>
             <div className="flex min-w-0 gap-3 sm:gap-4 overflow-x-auto whitespace-nowrap text-sm text-muted [scrollbar-width:none]">
               <Link href="/" className="hover:text-foreground">السور</Link>

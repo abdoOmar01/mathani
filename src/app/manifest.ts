@@ -5,8 +5,8 @@ export const dynamic = "force-static"; // static export
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "علوم القرآن",
-    short_name: "علوم القرآن",
+    name: "مثاني — علوم القرآن",
+    short_name: "مثاني",
     description: "القرآن الكريم مع التفسير وعلامات الوقف وعلوم القرآن لكل آية",
     lang: "ar",
     dir: "rtl",
