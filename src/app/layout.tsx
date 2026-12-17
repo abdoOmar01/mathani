@@ -4,6 +4,7 @@ import Form from "next/form";
 import { Amiri, Amiri_Quran, Noto_Naskh_Arabic, Scheherazade_New } from "next/font/google";
 import localFont from "next/font/local";
 import { AyahActionsHandler } from "@/components/AyahActions";
+import { Logo } from "@/components/Logo";
 import { NavDrawer } from "@/components/NavDrawer";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
@@ -91,7 +92,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="site-header border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-30">
           <nav className="mx-auto max-w-4xl flex items-center gap-2 sm:gap-6 px-3 sm:px-4 h-14">
             <NavDrawer />
-            <Link href="/" className="font-bold text-base min-[380px]:text-lg text-accent shrink-0">
+            <Link href="/" className="flex items-center gap-1.5 font-bold text-base min-[380px]:text-lg text-accent shrink-0">
+              <Logo className="size-[1.4em]" />
               مثاني
             </Link>
             <div className="flex min-w-0 gap-3 sm:gap-4 overflow-x-auto whitespace-nowrap text-sm text-muted [scrollbar-width:none]">
