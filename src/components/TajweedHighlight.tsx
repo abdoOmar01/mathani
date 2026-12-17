@@ -7,24 +7,36 @@ import { useEffect } from "react";
  * or focused; a tap or click keeps it coloured until another row is chosen or it is tapped again.
  * The ayah's words are <span data-w> inside #target (AyahText wordSpans); the colour per rule is
  * CSS ([data-tj-on="<rule>"] in globals.css).
+ * Also used by the غريب section (rows data-tj="gharib"): each section has its own box
+ * (data-tj-for="<target>" data-tj-box="<box>") and marks words with its own attribute
+ * (data-tj-on for tajweed, data-<box>-on otherwise), so neither clears the other's word.
  */
-export function TajweedHighlight({ target }: { target: string }) {
+export function TajweedHighlight({ target, box: boxName = "tajweed" }: { target: string; box?: string }) {
   useEffect(() => {
-    const box = document.querySelector<HTMLElement>(`[data-tj-for="${CSS.escape(target)}"]`);
+    const box = document.querySelector<HTMLElement>(
+      `[data-tj-for="${CSS.escape(target)}"][data-tj-box="${CSS.escape(boxName)}"]`,
+    );
     const ayah = document.getElementById(target);
     if (!box || !ayah) return;
     let pinned: HTMLElement | null = null;
+    let lit: HTMLElement[] = [];
+    const attr = boxName === "tajweed" ? "tjOn" : `${boxName}On`;
 
     const show = (row: HTMLElement | null) => {
-      for (const w of ayah.querySelectorAll<HTMLElement>("[data-tj-on]")) delete w.dataset.tjOn;
+      for (const w of lit) delete w.dataset[attr];
+      lit = [];
       for (const r of box.querySelectorAll<HTMLElement>("[data-tj-active]")) delete r.dataset.tjActive;
       if (!row) return;
       row.dataset.tjActive = "";
       for (const range of (row.dataset.tjAt ?? "").split(" ")) {
+        if (!range) continue;
         const [from, to] = range.split("-").map(Number);
         for (let i = from; i <= to; i++) {
           const w = ayah.querySelector<HTMLElement>(`[data-w="${i}"]`);
-          if (w) w.dataset.tjOn = row.dataset.tj;
+          if (w) {
+            w.dataset[attr] = row.dataset.tj;
+            lit.push(w);
+          }
         }
       }
     };
@@ -67,6 +79,6 @@ export function TajweedHighlight({ target }: { target: string }) {
       box.removeEventListener("keydown", onKey);
       show(null);
     };
-  }, [target]);
+  }, [target, boxName]);
   return null;
 }

@@ -56,7 +56,7 @@ export function TajweedSection({ marks, rules, words, target }: Props) {
   );
 
   return (
-    <div data-tj-for={target}>
+    <div data-tj-for={target} data-tj-box="tajweed">
       <TajweedHighlight target={target} />
       {major.length ? (
         <ul className="space-y-2">{major.map(row)}</ul>
