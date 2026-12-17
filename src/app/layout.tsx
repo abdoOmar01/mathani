@@ -57,10 +57,10 @@ const description = "القرآن الكريم بالرسم العثماني م�
 export const metadata: Metadata = {
   // Absolute URLs for link previews; the image is app/opengraph-image.png.
   metadataBase: new URL(`${SITE_URL}/`),
-  title: { default: "مثاني — علوم القرآن لكل آية", template: "%s | مثاني" },
+  title: { default: "مثاني", template: "%s | مثاني" },
   description,
   applicationName: "مثاني",
-  openGraph: { type: "website", locale: "ar", siteName: "مثاني", title: "مثاني — علوم القرآن لكل آية", description },
+  openGraph: { type: "website", locale: "ar", siteName: "مثاني", title: "مثاني", description },
   twitter: { card: "summary_large_image" },
   // Opened from the iPhone home screen: full screen, without Safari's bars (as on Android, via the manifest).
   appleWebApp: { capable: true, title: "مثاني", statusBarStyle: "default" },

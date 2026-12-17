@@ -1,7 +1,6 @@
-# مثاني — Mathani
+# مثاني (Mathani)
 
-*علوم القرآن لكل آية: the sciences of the Quran, ayah by ayah.* The name is from Quran 39:23
-(«كتابًا متشابهًا مثاني»).
+The name is from Quran 39:23 («كتابًا متشابهًا مثاني»).
 
 A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, tajweed rules, waqf (pause) marks, and metadata. More sciences (asbab al-nuzul, naskh, qira'at, i'rab) are planned on the same per-ayah, source-attributed data model.
 
