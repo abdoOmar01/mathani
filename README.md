@@ -47,7 +47,11 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/surah/[n]/[ayah]` 
   lines (8 on pages 1–2), each line as in print: same words, justified to the page width, surah names
   and basmalas on their own lines (a name can close a page with its basmala opening the next). The font
   size follows the page width; lines a screen font draws wider than the calligraphy are shrunk to fit
-  (`MushafFit`). On phones the page fills the screen and a swipe turns it.
+  (`MushafFit`, before the page is painted; the factors are remembered per font so a reloaded page is
+  drawn fitted from its first frame). On phones the page fills the screen and a swipe turns it.
+- **Page turns** (`PageTurn`): ← → keys, swipes and the pagers turn mushaf pages and ayah pages
+  (`/surah/[n]/[ayah]`), with the neighbours prefetched and a short slide in the direction an Arabic
+  mushaf turns (a view transition; none with reduced motion).
 - **Surah banners** (`SurahBanner`): each surah title in a decorated frame (star medallions with the ayah
   count and Meccan/Medinan, lobed cartouche), in both views of the reader.
 - **Search** (`src/lib/search.ts`, client-side over `/search-index.json`, works offline once loaded): ignores

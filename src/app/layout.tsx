@@ -5,6 +5,7 @@ import { Amiri, Amiri_Quran, Noto_Naskh_Arabic, Scheherazade_New } from "next/fo
 import { AyahActionsHandler } from "@/components/AyahActions";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
+import { fitBootScript } from "@/lib/mushaf-fit";
 import { settingsBootScript } from "@/lib/prefs";
 import { WaqfDefinitions } from "@/components/WaqfDefinitions";
 import { WaqfTooltip } from "@/components/WaqfTooltip";
@@ -64,10 +65,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: settingsBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: settingsBootScript + ";" + fitBootScript }} />
       </head>
       <body className="min-h-full flex flex-col font-sans">
-        <header className="border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-30">
+        <header className="site-header border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-30">
           <nav className="mx-auto max-w-4xl flex items-center gap-3 sm:gap-6 px-3 sm:px-4 h-14">
             <Link href="/" className="font-bold text-base min-[380px]:text-lg text-accent shrink-0">
               علوم القرآن
