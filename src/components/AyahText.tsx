@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { arNum, hafsWord, tokenize } from "@/lib/quran-text";
+import { arNum, hafsWord, tokenize, type TajweedRun } from "@/lib/quran-text";
 import type { WaqfType } from "@/lib/db";
 
 interface Props {
@@ -16,16 +16,41 @@ interface Props {
   to?: number;
   /** Wraps each word in <span data-w={index}> so it can be highlighted (the ayah page's tajweed). */
   wordSpans?: boolean;
+  /** The tajweed runs of each word, by word index (tajweedRuns); coloured when html[data-tjcolor]. */
+  tajweed?: Record<number, TajweedRun[]>;
+  /** With href: the end sign opens the ayah's menu (AyahMenu), which needs its id and surah name. */
+  menu?: { id: number; surahName: string };
 }
 
-/** A word of Tanzil's text, with its form for the Madinah font where that differs (see hafsWord). */
-export function QuranWord({ text }: { text: string }) {
+/** A word's text with its tajweed runs in <span data-tjc> (coloured when html[data-tjcolor]). */
+function withRuns(text: string, runs: TajweedRun[] | undefined) {
+  if (!runs) return text;
+  const out: React.ReactNode[] = [];
+  let at = 0;
+  for (const [start, end, rule] of runs) {
+    if (start > at) out.push(text.slice(at, start));
+    out.push(
+      <span key={start} data-tjc={rule}>
+        {text.slice(start, end)}
+      </span>,
+    );
+    at = end;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+
+/**
+ * A word of Tanzil's text, with its form for the Madinah font where that differs (see hafsWord).
+ * The two forms have the same length (one character for another), so the tajweed runs fit both.
+ */
+export function QuranWord({ text, runs }: { text: string; runs?: TajweedRun[] }) {
   const hafs = hafsWord(text);
-  if (!hafs) return text;
+  if (!hafs) return withRuns(text, runs);
   return (
     <>
-      <span className="qf-std">{text}</span>
-      <span className="qf-hafs">{hafs}</span>
+      <span className="qf-std">{withRuns(text, runs)}</span>
+      <span className="qf-hafs">{withRuns(hafs, runs)}</span>
     </>
   );
 }
@@ -34,7 +59,7 @@ export function QuranWord({ text }: { text: string }) {
  * Renders one ayah in Uthmani script. Pause marks show an explanation on hover/focus; the text
  * comes from <WaqfDefinitions>, which must be on the page.
  */
-export function AyahText({ text, number, waqfTypes, className = "", id, href, anchor, from = 0, to = Infinity, wordSpans }: Props) {
+export function AyahText({ text, number, waqfTypes, className = "", id, href, anchor, from = 0, to = Infinity, wordSpans, menu, tajweed }: Props) {
   const tokens = tokenize(text);
   const wordCount = tokens.reduce((n, t) => (t.kind === "word" ? n + 1 : n), 0);
   // Marks belong to the word before them (a rub sign, which comes first, to the first word).
@@ -55,15 +80,10 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
             // No space before a following mark: the mark's span starts with a no-break space.
             const next = tokens[i + 1]?.kind;
             const glued = next === "waqf" || next === "sajda";
+            const word = <QuranWord text={t.text} runs={tajweed?.[t.index]} />;
             return (
               <Fragment key={i}>
-                {wordSpans ? (
-                  <span data-w={t.index}>
-                    <QuranWord text={t.text} />
-                  </span>
-                ) : (
-                  <QuranWord text={t.text} />
-                )}
+                {wordSpans ? <span data-w={t.index}>{word}</span> : word}
                 {glued ? null : " "}
               </Fragment>
             );
@@ -105,7 +125,10 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
           href={href}
           className="ayah-end hover:opacity-70"
           data-n={arNum(number)}
-          aria-label={`الآية ${number}: التفسير وعلوم الآية`}
+          data-ayah-menu={menu?.id}
+          data-name={menu?.surahName}
+          aria-haspopup={menu ? "dialog" : undefined}
+          aria-label={menu ? `الآية ${number}: التفسير والحفظ والنسخ` : `الآية ${number}: التفسير وعلوم الآية`}
         />
       ) : (
         <span className="ayah-end" data-n={arNum(number)} role="img" aria-label={`الآية ${arNum(number)}`} />

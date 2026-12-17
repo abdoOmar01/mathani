@@ -25,6 +25,22 @@ export const fold = (s: string) => s.replace(/[أإآٱىةؤئ]/g, (c) => FOLD[
 const toAsciiDigits = (s: string) =>
   s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
 
+const latin = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * A surah filter as typed (the sidebar, the home page): a number matches surahs whose number starts
+ * with it; a name ignores letter variants, «سورة» and «ال»; Latin letters match the transliteration.
+ */
+export function surahMatcher(input: string): (id: number, name: string, translit?: string) => boolean {
+  const q = normalizeQuery(input).replace(/^سور[هت] /, "");
+  if (!q) return () => true;
+  if (/^\d+$/.test(q)) return (id) => String(id).startsWith(q);
+  const qName = q.replace(/^ال/, "");
+  const qLatin = latin(q);
+  return (_, name, translit) =>
+    fold(name).replace(/^ال/, "").includes(qName) || (!!qLatin && !!translit && latin(translit).includes(qLatin));
+}
+
 /** Normalizes user input: digits, diacritics, tatweel, letter variants, spacing. */
 export function normalizeQuery(q: string) {
   return fold(

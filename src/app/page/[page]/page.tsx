@@ -17,11 +17,22 @@ import {
   getMushafLines,
   getSurahStartPages,
   getSurahs,
+  getTajweedOfPage,
   getWaqfTypeMap,
   type Ayah,
   type MushafLine,
 } from "@/lib/db";
-import { arNum, ayahAnchor, ayahInfoHref, hizbLabel, revelationLabel, surahAnchor, surahHref } from "@/lib/quran-text";
+import {
+  arNum,
+  ayahAnchor,
+  ayahInfoHref,
+  hizbLabel,
+  revelationLabel,
+  surahAnchor,
+  surahHref,
+  tajweedRuns,
+  tokenize,
+} from "@/lib/quran-text";
 
 const PAGES = 604;
 
@@ -57,6 +68,13 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
   const surahs = getSurahs();
   const starts = getSurahStartPages();
   const waqfTypes = getWaqfTypeMap();
+  // Coloured only when the reader turns it on (Settings.tajweed).
+  const tajweed = new Map(
+    [...getTajweedOfPage(page)].map(([id, places]) => {
+      const words = tokenize(ayahs.get(id)!.text_uthmani).flatMap((t) => (t.kind === "word" ? [t.text] : []));
+      return [id, tajweedRuns(places, words)];
+    }),
+  );
 
   // The ayahs view, grouped by surah.
   const groups: { surah: number; ayahs: Ayah[] }[] = [];
@@ -84,6 +102,8 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
             waqfTypes={waqfTypes}
             href={ayahInfoHref(a.surah, a.ayah)}
             anchor={ayahAnchor(a.surah, a.ayah)}
+            menu={{ id, surahName: surahs[a.surah - 1].name_ar }}
+            tajweed={tajweed.get(id)}
             from={id === l.first_ayah ? l.first_word! : 0}
             to={id === l.last_ayah ? l.last_word! : Infinity}
           />{" "}
@@ -211,7 +231,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
                   {s.basmala && <p className="quran q-basmala pt-2">{s.basmala}</p>}
                 </header>
               )}
-              <AyahList ayahs={g.ayahs} waqfTypes={waqfTypes} surahNames={surahs.map((x) => x.name_ar)} />
+              <AyahList ayahs={g.ayahs} waqfTypes={waqfTypes} surahNames={surahs.map((x) => x.name_ar)} tajweed={tajweed} />
             </section>
           );
         })}
@@ -219,7 +239,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
 
       {pager("bottom")}
       <p className="reader-hint text-center text-xs text-muted">
-        <span className="view-page">اضغط على رقم الآية لعرض تفسيرها · </span>
+        <span className="view-page">اضغط على رقم الآية لعرض تفسيرها أو حفظها أو نسخها · </span>
         <span className="hidden sm:inline">استخدم الأسهم ← → للتنقل بين الصفحات</span>
         <span className="sm:hidden">اسحب الصفحة يمينًا أو يسارًا لتقليبها</span>
       </p>

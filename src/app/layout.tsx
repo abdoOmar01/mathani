@@ -90,6 +90,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: settingsBootScript + ";" + fitBootScript }} />
       </head>
       <body className="min-h-full flex flex-col font-sans">
+        <a href="#content" className="skip-link">
+          تخطَّ إلى المحتوى
+        </a>
         <header className="site-header border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-30">
           <nav className="mx-auto max-w-4xl flex items-center gap-2 sm:gap-6 px-3 sm:px-4 h-14">
             <NavDrawer />
@@ -127,7 +130,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </nav>
         </header>
-        <main className="flex-1 mx-auto w-full max-w-4xl px-3 sm:px-4 py-4 sm:py-6">{children}</main>
+        <main id="content" tabIndex={-1} className="outline-none flex-1 mx-auto w-full max-w-4xl px-3 sm:px-4 py-4 sm:py-6">{children}</main>
         <footer className="border-t border-border text-xs text-muted py-4 px-4 text-center pb-[max(1rem,env(safe-area-inset-bottom))]">
           نص القرآن من{" "}
           <a href="https://tanzil.net" className="underline">مشروع تنزيل</a>

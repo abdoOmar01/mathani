@@ -5,7 +5,15 @@ export const SETTINGS_KEY = "reader-settings";
 export const LAST_READ_KEY = "last-read";
 const CHANGE_EVENT = "reader-prefs-change";
 
-export type Theme = "system" | "light" | "dark";
+export type Theme = "system" | "light" | "dark" | "sepia";
+const FORCED_THEMES = ["light", "dark", "sepia"] as const;
+/** The browser bar's colour (meta theme-color) for a theme the reader picked, as its --background. */
+export const THEME_COLORS: Record<(typeof FORCED_THEMES)[number], string> = {
+  light: "#fbf8f1",
+  dark: "#121513",
+  sepia: "#f3ead6",
+};
+const THEME_META_ID = "theme-color-override";
 /** Fonts for the Quran text (loaded in layout.tsx, selected in globals.css by html[data-qfont]). */
 export const QURAN_FONTS = [
   { id: "hafs", label: "مصحف المدينة" },
@@ -21,8 +29,12 @@ export interface Settings {
   scale: number; // Quran text size multiplier
   font: QuranFont;
   view: View;
+  /** Keep the screen on while reading (Screen Wake Lock, see ReaderChrome). */
+  awake: boolean;
+  /** Colour the tajweed rules in the reader's text (html[data-tjcolor]). */
+  tajweed: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { theme: "system", scale: 1, font: "hafs", view: "page" };
+export const DEFAULT_SETTINGS: Settings = { theme: "system", scale: 1, font: "hafs", view: "page", awake: false, tajweed: false };
 const isFont = (f: unknown): f is QuranFont => QURAN_FONTS.some((x) => x.id === f);
 export const SCALE_MIN = 0.8;
 export const SCALE_MAX = 1.6;
@@ -62,10 +74,12 @@ export function parseSettings(raw: string | null): Settings {
   try {
     const s = JSON.parse(raw ?? "{}");
     return {
-      theme: s.theme === "light" || s.theme === "dark" ? s.theme : "system",
+      theme: FORCED_THEMES.includes(s.theme) ? s.theme : "system",
       scale: typeof s.scale === "number" ? Math.min(SCALE_MAX, Math.max(SCALE_MIN, s.scale)) : 1,
       font: isFont(s.font) ? s.font : "hafs",
       view: s.view === "ayahs" ? "ayahs" : "page",
+      awake: s.awake === true,
+      tajweed: s.tajweed === true,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -82,10 +96,27 @@ export function applySettings(s: Settings) {
   else root.dataset.qfont = s.font;
   if (s.view === "ayahs") root.dataset.view = "ayahs";
   else delete root.dataset.view;
+  if (s.tajweed) root.dataset.tjcolor = "";
+  else delete root.dataset.tjcolor;
+  // A picked theme overrides the browser bar's colour (layout.tsx's theme-color follows the system):
+  // the first matching meta theme-color wins, so the override goes first in <head>.
+  let meta = document.getElementById(THEME_META_ID) as HTMLMetaElement | null;
+  if (s.theme === "system") meta?.remove();
+  else {
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.id = THEME_META_ID;
+      meta.name = "theme-color";
+      document.head.prepend(meta);
+    }
+    meta.content = THEME_COLORS[s.theme];
+  }
 }
 
 export const settingsBootScript = `try{var s=JSON.parse(localStorage.getItem(${JSON.stringify(
   SETTINGS_KEY,
-)})||"{}"),r=document.documentElement;if(s.theme==="light"||s.theme==="dark")r.dataset.theme=s.theme;if(typeof s.scale==="number")r.style.setProperty("--quran-scale",String(Math.min(${SCALE_MAX},Math.max(${SCALE_MIN},s.scale))));if(${JSON.stringify(
+)})||"{}"),r=document.documentElement,c=${JSON.stringify(THEME_COLORS)}[s.theme];if(c){r.dataset.theme=s.theme;var m=document.createElement("meta");m.id=${JSON.stringify(
+  THEME_META_ID,
+)};m.name="theme-color";m.content=c;document.head.prepend(m)}if(typeof s.scale==="number")r.style.setProperty("--quran-scale",String(Math.min(${SCALE_MAX},Math.max(${SCALE_MIN},s.scale))));if(${JSON.stringify(
   QURAN_FONTS.slice(1).map((f) => f.id),
-)}.indexOf(s.font)>=0)r.dataset.qfont=s.font;if(s.view==="ayahs")r.dataset.view="ayahs"}catch(e){}`;
+)}.indexOf(s.font)>=0)r.dataset.qfont=s.font;if(s.view==="ayahs")r.dataset.view="ayahs";if(s.tajweed===true)r.dataset.tjcolor=""}catch(e){}`;

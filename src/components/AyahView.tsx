@@ -9,13 +9,20 @@ import { AyahNote } from "@/components/AyahNote";
 import { AyahText, QuranWord } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
-import { AyahSection } from "@/components/AyahSection";
+import { AyahSection, goToSection } from "@/components/AyahSection";
 import { TafsirPanel } from "@/components/TafsirPanel";
 import { TajweedSection } from "@/components/TajweedSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
 import { arNum, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
 
 const META = "/data/meta.json";
+/** The jump chips under the ayah: the sections most often wanted, tafsir first. */
+const JUMPS: [string, string][] = [
+  ["tafsir", "التفسير"],
+  ["tajweed", "التجويد"],
+  ["waqf", "الوقف"],
+  ["info", "بيانات الآية"],
+];
 const OTHER_SCIENCES = ["أسباب النزول", "الناسخ والمنسوخ", "القراءات", "الإعراب", "المتشابه اللفظي"];
 
 // Short names of the tafsirs (sources.id, see TAFSIRS in pipeline/common.ts), for their tabs.
@@ -211,6 +218,18 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
           <div className="mt-3 flex justify-center gap-2 text-xs text-muted">
             <AyahActionButtons target="ayah-text" refLabel={`${surah.name}: ${arNum(a)}`} href={self} bookmark={place} />
           </div>
+          <nav aria-label="أقسام الصفحة" className="mt-4 flex flex-wrap justify-center gap-1.5 text-sm">
+            {JUMPS.map(([id, title]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => goToSection(id)}
+                className="rounded-full bg-accent-soft px-3 py-1 text-accent hover:underline"
+              >
+                {title}
+              </button>
+            ))}
+          </nav>
           <div className="mt-3 text-start">
             <AyahNote noteKey={place.key} href={place.href} label={place.label} />
           </div>

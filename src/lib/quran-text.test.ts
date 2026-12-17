@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { arNum, ayahHref, hafsWord, hizbLabel, surahHref, tokenize } from "./quran-text.ts";
+import { arNum, ayahHref, hafsWord, hizbLabel, surahHref, tajweedRuns, tokenize } from "./quran-text.ts";
 
 describe("tokenize", () => {
   test("numbers words and attaches pause marks to the word before them", () => {
@@ -51,5 +51,24 @@ describe("hafsWord", () => {
     assert.equal(hafsWord("سَمِيعًۢا"), "سَمِيعَۢا");
     assert.equal(hafsWord("وَٱلَّذِينَ"), undefined);
     assert.equal(hafsWord("بَعِيدٍ"), undefined); // tanween without iqlab stays
+  });
+});
+
+describe("tajweedRuns", () => {
+  test("colours the rule's letters, across words, the first-listed rule winning an overlap", () => {
+    // «سِنَةٌ وَلَا»: idgham from the tanween of ة into و; «لَآ»: a munfasil madd on «َآ».
+    const words = ["سِنَةٌ", "وَلَا", "لَآ"];
+    assert.deepEqual(
+      tajweedRuns(
+        [
+          ["idgham_ghunnah", 0, 1, 3, 0],
+          ["madda_munfasil", 2, 2, 1, 2],
+          ["madda_normal", 2, 2, 2, 2],
+          ["unknown", 0, 0, 0, 0],
+        ],
+        words,
+      ),
+      { 0: [[3, 6, "idgham_ghunnah"]], 1: [[0, 1, "idgham_ghunnah"]], 2: [[1, 3, "madda_munfasil"]] },
+    );
   });
 });

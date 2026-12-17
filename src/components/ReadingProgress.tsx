@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
+import { arNum } from "@/lib/quran-text";
 import { LAST_READ_KEY, readPref, subscribePrefs, writePref, type LastRead } from "@/lib/prefs";
 
 const save = (r: LastRead) => writePref(LAST_READ_KEY, JSON.stringify(r));
@@ -54,21 +55,45 @@ function parse(raw: string | null): LastRead | null {
   }
 }
 
-/** "Continue reading" card for the home page. */
+const PAGES = 604;
+
+/** "Continue reading" card for the home page, with how far into the mushaf the place is. */
 export function ContinueReading() {
   const raw = useSyncExternalStore(subscribePrefs, () => readPref(LAST_READ_KEY), () => null);
   const last = parse(raw);
   if (!last) return null;
+  const page = Number(/^\/page\/(\d+)/.exec(last.href)?.[1]);
+  const progress = page >= 1 && page <= PAGES ? page / PAGES : null;
   return (
     <Link
       href={last.href}
-      className="flex items-center justify-between gap-3 rounded-2xl bg-accent text-surface px-5 py-4 hover:opacity-95"
+      className="block rounded-2xl bg-accent text-surface px-5 py-4 hover:opacity-95"
     >
-      <span>
-        <span className="block text-xs opacity-80">متابعة القراءة</span>
-        <span className="block font-bold">{last.label}</span>
+      <span className="flex items-center justify-between gap-3">
+        <span>
+          <span className="block text-xs opacity-80">متابعة القراءة</span>
+          <span className="block font-bold">{last.label}</span>
+        </span>
+        <span aria-hidden className="text-2xl">←</span>
       </span>
-      <span aria-hidden className="text-2xl">←</span>
+      {progress !== null && (
+        <span className="mt-3 flex items-center gap-3 text-xs opacity-90">
+          <span
+            role="progressbar"
+            aria-label="الموضع في المصحف"
+            aria-valuemin={1}
+            aria-valuemax={PAGES}
+            aria-valuenow={page}
+            aria-valuetext={`الصفحة ${arNum(page)} من ${arNum(PAGES)}`}
+            className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-surface/25"
+          >
+            <span className="absolute inset-y-0 start-0 rounded-full bg-surface" style={{ width: `${progress * 100}%` }} />
+          </span>
+          <span className="tabular-nums">
+            {arNum(page)} / {arNum(PAGES)}
+          </span>
+        </span>
+      )}
     </Link>
   );
 }

@@ -67,3 +67,70 @@ export function hafsWord(word: string) {
   const hafs = word.replace(ROUND_ZERO, "\u06E0").replace(IQLAB_TANWEEN, (t) => TANWEEN_TO_HARAKA[t]);
   return hafs === word ? undefined : hafs;
 }
+
+/**
+ * Tajweed rules coloured in the reader (Settings.tajweed), letter by letter as a printed tajweed
+ * mushaf does; where two overlap on a character, the first in this list wins. The silent letters
+ * (hamzat al-wasl, lam shamsiyya, silent alef/waw) are greyed, as in print.
+ */
+export const READER_TAJWEED_RULES = [
+  "madda_necessary",
+  "madda_muttasil",
+  "madda_munfasil",
+  "madda_permissible",
+  "madda_normal",
+  "iqlab",
+  "ikhafa_shafawi",
+  "idgham_shafawi",
+  "idgham_ghunnah",
+  "idgham_wo_ghunnah",
+  "idgham_mutajanisayn",
+  "idgham_mutaqaribayn",
+  "ikhafa",
+  "qalaqah",
+  "ghunnah",
+  "ham_wasl",
+  "laam_shamsiyah",
+  "slnt",
+];
+const tajweedRank = new Map(READER_TAJWEED_RULES.map((r, i) => [r, i]));
+
+/** A run of a word's characters in one rule's colour: [start, end (exclusive), rule]. */
+export type TajweedRun = [start: number, end: number, rule: string];
+
+/**
+ * The coloured runs of each word of an ayah, by word index, from its tajweed places
+ * [rule, word_from, word_to, char_from, char_to] (char_from in word_from, char_to in word_to,
+ * inclusive) and its words (for their lengths).
+ */
+export function tajweedRuns(
+  places: [rule: string, from: number, to: number, charFrom: number, charTo: number][],
+  words: string[],
+): Record<number, TajweedRun[]> {
+  const ruleAt = new Map<number, (string | undefined)[]>(); // word -> rule of each character
+  for (const [rule, from, to, charFrom, charTo] of places) {
+    const rank = tajweedRank.get(rule);
+    if (rank === undefined) continue;
+    for (let w = from; w <= to && w < words.length; w++) {
+      const chars = ruleAt.get(w) ?? new Array<string | undefined>(words[w].length);
+      ruleAt.set(w, chars);
+      const end = w === to ? Math.min(charTo, chars.length - 1) : chars.length - 1;
+      for (let c = w === from ? charFrom : 0; c <= end; c++) {
+        const had = chars[c];
+        if (had === undefined || rank < tajweedRank.get(had)!) chars[c] = rule;
+      }
+    }
+  }
+  const out: Record<number, TajweedRun[]> = {};
+  for (const [w, chars] of ruleAt) {
+    const runs: TajweedRun[] = [];
+    chars.forEach((rule, c) => {
+      if (!rule) return;
+      const last = runs.at(-1);
+      if (last && last[2] === rule && last[1] === c) last[1] = c + 1;
+      else runs.push([c, c + 1, rule]);
+    });
+    if (runs.length) out[w] = runs;
+  }
+  return out;
+}

@@ -76,8 +76,10 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
   diacritics and hamza/ta-marbuta/alef-maqsura variants; references like `2:255`, `البقرة 255`, `الكهف`,
   `صفحة 50` jump directly; exact-phrase matches rank first; 1–2 letter words match whole words only.
 - **Reading settings** (header): Quran font (the Madinah mushaf's own, KFGQPC Uthmanic Script HAFS, by
-  default; Amiri Quran, Scheherazade New, Noto Naskh), text size and light/dark/system theme, saved in
-  localStorage and applied before first paint (`settingsBootScript` in `src/lib/prefs.ts`). The HAFS
+  default; Amiri Quran, Scheherazade New, Noto Naskh), text size, theme (system, light, sepia, dark; a
+  picked theme also sets the browser bar's colour), tajweed colours and keeping the screen on while
+  reading (Screen Wake Lock, where supported), saved in localStorage and applied before first paint
+  (`settingsBootScript` in `src/lib/prefs.ts`). The HAFS
   font encodes the ayah-end sign (digits only, no ۝), the small round zero (U+06E0, Tanzil: U+06DF) and
   iqlab (a single haraka before the small meem, as printed: أَلِيمُۢ, Tanzil: أَلِيمٌۢ) differently from
   Tanzil, so where they differ both forms are in the page and CSS shows the one for the chosen font
@@ -107,7 +109,17 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
   tabi'i, silent letters) are folded. Hovering or tapping a rule colours its words in the ayah.
 - **Search → mushaf**: every result also links to its place in the reader, where the ayah is highlighted
   for a moment (`flashAnchor`).
-- **Copy / share** each ayah with its reference (one delegated handler: `AyahActionsHandler`).
+- **Copy / share** each ayah with its reference (one delegated handler: `AyahActionsHandler`, which also
+  shows a short confirmation, read out by screen readers).
+- **Ayah menu** (`AyahMenu`, page view): a tap on an ayah's end sign opens a small menu by it (tafsir,
+  save, copy, share); the sign is still a link to the tafsir (a new tab, a middle click).
+- **Tajweed colours** (a reading setting, off by default): the rules' letters are coloured in both views
+  of the reader, as in a printed tajweed mushaf (silent letters greyed). The places come down to the
+  letter (`tajweed_marks.char_from/char_to`, `tajweedRuns` in `src/lib/quran-text.ts`).
+- **Home page**: surahs and juz in two tabs, with a filter for the surahs (by name, number or
+  transliteration); «متابعة القراءة» shows how far into the mushaf the last page is.
+- **Ayah page**: chips under the ayah jump to its sections (tafsir first), unfolding a folded one.
+- **Keyboard**: a skip link to the content and a visible focus ring everywhere.
 
 ### Data model (`data/quran.db`)
 
@@ -119,7 +131,7 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
 | `mushaf_lines` | the 15 lines of every page: surah name, basmala, or a run of words `(ayah, word)…(ayah, word)` |
 | `tafsir_entries` | `(source, surah, ayah_from, ayah_to, html)` — passages can span several ayahs |
 | `waqf_types`, `waqf_marks` | the 7 Madinah-mushaf pause marks and where each occurs (word index) |
-| `tajweed_rules`, `tajweed_marks` | 18 rules (the source's obligatory madd split into muttasil and munfasil) and where each applies (`word_from..word_to`), per `riwaya` (only `hafs` so far) |
+| `tajweed_rules`, `tajweed_marks` | 18 rules (the source's obligatory madd split into muttasil and munfasil) and where each applies (`word_from..word_to`, and its letters: `char_from` in the first word to `char_to` in the last), per `riwaya` (only `hafs` so far) |
 | `asbab_nuzul`, `naskh_opinions` | empty, schema ready for the next phases (attributed opinions, not verdicts) |
 
 ## Sources
@@ -130,7 +142,8 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
   to an allowlist (`p`, `span`, `br` + a few classes) at build time.
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to
-  the Tanzil words by `pipeline/tajweed.ts`; only rule keys and word indexes are kept. One upstream tag is
+  the Tanzil words and letters by `pipeline/tajweed.ts` (the two texts write some letters differently,
+  so the characters are aligned word by word); only rule keys and word/character indexes are kept. One upstream tag is
   damaged (32:3) and skipped with a warning.
 - **Quran font:** KFGQPC HAFS Uthmanic Script, version 0.18, by the King Fahd Glorious Qur'an Printing
   Complex: `src/fonts/UthmanicHafs1Ver18.ttf`, the signed file unmodified (its license allows use, copying
