@@ -123,26 +123,32 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
       <TrackReading href={`/page/${page}`} label={label} />
       <TrackVisibleAyahs />
 
-      <header className="mushaf-width flex items-center justify-between gap-3 text-sm text-muted">
-        <div className="min-w-0">
-          <p>
-            {pageSurahs.map((s, i) => (
-              <Fragment key={s}>
-                {i > 0 && " · "}
-                <Link href={surahHref(s, starts[s - 1])} className="hover:text-accent">
-                  سورة {surahs[s - 1].name_ar}
-                </Link>
-              </Fragment>
-            ))}
-          </p>
-          <p>
-            الجزء {arNum(first.juz)} · {hizbLabel(first.hizb_quarter)}
-          </p>
-        </div>
-        <ViewToggle />
-      </header>
+      {/* The page's bars: on phones, in the page view, hidden until the page is tapped (ReaderChrome). */}
+      <div className="reader-topbar space-y-3">
+        <header className="mushaf-width flex items-center justify-between gap-3 text-sm text-muted">
+          <div className="min-w-0">
+            <p>
+              {pageSurahs.map((s, i) => (
+                <Fragment key={s}>
+                  {i > 0 && " · "}
+                  <Link href={surahHref(s, starts[s - 1])} className="hover:text-accent">
+                    سورة {surahs[s - 1].name_ar}
+                  </Link>
+                </Fragment>
+              ))}
+            </p>
+            <p>
+              الجزء {arNum(first.juz)} · {hizbLabel(first.hizb_quarter)}
+            </p>
+          </div>
+          <ViewToggle />
+        </header>
+        <p className="reader-tip text-center text-xs text-muted">
+          اضغط على الصفحة لإخفاء الأدوات أو إظهارها · اسحب يمينًا أو يسارًا لتقليب الصفحات
+        </p>
 
-      {pager("top")}
+        {pager("top")}
+      </div>
 
       <div className="view-page mushaf-frame mushaf-width">
         <div className={`mushaf-page${page <= 2 ? " mushaf-opening" : ""}`} data-page={page}>
@@ -197,7 +203,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
       </div>
 
       {pager("bottom")}
-      <p className="text-center text-xs text-muted">
+      <p className="reader-hint text-center text-xs text-muted">
         <span className="view-page">اضغط على رقم الآية لعرض تفسيرها · </span>
         <span className="hidden sm:inline">استخدم الأسهم ← → للتنقل بين الصفحات</span>
         <span className="sm:hidden">اسحب الصفحة يمينًا أو يسارًا لتقليبها</span>

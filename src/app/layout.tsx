@@ -41,9 +41,13 @@ export const metadata: Metadata = {
   title: { default: "علوم القرآن", template: "%s | علوم القرآن" },
   description: "القرآن الكريم بالرسم العثماني مع التفسير وعلامات الوقف وعلوم القرآن لكل آية",
   applicationName: "علوم القرآن",
+  // Opened from the iPhone home screen: full screen, without Safari's bars (as on Android, via the manifest).
+  appleWebApp: { capable: true, title: "علوم القرآن", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
+  // Use the whole screen, notch areas included: pages keep clear of them with env(safe-area-inset-*).
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fbf8f1" },
     { media: "(prefers-color-scheme: dark)", color: "#121513" },
@@ -98,7 +102,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </nav>
         </header>
         <main className="flex-1 mx-auto w-full max-w-4xl px-3 sm:px-4 py-4 sm:py-6">{children}</main>
-        <footer className="border-t border-border text-xs text-muted py-4 px-4 text-center">
+        <footer className="border-t border-border text-xs text-muted py-4 px-4 text-center pb-[max(1rem,env(safe-area-inset-bottom))]">
           نص القرآن من{" "}
           <a href="https://tanzil.net" className="underline">مشروع تنزيل</a>
           {" "}· التفاسير من{" "}

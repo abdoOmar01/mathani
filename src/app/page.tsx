@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallPrompt } from "@/components/InstallPrompt";
 import { ContinueReading } from "@/components/ReadingProgress";
 import { getJuzStarts, getSurahStartPages, getSurahs } from "@/lib/db";
 import { arNum, ayahHref, revelationLabel, surahHref } from "@/lib/quran-text";
@@ -10,6 +11,7 @@ export default function Home() {
   return (
     <div className="space-y-10">
       <ContinueReading />
+      <InstallPrompt />
       <section>
         <h1 className="text-2xl font-bold mb-1">القرآن الكريم</h1>
         <p className="text-muted text-sm mb-5">
