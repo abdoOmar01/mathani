@@ -61,7 +61,13 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/surah/[n]/[ayah]` 
   light/dark/system theme, saved in localStorage and applied before first paint (`settingsBootScript`
   in `src/lib/prefs.ts`).
 - **Phones**: every page fits 320px screens without sideways scrolling; pause-mark explanations open on
-  tap in a box kept on screen (`WaqfTooltip`); the mushaf's page buttons stay at the bottom of the screen.
+  tap in a box kept on screen (`WaqfTooltip`). The page view is immersive (`ReaderChrome`, mounted by
+  `src/app/page/layout.tsx` so it survives page turns): in portrait the whole mushaf page fills the screen
+  with its lines spread over the height, and the bars (site header, page info, page buttons) are overlays
+  shown or hidden by a tap on the page; the very first reader page opens with them shown and a tip.
+- **Install as an app**: the site is a PWA (manifest, offline service worker, iOS home-screen meta and
+  icon). The home page offers it (`InstallPrompt`): Android/desktop Chromium get an install button, iPhone
+  and iPad the steps (Share → Add to Home Screen). Installed, it opens full screen without browser bars.
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
 - **Copy / share** each ayah with its reference (one delegated handler: `AyahActionsHandler`).
 

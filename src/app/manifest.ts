@@ -10,6 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "القرآن الكريم مع التفسير وعلامات الوقف وعلوم القرآن لكل آية",
     lang: "ar",
     dir: "rtl",
+    id: withBase("/"),
     start_url: withBase("/"),
     scope: withBase("/"),
     display: "standalone",

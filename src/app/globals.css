@@ -79,6 +79,9 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  /* viewport-fit=cover (layout.tsx): keep clear of a phone's notch in landscape */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /* ---------- Quran text ---------- */
@@ -230,6 +233,123 @@ body {
     width: auto; /* edge to edge, as in the page view */
   }
 }
+/* ---------- Immersive reader (phones, page view; see ReaderChrome) ----------
+   The mushaf page fills the screen; the site header, the page's info bar and the pager are
+   overlays, hidden until the page is tapped (html.chrome-shown). In portrait the page is as wide
+   as the screen, or narrower if the screen is too short for it (its 15 lines are
+   15 × 2.15 / --mushaf-k times its width high), and spare height is shared out between the lines. */
+.reader-tip {
+  display: none;
+}
+@media (max-width: 639px), (pointer: coarse) and (max-height: 500px) {
+  :root.reader:not([data-view="ayahs"]) {
+    /* the frame's outer height, and the lines' height inside it (less padding, border, folio) */
+    --reader-h: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 0.5rem);
+    --page-h: calc(var(--reader-h) - 0.5rem - 2px - 1.5rem);
+    overscroll-behavior: none;
+
+    & body > header,
+    & .reader-topbar,
+    & .pager-bottom {
+      position: fixed;
+      inset-inline: 0;
+      z-index: 30;
+      visibility: hidden;
+      transition:
+        transform 0.2s ease,
+        visibility 0.2s;
+    }
+    & body > header {
+      top: 0;
+      padding-top: env(safe-area-inset-top);
+      transform: translateY(-100%);
+    }
+    & .reader-topbar {
+      top: calc(3.5rem + env(safe-area-inset-top));
+      z-index: 29;
+      margin: 0;
+      padding: 0.5rem max(0.75rem, env(safe-area-inset-right)) 0.6rem max(0.75rem, env(safe-area-inset-left));
+      background: color-mix(in srgb, var(--background) 92%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      transform: translateY(calc(-100% - 3.5rem - env(safe-area-inset-top)));
+    }
+    & .reader-topbar > * {
+      margin-block: 0;
+    }
+    & .reader-topbar .mushaf-pager,
+    & .reader-hint,
+    & body > footer {
+      display: none;
+    }
+    & .reader-tip {
+      display: block;
+      margin-top: 0.35rem;
+    }
+    & .pager-bottom {
+      bottom: 0;
+      width: auto;
+      margin: 0;
+      padding: 0.5rem max(0.75rem, env(safe-area-inset-right)) calc(0.5rem + env(safe-area-inset-bottom))
+        max(0.75rem, env(safe-area-inset-left));
+      background: color-mix(in srgb, var(--background) 92%, transparent);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      transform: translateY(100%);
+    }
+    &.chrome-shown body > header,
+    &.chrome-shown .reader-topbar,
+    &.chrome-shown .pager-bottom {
+      visibility: visible;
+      transform: none;
+    }
+
+    & main {
+      padding: env(safe-area-inset-top) 0.25rem env(safe-area-inset-bottom);
+    }
+    /* Portrait: the whole page on one screen. Landscape keeps the usual width and scrolls, as a
+       page fitted to the height there would be too small to read. */
+    @media (orientation: portrait) {
+      & .mushaf-frame {
+        width: min(100%, calc(var(--page-h) * var(--mushaf-k) / 32.25 + 1rem + 2px));
+        height: var(--reader-h);
+        margin: 0.25rem auto;
+        padding: 0.5rem 0.5rem 0;
+        border-radius: 0.75rem;
+      }
+      & .mushaf-page > .mushaf-line,
+      & .mushaf-surah-name {
+        height: calc(var(--page-h) / 15);
+        line-height: calc(var(--page-h) / 15);
+      }
+      & .mushaf-surah-name {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      & .mushaf-opening {
+        min-height: var(--page-h);
+      }
+      & .mushaf-opening > .mushaf-line {
+        height: calc(var(--page-h) / 12);
+        line-height: calc(var(--page-h) / 12);
+      }
+    }
+    & .mushaf-folio {
+      height: 1.5rem;
+      padding: 0;
+      line-height: 1.5rem;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.reader body > header,
+  :root.reader .reader-topbar,
+  :root.reader .pager-bottom {
+    transition: none !important;
+  }
+}
+
 /* ---------- Page turns (<PageTurn>) ----------
    A printed Arabic mushaf's next page lies to the left: turning to it, the page (.turn-page) moves
    off to the right and the new one comes in from the left; the previous page, the other way round.
