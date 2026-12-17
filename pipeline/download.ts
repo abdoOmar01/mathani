@@ -6,7 +6,7 @@ import { mkdir, writeFile, access } from "node:fs/promises";
 import { join } from "node:path";
 import { LAYOUT_FILE, RAW_DIR } from "./common.ts";
 import { downloadLayout, saveLayout } from "./layout.ts";
-import { TAJWEED_FILE, downloadTajweed, saveTajweed } from "./tajweed.ts";
+import { downloadTajweed, saveTajweed, tajweedOutdated } from "./tajweed.ts";
 
 const force = process.argv.includes("--force");
 
@@ -63,7 +63,7 @@ if (force || !(await exists(LAYOUT_FILE))) {
 }
 
 // Also aligned to the Tanzil text word by word.
-if (force || !(await exists(TAJWEED_FILE))) {
+if (force || tajweedOutdated()) {
   const t = await downloadTajweed();
   saveTajweed(t);
   const n = Object.values(t.ayahs).reduce((sum, m) => sum + m.length, 0);

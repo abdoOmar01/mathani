@@ -115,7 +115,7 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
 | `mushaf_lines` | the 15 lines of every page: surah name, basmala, or a run of words `(ayah, word)…(ayah, word)` |
 | `tafsir_entries` | `(source, surah, ayah_from, ayah_to, html)` — passages can span several ayahs |
 | `waqf_types`, `waqf_marks` | the 7 Madinah-mushaf pause marks and where each occurs (word index) |
-| `tajweed_rules`, `tajweed_marks` | 17 rules and where each applies (`word_from..word_to`), per `riwaya` (only `hafs` so far) |
+| `tajweed_rules`, `tajweed_marks` | 18 rules (the source's obligatory madd split into muttasil and munfasil) and where each applies (`word_from..word_to`), per `riwaya` (only `hafs` so far) |
 | `asbab_nuzul`, `naskh_opinions` | empty, schema ready for the next phases (attributed opinions, not verdicts) |
 
 ## Sources

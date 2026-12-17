@@ -182,6 +182,8 @@ const hasMark = (s: number, a: number, rule: string, from: number, to: number) =
 check("tajweed: 2:1 الٓمٓ has a necessary madd", hasMark(2, 1, "madda_necessary", 0, 0));
 check("tajweed: 2:255 «سِنَةٌ وَلَا» is an idgham with ghunnah", hasMark(2, 255, "idgham_ghunnah", 9, 10));
 check("tajweed: 13:37 «أَهْوَآءَهُم بَعْدَ» is an ikhfa shafawi", hasMark(13, 37, "ikhafa_shafawi", 6, 7));
+check("tajweed: 2:13 «كَمَآ ءَامَنَ» is a munfasil madd", hasMark(2, 13, "madda_munfasil", 4, 4));
+check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2, 13, "madda_muttasil", 11, 11));
 
 db.close();
 if (failures) {

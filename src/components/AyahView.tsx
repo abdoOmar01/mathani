@@ -9,6 +9,7 @@ import { AyahNote } from "@/components/AyahNote";
 import { AyahText, QuranWord } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
+import { AyahSection } from "@/components/AyahSection";
 import { TafsirPanel } from "@/components/TafsirPanel";
 import { TajweedSection } from "@/components/TajweedSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
@@ -215,8 +216,7 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
           </div>
         </section>
 
-        <section>
-          <h2 className="text-lg font-bold mb-3">بيانات الآية</h2>
+        <AyahSection id="info" title="بيانات الآية">
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {info.map(([k, v]) => (
               // On phones (2 columns) a last tile left alone on its row takes the whole row.
@@ -229,10 +229,9 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
               </div>
             ))}
           </dl>
-        </section>
+        </AyahSection>
 
-        <section>
-          <h2 className="text-lg font-bold mb-3">الوقف والابتداء</h2>
+        <AyahSection id="waqf" title="الوقف والابتداء">
           {ayah.waqf.length === 0 ? (
             <p className="text-sm text-muted">
               لا توجد علامات وقف داخل هذه الآية في مصحف المدينة؛ والوقف على رأس الآية حسن.
@@ -247,8 +246,9 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
                       {w?.symbol}
                     </span>
                     <span className="text-sm">
-                      <strong>{w?.name}</strong>
-                      <span className="text-muted mx-2">
+                      {/* The space keeps «أولى» from joining the next word across the elements. */}
+                      <strong>{w?.name}</strong>{" "}
+                      <span className="text-muted me-2">
                         بعد كلمة{" "}
                         <span className="quran text-lg text-foreground">
                           <QuranWord text={words[word]} />
@@ -262,22 +262,19 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
             </ul>
           )}
           <p className="text-xs text-muted mt-2">علامات الوقف بحسب مصحف المدينة النبوية (رواية حفص عن عاصم).</p>
-        </section>
+        </AyahSection>
 
-        <section>
-          <h2 className="text-lg font-bold mb-3">أحكام التجويد</h2>
+        <AyahSection id="tajweed" title="أحكام التجويد">
           <TajweedSection marks={ayah.tajweed} rules={meta.tajweedRules} words={words} target="ayah-text" />
-        </section>
+        </AyahSection>
 
-        <section>
-          <h2 className="text-lg font-bold mb-3">التفسير</h2>
+        <AyahSection id="tafsir" title="التفسير">
           <div className="rounded-2xl border border-border bg-surface px-5 sm:px-6 py-5">
             <TafsirPanel tabs={tabs} surah={s} ayah={a} refs={data.tafsir} />
           </div>
-        </section>
+        </AyahSection>
 
-        <section>
-          <h2 className="text-lg font-bold mb-3">علوم أخرى</h2>
+        <AyahSection id="more" title="علوم أخرى">
           <ul className="flex flex-wrap gap-2 text-sm text-muted">
             {OTHER_SCIENCES.map((x) => (
               <li key={x} className="rounded-full border border-dashed border-border px-3 py-1">
@@ -285,7 +282,7 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
               </li>
             ))}
           </ul>
-        </section>
+        </AyahSection>
       </div>
 
       {pager("bottom")}

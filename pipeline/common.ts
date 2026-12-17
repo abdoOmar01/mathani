@@ -95,9 +95,12 @@ export const TAJWEED_RULES = [
   { key: "idgham_shafawi", name: "الإدغام الشفوي", minor: false, description: "ميم ساكنة قبل ميم: تُدغم فيها مع الغنة (إدغام مثلين صغير)." },
   { key: "ghunnah", name: "الغنة", minor: false, description: "النون والميم المشددتان: تُنطقان بغنة كاملة بمقدار حركتين." },
   { key: "qalaqah", name: "القلقلة", minor: false, description: "أحد حروف «قطب جد» ساكنًا: يضطرب الصوت عند النطق به حتى تُسمع له نبرة قوية." },
-  { key: "madda_obligatory", name: "المد الواجب المتصل", minor: false, description: "حرف مد بعده همزة في الكلمة نفسها: يجب مدّه أربع حركات أو خمسًا." },
+  // The API's one class madda_obligatory (4–5 counts) is split by pipeline/tajweed.ts: a hamza after
+  // the madd letter in the same word is muttasil, at the start of the next word munfasil.
+  { key: "madda_muttasil", name: "المد الواجب المتصل", minor: false, description: "حرف مد بعده همزة في الكلمة نفسها: يجب مدّه أربع حركات أو خمسًا." },
+  { key: "madda_munfasil", name: "المد الجائز المنفصل", minor: false, description: "حرف مد في آخر الكلمة وهمزة في أول التي تليها: يُمد في رواية حفص من طريق الشاطبية أربع حركات أو خمسًا، فإن وُقف على الكلمة صار مدًّا طبيعيًّا." },
   { key: "madda_necessary", name: "المد اللازم", minor: false, description: "حرف مد بعده سكون أصلي، كبعض الحروف المقطعة في أوائل السور: يُمد ست حركات لزومًا." },
-  { key: "madda_permissible", name: "المد الجائز", minor: false, description: "مدّ يجوز فيه أكثر من مقدار، كالمنفصل (حرف مد آخر الكلمة وهمزة أول التي تليها) والعارض للسكون عند الوقف." },
+  { key: "madda_permissible", name: "المد العارض للسكون", minor: false, description: "حرف مد أو لين قبل آخر حرف في الكلمة، يُسكَّن للوقف عليها كأواخر الآيات: يجوز مدّه حركتين أو أربعًا أو ستًّا." },
   { key: "idgham_mutajanisayn", name: "إدغام المتجانسين", minor: false, description: "حرفان اتفقا مخرجًا واختلفا صفة، أولهما ساكن (كالدال في التاء): يُدغم الأول في الثاني." },
   { key: "idgham_mutaqaribayn", name: "إدغام المتقاربين", minor: false, description: "حرفان تقاربا مخرجًا وصفة، أولهما ساكن (كاللام في الراء، والقاف في الكاف): يُدغم الأول في الثاني." },
   { key: "madda_normal", name: "المد الطبيعي", minor: true, description: "حرف مد لا يليه همز ولا سكون: يُمد بمقدار حركتين." },
