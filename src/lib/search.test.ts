@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { findJumps, fold, normalizeQuery, searchAyahs, type SearchIndex } from "./search.ts";
+import { ayahIndex, findJumps, fold, normalizeQuery, searchAyahs, type SearchIndex } from "./search.ts";
 
 // A tiny index: three surahs of 3, 2 and 2 ayahs (simple text, as in /search-index.json).
 const index: SearchIndex = {
@@ -73,5 +73,14 @@ describe("searchAyahs", () => {
   test("ignores queries with nothing to search", () => {
     assert.deepEqual(keys("ا"), []);
     assert.deepEqual(keys("2:255"), []);
+  });
+});
+
+describe("ayahIndex", () => {
+  test("is the ayah's position in the per-ayah arrays", () => {
+    assert.equal(ayahIndex(index, 1, 1), 0);
+    assert.equal(ayahIndex(index, 2, 2), 4);
+    assert.equal(ayahIndex(index, 3, 1), 5);
+    assert.equal(searchAyahs(index, "لدنه", folded)[0].at, 6);
   });
 });

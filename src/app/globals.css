@@ -552,6 +552,25 @@ body {
 [data-anchor] {
   scroll-margin-top: 4.5rem;
 }
+/* The place a link led to, highlighted for a moment (flashAnchor in ScrollToHash). */
+[data-flash] {
+  border-radius: 0.375rem;
+  animation: anchor-flash 2.4s ease-out;
+}
+@keyframes anchor-flash {
+  0%,
+  35% {
+    background-color: color-mix(in srgb, var(--gold) 28%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-flash] {
+    animation: anchor-flash 2.4s steps(1, end);
+  }
+}
 
 /* ---------- Surah banner (<SurahBanner>) ---------- */
 .surah-banner a,

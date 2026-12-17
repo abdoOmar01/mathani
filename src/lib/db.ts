@@ -164,7 +164,8 @@ export const getMushafLines = (page: number) =>
 /** Compact data for client-side search: surah names/counts and every ayah's simple text. */
 export function getSearchIndex() {
   const surahs = getSurahs();
-  const texts = rows<{ text_simple: string }>("SELECT text_simple FROM ayahs ORDER BY id").map((r) =>
+  const ayahs = rows<{ text_simple: string; page: number }>("SELECT text_simple, page FROM ayahs ORDER BY id");
+  const texts = ayahs.map((r) =>
     // Drop standalone pause/hizb/sajda marks: only letters and spaces remain.
     r.text_simple
       .split(" ")
@@ -176,6 +177,7 @@ export function getSearchIndex() {
     counts: surahs.map((s) => s.ayah_count),
     starts: getSurahStartPages(),
     texts,
+    pages: ayahs.map((r) => r.page),
   };
 }
 export type SearchIndex = ReturnType<typeof getSearchIndex>;

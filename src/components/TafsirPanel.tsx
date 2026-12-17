@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { arNum } from "@/lib/quran-text";
 
 export interface TafsirTab {
@@ -28,6 +28,7 @@ export function TafsirPanel({ tabs }: { tabs: TafsirTab[] }) {
   );
   const [picked, setPicked] = useState<string | null>(null);
   const baseId = useId();
+  const list = useRef<HTMLDivElement>(null);
 
   const choose = (id: string) => {
     setPicked(id);
@@ -38,14 +39,28 @@ export function TafsirPanel({ tabs }: { tabs: TafsirTab[] }) {
   const current = tabs.find((t) => t.id === active) ?? tabs[0];
   if (!current) return null;
 
+  // Tabs pattern: one tab stop; arrows move along the row (in reading order: ← is the next tab
+  // in Arabic), Home / End go to the ends, and the tab reached is selected.
+  const onKeyDown = (e: KeyboardEvent) => {
+    const i = tabs.indexOf(current);
+    const to = { ArrowLeft: i + 1, ArrowRight: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const t = tabs[(to + tabs.length) % tabs.length];
+    choose(t.id);
+    list.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(t.id)}"]`)?.focus();
+  };
+
   return (
     <div>
-      <div role="tablist" aria-label="كتب التفسير" className="flex flex-wrap gap-2 mb-4">
+      <div ref={list} role="tablist" aria-label="كتب التفسير" className="flex flex-wrap gap-2 mb-4" onKeyDown={onKeyDown}>
         {tabs.map((t) => (
           <button
             key={t.id}
             role="tab"
             id={`${baseId}-tab-${t.id}`}
+            data-tab={t.id}
+            tabIndex={t.id === current.id ? 0 : -1}
             aria-selected={t.id === current.id}
             aria-controls={`${baseId}-panel`}
             onClick={() => choose(t.id)}
@@ -59,7 +74,7 @@ export function TafsirPanel({ tabs }: { tabs: TafsirTab[] }) {
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${current.id}`}>
+      <div role="tabpanel" tabIndex={0} id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${current.id}`}>
         <p className="text-xs text-muted mb-3">
           {current.author}
           {current.ayahTo > current.ayahFrom &&
