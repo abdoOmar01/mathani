@@ -39,13 +39,33 @@ export function scrollToAnchor(anchor: string | undefined) {
   return true;
 }
 
-/** Brings the page view to the place named in the URL (#s2a255), which has no element with that id. */
+/**
+ * Briefly highlights the place a link led to (every visible part of it: in the page view an ayah
+ * is split over several lines). The fade is CSS ([data-flash] in globals.css).
+ */
+export function flashAnchor(anchor: string) {
+  const parts = [...document.querySelectorAll<HTMLElement>(`[data-anchor="${CSS.escape(anchor)}"]`)].filter(visible);
+  for (const el of parts) {
+    delete el.dataset.flash;
+    void el.offsetWidth; // restart the animation if it is already running
+    el.dataset.flash = "";
+    el.addEventListener("animationend", () => delete el.dataset.flash, { once: true });
+  }
+}
+
+/**
+ * Brings the reader to the place named in the URL (#s2a255) and highlights it. The ayahs view has
+ * an element with that id, so the browser scrolls there by itself; the page view does not.
+ */
 export function ScrollToHash() {
   useEffect(() => {
     const anchor = decodeURIComponent(location.hash.slice(1));
-    if (!anchor || document.getElementById(anchor)?.getClientRects().length) return; // the browser does it
+    if (!anchor) return;
+    const scrolled = !!document.getElementById(anchor)?.getClientRects().length; // the browser does it
     // After Next.js has applied its own scroll for this navigation.
-    const frame = requestAnimationFrame(() => scrollToAnchor(anchor));
+    const frame = requestAnimationFrame(() => {
+      if (scrolled || scrollToAnchor(anchor)) flashAnchor(anchor);
+    });
     return () => cancelAnimationFrame(frame);
   }, []);
   return null;

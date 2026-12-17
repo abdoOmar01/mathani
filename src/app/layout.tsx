@@ -90,6 +90,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <div className="flex min-w-0 gap-3 sm:gap-4 overflow-x-auto whitespace-nowrap text-sm text-muted [scrollbar-width:none]">
               <Link href="/" className="hover:text-foreground">السور</Link>
               <Link href="/#juz" className="hover:text-foreground">الأجزاء</Link>
+              <Link href="/bookmarks" className="hover:text-foreground">المحفوظات</Link>
               <Link href="/about" className="hover:text-foreground hidden sm:inline">المصادر</Link>
             </div>
             <div className="ms-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
@@ -123,6 +124,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {" "}· التفاسير من{" "}
           <a href="https://quran.foundation" className="underline">Quran Foundation</a>
           {" "}· <Link href="/about" className="underline">المصادر والتراخيص</Link>
+          {" "}· <Link href="/offline" className="underline">القراءة دون اتصال</Link>
         </footer>
         <WaqfDefinitions />
         <WaqfTooltip />

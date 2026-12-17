@@ -5,6 +5,15 @@ export interface SearchIndex {
   counts: number[]; // ayah counts
   starts: number[]; // mushaf page each surah starts on
   texts: string[]; // simple text of every ayah in mushaf order
+  /** Mushaf page of every ayah, same order as texts (missing from indexes cached by older versions). */
+  pages?: number[];
+}
+
+/** Position of an ayah in the index's per-ayah arrays (texts, pages). */
+export function ayahIndex(index: Pick<SearchIndex, "counts">, surah: number, ayah: number) {
+  let i = ayah - 1;
+  for (let s = 0; s < surah - 1; s++) i += index.counts[s];
+  return i;
 }
 
 // One-to-one letter folding, so positions in folded text match positions in the original.
@@ -91,6 +100,8 @@ function occurrences(t: string, w: string): [number, number][] {
 export interface Hit {
   surah: number;
   ayah: number;
+  /** Position in the index's per-ayah arrays. */
+  at: number;
   text: string;
   ranges: [number, number][]; // match [start, end) offsets in `text`, sorted, non-overlapping
 }
@@ -129,7 +140,7 @@ export function searchAyahs(index: SearchIndex, query: string, folded: string[])
       if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
       else merged.push([r[0], r[1]]);
     }
-    const hit = { surah, ayah, text: index.texts[i], ranges: merged };
+    const hit = { surah, ayah, at: i, text: index.texts[i], ranges: merged };
     (words.length > 1 && t.includes(phrase) ? phraseHits : hits).push(hit);
   }
   return phraseHits.concat(hits);

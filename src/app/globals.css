@@ -553,6 +553,25 @@ body {
 [data-anchor] {
   scroll-margin-top: 4.5rem;
 }
+/* The place a link led to, highlighted for a moment (flashAnchor in ScrollToHash). */
+[data-flash] {
+  border-radius: 0.375rem;
+  animation: anchor-flash 2.4s ease-out;
+}
+@keyframes anchor-flash {
+  0%,
+  35% {
+    background-color: color-mix(in srgb, var(--gold) 28%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-flash] {
+    animation: anchor-flash 2.4s steps(1, end);
+  }
+}
 
 /* ---------- Surah banner (<SurahBanner>) ---------- */
 .surah-banner a,
@@ -678,6 +697,80 @@ body {
 .waqf-lazim,
 .waqf-mamnu {
   color: var(--warn);
+}
+
+/* ---------- Tajweed (<TajweedSection>, /tajweed) ----------
+   One colour per rule; a rule's words in the ayah take it while its row is active
+   (data-tj-on, set by TajweedHighlight). Mixed with the text colour so every rule stays
+   readable in both themes. */
+[data-tj="ikhafa"], [data-tj-on="ikhafa"] { --tj: #9400a8; }
+[data-tj="idgham_ghunnah"], [data-tj-on="idgham_ghunnah"] { --tj: #12866a; }
+[data-tj="idgham_wo_ghunnah"], [data-tj-on="idgham_wo_ghunnah"] { --tj: #3f8a00; }
+[data-tj="iqlab"], [data-tj-on="iqlab"] { --tj: #0b8bc4; }
+[data-tj="ikhafa_shafawi"], [data-tj-on="ikhafa_shafawi"] { --tj: #c4189f; }
+[data-tj="idgham_shafawi"], [data-tj-on="idgham_shafawi"] { --tj: #5a9e1c; }
+[data-tj="ghunnah"], [data-tj-on="ghunnah"] { --tj: #e06c00; }
+[data-tj="qalaqah"], [data-tj-on="qalaqah"] { --tj: #d0151e; }
+[data-tj="madda_obligatory"], [data-tj-on="madda_obligatory"] { --tj: #2144c1; }
+[data-tj="madda_necessary"], [data-tj-on="madda_necessary"] { --tj: #1a1a9e; }
+[data-tj="madda_permissible"], [data-tj-on="madda_permissible"] { --tj: #4f5bff; }
+[data-tj="idgham_mutajanisayn"], [data-tj-on="idgham_mutajanisayn"] { --tj: #8b6a3e; }
+[data-tj="idgham_mutaqaribayn"], [data-tj-on="idgham_mutaqaribayn"] { --tj: #a0522d; }
+[data-tj="madda_normal"], [data-tj-on="madda_normal"] { --tj: #537fff; }
+[data-tj="laam_shamsiyah"], [data-tj-on="laam_shamsiyah"],
+[data-tj="ham_wasl"], [data-tj-on="ham_wasl"],
+[data-tj="slnt"], [data-tj-on="slnt"] { --tj: #8a8a8a; }
+
+.tj-dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--tj);
+  flex-shrink: 0;
+}
+.tj-row {
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.tj-row:hover,
+.tj-row:focus-visible,
+.tj-row[data-tj-active] {
+  border-color: var(--tj);
+}
+.tj-row[data-tj-active] {
+  background: color-mix(in srgb, var(--tj) 7%, var(--surface));
+}
+.tj-words {
+  color: color-mix(in srgb, var(--tj) 75%, var(--foreground));
+}
+[data-tj-on] {
+  color: color-mix(in srgb, var(--tj) 75%, var(--foreground));
+  background: color-mix(in srgb, var(--tj) 16%, transparent);
+  border-radius: 0.3rem;
+}
+
+/* Bookmark buttons: data-saved is set by AyahActionsHandler for saved places. */
+.bookmark-btn .if-saved,
+.bookmark-btn[data-saved] .if-unsaved {
+  display: none;
+}
+.bookmark-btn[data-saved] .if-saved {
+  display: inline;
+}
+.bookmark-btn[data-saved] {
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 60%, transparent);
+}
+.bookmark-btn[data-saved] svg {
+  fill: currentColor;
+}
+/* In the reader's top bar on phones: the icon only, so the bar fits 320px screens. */
+@media (max-width: 479px) {
+  .page-bookmark span {
+    display: none !important;
+  }
 }
 
 /* Copy/share feedback (set by AyahActionsHandler). */

@@ -1,0 +1,47 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { arNum, ayahHref, hafsWord, hizbLabel, surahHref, tokenize } from "./quran-text.ts";
+
+describe("tokenize", () => {
+  test("numbers words and attaches pause marks to the word before them", () => {
+    assert.deepEqual(tokenize("ذَٰلِكَ ٱلْكِتَـٰبُ لَا رَيْبَ ۛ فِيهِ ۛ"), [
+      { kind: "word", text: "ذَٰلِكَ", index: 0 },
+      { kind: "word", text: "ٱلْكِتَـٰبُ", index: 1 },
+      { kind: "word", text: "لَا", index: 2 },
+      { kind: "word", text: "رَيْبَ", index: 3 },
+      { kind: "waqf", code: "ۛ", afterWord: 3 },
+      { kind: "word", text: "فِيهِ", index: 4 },
+      { kind: "waqf", code: "ۛ", afterWord: 4 },
+    ]);
+  });
+  test("keeps rub and sajda signs out of the word count", () => {
+    const t = tokenize("۞ إِنَّ ٱلَّذِينَ عِندَ رَبِّكَ ۩");
+    assert.deepEqual(t[0], { kind: "rub" });
+    assert.deepEqual(t.at(-1), { kind: "sajda" });
+    assert.equal(t.filter((x) => x.kind === "word").length, 4);
+  });
+  test("ignores repeated spaces", () => {
+    assert.equal(tokenize("قُلْ  هُوَ ").length, 2);
+  });
+});
+
+describe("labels and links", () => {
+  test("Arabic-Indic digits", () => assert.equal(arNum(604), "٦٠٤"));
+  test("hizb quarters", () => {
+    assert.equal(hizbLabel(1), "الحزب ١");
+    assert.equal(hizbLabel(2), "ربع الحزب ١");
+    assert.equal(hizbLabel(7), "نصف الحزب ٢");
+    assert.equal(hizbLabel(240), "ثلاثة أرباع الحزب ٦٠");
+  });
+  test("reader links", () => {
+    assert.equal(surahHref(18, 293), "/page/293#s18");
+    assert.equal(ayahHref(2, 255, 42), "/page/42#s2a255");
+  });
+});
+
+describe("hafsWord", () => {
+  test("swaps Tanzil's round zero for the Madinah font's, only where present", () => {
+    assert.equal(hafsWord("كَفَرُوا۟"), "كَفَرُوا\u06E0");
+    assert.equal(hafsWord("قُلْ"), undefined);
+  });
+});

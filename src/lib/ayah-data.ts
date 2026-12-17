@@ -1,0 +1,128 @@
+// The data the ayah page (/ayah/?s=2&a=255) loads instead of being prerendered 6236 times:
+// - /data/meta.json: surahs, tafsir books, waqf types, tajweed rules (one small file);
+// - /data/surah/<n>.json: every ayah of a surah with its waqf and tajweed places, and where each
+//   tafsir's passages for the surah are (which chunk file covers which ayahs);
+// - /data/tafsir/<book>/<n>-<chunk>.json: a tafsir's passages for part of a surah, each once
+//   (a passage explaining ayahs 1–5 is no longer repeated on five pages).
+// Written at build time by route handlers (src/app/data/**) from data/quran.db; this module holds
+// their shapes, the pure helpers both sides share, and the loaders the browser uses.
+import { withBase } from "./base-path.ts";
+
+export interface MetaSurah {
+  name: string; // Arabic
+  translit: string;
+  en: string;
+  meccan: boolean;
+  order: number; // revelation order
+  ayahs: number;
+  page: number; // mushaf page it starts on
+}
+
+export interface DataMeta {
+  surahs: MetaSurah[]; // index = surah - 1
+  tafsirs: { id: string; title: string; author: string }[]; // in tab order
+  waqfTypes: { key: string; code: string; symbol: string; name: string; rule: string }[];
+  tajweedRules: { key: string; name: string; description: string; minor: 0 | 1 }[];
+}
+
+export interface AyahData {
+  text: string; // Tanzil Uthmani
+  page: number;
+  juz: number;
+  quarter: number; // hizb quarter, 1–240
+  manzil: number;
+  sajda: "recommended" | "obligatory" | null;
+  waqf: [word: number, type: string][];
+  tajweed: [rule: string, from: number, to: number][];
+}
+
+/** A chunk of one tafsir's passages in a surah: the ayahs its passages cover, and its file number. */
+export type ChunkRef = [from: number, to: number, chunk: number];
+
+export interface SurahData {
+  surah: number;
+  ayahs: AyahData[]; // index = ayah - 1
+  tafsir: Record<string, ChunkRef[]>; // by tafsir id
+}
+
+/** A tafsir passage: the ayahs it explains together, and its (sanitized) HTML. */
+export type Passage = [from: number, to: number, html: string];
+
+export interface TafsirChunk {
+  passages: Passage[];
+}
+
+/** Everything a full offline copy needs besides the mushaf pages (/data/manifest.json). */
+export interface DataManifest {
+  core: string[]; // paths under /data/, plus the indexes the app loads
+  tafsirs: { id: string; title: string; files: string[]; bytes: number }[];
+  coreBytes: number;
+  /** Added after the build (pipeline/ayah-redirects.ts): the size of the 604 mushaf pages. */
+  pagesBytes?: number;
+}
+
+export const surahFile = (surah: number) => `/data/surah/${surah}.json`;
+export const tafsirFile = (id: string, surah: number, chunk: number) => `/data/tafsir/${id}/${surah}-${chunk}.json`;
+
+/** Target size of a tafsir chunk file (HTML bytes); a longer passage gets a chunk of its own. */
+export const CHUNK_BYTES = 120_000;
+
+/**
+ * Splits a surah's passages (sorted by first ayah) into chunks of about `max` bytes of HTML,
+ * keeping their order. Returns the chunks and, for each, the ayahs its passages cover.
+ */
+export function chunkPassages(passages: Passage[], max = CHUNK_BYTES): { refs: ChunkRef[]; chunks: Passage[][] } {
+  const chunks: Passage[][] = [];
+  let size = 0;
+  for (const p of passages) {
+    const bytes = new TextEncoder().encode(p[2]).length;
+    if (!chunks.length || (size + bytes > max && chunks.at(-1)!.length)) {
+      chunks.push([]);
+      size = 0;
+    }
+    chunks.at(-1)!.push(p);
+    size += bytes;
+  }
+  const refs = chunks.map((c, i): ChunkRef => [Math.min(...c.map((p) => p[0])), Math.max(...c.map((p) => p[1])), i]);
+  return { refs, chunks };
+}
+
+/** The chunks that may hold a passage on this ayah. */
+export const chunksFor = (refs: ChunkRef[] | undefined, ayah: number) => (refs ?? []).filter(([a, b]) => a <= ayah && ayah <= b);
+
+/**
+ * The passage that explains an ayah. Upstream passages occasionally overlap; the narrowest one
+ * that contains the ayah is the most specific, so that is the one shown.
+ */
+export function pickPassage(passages: Passage[], ayah: number): Passage | undefined {
+  let best: Passage | undefined;
+  for (const p of passages) {
+    if (p[0] > ayah || ayah > p[1]) continue;
+    if (!best || p[1] - p[0] < best[1] - best[0] || (p[1] - p[0] === best[1] - best[0] && p[0] < best[0])) best = p;
+  }
+  return best;
+}
+
+// ---------- loading in the browser ----------
+
+/** A loaded file, or why it could not be loaded; loaders never reject. */
+export type Loaded<T> = { ok: true; data: T } | { ok: false; error: string };
+
+// One promise per file for the session (React's use() needs the same promise on every render);
+// a failed load is forgotten so that it can be retried.
+const cache = new Map<string, Promise<Loaded<unknown>>>();
+
+export function load<T>(path: string): Promise<Loaded<T>> {
+  let p = cache.get(path) as Promise<Loaded<T>> | undefined;
+  if (!p) {
+    p = fetch(withBase(path))
+      .then(async (r) => (r.ok ? { ok: true as const, data: (await r.json()) as T } : { ok: false as const, error: `HTTP ${r.status}` }))
+      .catch((e: unknown) => ({ ok: false as const, error: String(e) }))
+      .then((r) => {
+        if (!r.ok) cache.delete(path);
+        return r;
+      });
+    cache.set(path, p);
+  }
+  return p;
+}

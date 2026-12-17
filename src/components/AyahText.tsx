@@ -14,6 +14,8 @@ interface Props {
   /** Only words from..to (word indexes, as waqf_marks.word_index); to = word count includes the end sign. */
   from?: number;
   to?: number;
+  /** Wraps each word in <span data-w={index}> so it can be highlighted (the ayah page's tajweed). */
+  wordSpans?: boolean;
 }
 
 /** A word of Tanzil's text, with its form for the Madinah font where that differs (see hafsWord). */
@@ -32,7 +34,7 @@ export function QuranWord({ text }: { text: string }) {
  * Renders one ayah in Uthmani script. Pause marks show an explanation on hover/focus; the text
  * comes from <WaqfDefinitions>, which must be on the page.
  */
-export function AyahText({ text, number, waqfTypes, className = "", id, href, anchor, from = 0, to = Infinity }: Props) {
+export function AyahText({ text, number, waqfTypes, className = "", id, href, anchor, from = 0, to = Infinity, wordSpans }: Props) {
   const tokens = tokenize(text);
   const wordCount = tokens.reduce((n, t) => (t.kind === "word" ? n + 1 : n), 0);
   // Marks belong to the word before them (a rub sign, which comes first, to the first word).
@@ -55,7 +57,13 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
             const glued = next === "waqf" || next === "sajda";
             return (
               <Fragment key={i}>
-                <QuranWord text={t.text} />
+                {wordSpans ? (
+                  <span data-w={t.index}>
+                    <QuranWord text={t.text} />
+                  </span>
+                ) : (
+                  <QuranWord text={t.text} />
+                )}
                 {glued ? null : " "}
               </Fragment>
             );

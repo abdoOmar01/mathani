@@ -9,6 +9,8 @@ export const surahAnchor = (surah: number) => `s${surah}`;
 export const ayahAnchor = (surah: number, ayah: number) => `s${surah}a${ayah}`;
 export const surahHref = (surah: number, page: number) => `/page/${page}#${surahAnchor(surah)}`;
 export const ayahHref = (surah: number, ayah: number, page: number) => `/page/${page}#${ayahAnchor(surah, ayah)}`;
+/** An ayah's own page: its tafsir, tajweed, waqf and data (one page for all ayahs, see /ayah). */
+export const ayahInfoHref = (surah: number, ayah: number) => `/ayah/?s=${surah}&a=${ayah}`;
 
 export const revelationLabel = (t: string) => (t === "Meccan" ? "مكية" : "مدنية");
 

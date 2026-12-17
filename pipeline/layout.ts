@@ -39,7 +39,7 @@ interface ApiPage {
 
 // Consonant skeleton: the two texts spell some long vowels and hamza seats differently
 // (ٱفْتَرَىٰهُ / افْتَرَاهُ), so those letters are dropped along with all marks and spaces.
-const skeleton = (t: string) =>
+export const skeleton = (t: string) =>
   t
     .replace(/[اأإآٱءؤئىيو]/g, "")
     .replace(/ة/g, "ه")
@@ -56,24 +56,32 @@ export function alignAyah(key: string, tanzilWords: string[], apiWords: ApiWord[
   if (!end) throw new Error(`${key}: no end-of-ayah sign in the layout`);
   const pages = new Set([...words, end].map((w) => w.v2_page));
   if (pages.size !== 1) throw new Error(`${key}: ayah spans pages ${[...pages].join(", ")}`);
-  const layout = { p: end.v2_page, w: [] as number[], e: end.line_v2 };
-  if (words.length === tanzilWords.length) {
-    layout.w = words.map((w) => w.line_v2);
-    return layout;
-  }
+  const covers = alignWords(key, words.map((w) => w.text_uthmani), tanzilWords);
+  return { p: end.v2_page, w: covers.flatMap((c, i) => c.map(() => words[i].line_v2)), e: end.line_v2 };
+}
+
+/**
+ * For each API word of an ayah, the indexes of the Tanzil words it covers: one each, except where
+ * the API joins two words (e.g. «بَعْدَ مَا»); there the letters decide.
+ */
+export function alignWords(key: string, apiWords: string[], tanzilWords: string[]): number[][] {
+  if (apiWords.length === tanzilWords.length) return apiWords.map((_, i) => [i]);
+  const out: number[][] = [];
   let i = 0;
-  for (const w of words) {
-    const target = skeleton(w.text_uthmani);
+  for (const w of apiWords) {
+    const target = skeleton(w);
+    const covered: number[] = [];
     let got = "";
     do {
-      if (i >= tanzilWords.length) throw new Error(`${key}: layout has more words than the text`);
+      if (i >= tanzilWords.length) throw new Error(`${key}: the API has more words than the text`);
+      covered.push(i);
       got += skeleton(tanzilWords[i++]);
-      layout.w.push(w.line_v2);
     } while (got.length < target.length);
-    if (got !== target) throw new Error(`${key}: cannot align «${w.text_uthmani}» to the text`);
+    if (got !== target) throw new Error(`${key}: cannot align «${w}» to the text`);
+    out.push(covered);
   }
-  if (i !== tanzilWords.length) throw new Error(`${key}: layout has fewer words than the text`);
-  return layout;
+  if (i !== tanzilWords.length) throw new Error(`${key}: the API has fewer words than the text`);
+  return out;
 }
 
 /** Tanzil words of an ayah as the app counts them (pause marks excluded, opening basmala removed). */

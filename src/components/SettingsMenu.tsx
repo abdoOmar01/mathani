@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { arNum } from "@/lib/quran-text";
 import {
@@ -117,6 +118,12 @@ export function SettingsMenu() {
             ))}
           </div>
         </div>
+        <Link
+          href="/offline"
+          onClick={(e) => e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}
+          className="block rounded-xl border border-border px-3 py-2 text-sm hover:border-accent">
+          القراءة دون اتصال <span className="text-xs text-muted">· تنزيل المصحف والتفاسير</span>
+        </Link>
       </div>
     </>
   );

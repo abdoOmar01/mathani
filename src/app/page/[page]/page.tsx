@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 import { notFound } from "next/navigation";
+import { BookmarkButton } from "@/components/AyahActionButtons";
 import { AyahList } from "@/components/AyahList";
 import { AyahText } from "@/components/AyahText";
 import { MushafFit } from "@/components/MushafFit";
@@ -20,7 +21,7 @@ import {
   type Ayah,
   type MushafLine,
 } from "@/lib/db";
-import { arNum, ayahAnchor, hizbLabel, revelationLabel, surahAnchor, surahHref } from "@/lib/quran-text";
+import { arNum, ayahAnchor, ayahInfoHref, hizbLabel, revelationLabel, surahAnchor, surahHref } from "@/lib/quran-text";
 
 const PAGES = 604;
 
@@ -81,7 +82,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
             text={a.text_uthmani}
             number={a.ayah}
             waqfTypes={waqfTypes}
-            href={`/surah/${a.surah}/${a.ayah}`}
+            href={ayahInfoHref(a.surah, a.ayah)}
             anchor={ayahAnchor(a.surah, a.ayah)}
             from={id === l.first_ayah ? l.first_word! : 0}
             to={id === l.last_ayah ? l.last_word! : Infinity}
@@ -172,7 +173,13 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
               الجزء {arNum(first.juz)} · {hizbLabel(first.hizb_quarter)}
             </p>
           </div>
-          <ViewToggle />
+          <div className="flex shrink-0 items-center gap-1.5">
+            <BookmarkButton
+              place={{ key: `p${page}`, label, href: `/page/${page}` }}
+              className="page-bookmark flex items-center gap-1 rounded-xl border border-border bg-surface px-2.5 py-1.5 text-sm text-muted hover:text-foreground"
+            />
+            <ViewToggle />
+          </div>
         </header>
         <p className="reader-tip text-center text-xs text-muted">
           اضغط على الصفحة لإخفاء الأدوات أو إظهارها · اسحب يمينًا أو يسارًا لتقليب الصفحات

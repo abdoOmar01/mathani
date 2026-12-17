@@ -1,12 +1,15 @@
-// Offline support: pages and data are cached as they are visited.
+// Offline support: pages and data are cached as they are visited, or all at once from /offline.
 // - Build assets (/_next/static, fonts, icons) are immutable → cache first.
-// - Pages and RSC payloads → network first, falling back to the cache when offline.
+// - Pages, RSC payloads and /data/ files → network first, falling back to the cache when offline.
+//   A page's search part is read in the browser (the ayah page is one page for every ayah:
+//   /ayah/?s=2&a=255), so offline any cached copy of the same page serves.
 //
-// Pages contain Quran Foundation tafsir text, which their terms let device copies keep only if
-// refreshed at least every 7 days when connectivity permits. So each cached page is stamped with
-// the time it was stored, and whenever the network is reachable, copies older than 7 days are
-// deleted. While offline, the last copy keeps working (the terms allow this).
-const VERSION = "v6";
+// Tafsir text comes from the Quran Foundation, whose terms let device copies keep it only if
+// refreshed at least every 7 days when connectivity permits. It lives only in /data/tafsir/ files;
+// each cached copy is stamped with the time it was stored, and whenever the network is reachable,
+// copies older than 7 days are downloaded again (or deleted if that fails). While offline, the
+// last copy keeps working (the terms allow this).
+const VERSION = "v7";
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
 // The site may live under a sub-path (e.g. /quran/ on GitHub Pages): the worker's scope is its root.
@@ -14,6 +17,7 @@ const BASE = new URL(self.registration.scope).pathname; // ends with "/"
 const PRECACHE = [BASE, `${BASE}manifest.webmanifest`, `${BASE}icon-192.png`];
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const STAMP = "x-sw-cached-at";
+const EXPIRING = `${BASE}data/tafsir/`;
 
 async function putStamped(request, response) {
   const headers = new Headers(response.headers);
@@ -24,14 +28,25 @@ async function putStamped(request, response) {
 }
 
 let lastPurge = 0;
-async function purgeExpired() {
+async function refreshExpired() {
   if (Date.now() - lastPurge < 60 * 60 * 1000) return; // at most hourly
   lastPurge = Date.now();
   const cache = await caches.open(PAGES_CACHE);
   for (const request of await cache.keys()) {
+    if (!new URL(request.url).pathname.startsWith(EXPIRING)) continue;
     const res = await cache.match(request);
     const stamped = Number(res?.headers.get(STAMP));
-    if (!stamped || Date.now() - stamped > MAX_AGE_MS) await cache.delete(request);
+    if (stamped && Date.now() - stamped <= MAX_AGE_MS) continue;
+    try {
+      const fresh = await fetch(request.url, { cache: "no-cache" });
+      if (fresh.ok) {
+        await putStamped(request, fresh);
+        continue;
+      }
+    } catch {
+      // fall through: an expired copy that cannot be refreshed is not kept
+    }
+    await cache.delete(request);
   }
 }
 
@@ -47,7 +62,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  // Old cache versions (including pages stored before stamping existed) are deleted.
+  // Old cache versions are deleted (v6 and earlier kept tafsir inside the ayah pages).
   event.waitUntil(
     caches
       .keys()
@@ -57,7 +72,7 @@ self.addEventListener("activate", (event) => {
 });
 
 const isStatic = (url) =>
-  url.pathname.startsWith(`${BASE}_next/static/`) || /\.(png|svg|ico|woff2?)$/.test(url.pathname);
+  url.pathname.startsWith(`${BASE}_next/static/`) || /\.(png|svg|ico|woff2?|otf|ttf)$/.test(url.pathname);
 
 async function cacheFirst(request) {
   const cached = await caches.match(request);
@@ -72,11 +87,13 @@ async function networkFirst(event) {
   try {
     const response = await fetch(request);
     if (response.ok) {
-      event.waitUntil(putStamped(request, response.clone()).then(purgeExpired));
+      event.waitUntil(putStamped(request, response.clone()).then(refreshExpired));
     }
     return response;
   } catch (err) {
-    const cached = await caches.match(request);
+    // Pages read their search part in the browser (/ayah/?s=2&a=255, /search/?q=…): any cached
+    // copy of the same page serves.
+    const cached = (await caches.match(request)) ?? (await caches.match(request, { ignoreSearch: true }));
     if (cached) return cached;
     if (request.mode === "navigate") {
       const home = await caches.match(BASE);
