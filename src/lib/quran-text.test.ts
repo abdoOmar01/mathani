@@ -44,4 +44,12 @@ describe("hafsWord", () => {
     assert.equal(hafsWord("كَفَرُوا۟"), "كَفَرُوا\u06E0");
     assert.equal(hafsWord("قُلْ"), undefined);
   });
+
+  test("writes iqlab tanween as a single haraka before its small meem", () => {
+    assert.equal(hafsWord("شِقَاقٍ\u06ED"), "شِقَاقِ\u06ED"); // 2:176
+    assert.equal(hafsWord("أَلِيمٌ\u06E2"), "أَلِيمُ\u06E2"); // 2:10
+    assert.equal(hafsWord("سَمِيعًۢا"), "سَمِيعَۢا");
+    assert.equal(hafsWord("وَٱلَّذِينَ"), undefined);
+    assert.equal(hafsWord("بَعِيدٍ"), undefined); // tanween without iqlab stays
+  });
 });

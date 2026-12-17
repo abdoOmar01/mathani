@@ -49,13 +49,21 @@ export function tokenize(text: string): Token[] {
 }
 
 /**
- * The Madinah mushaf font (KFGQPC Uthmanic Script HAFS, the default) encodes two things
+ * The Madinah mushaf font (KFGQPC Uthmanic Script HAFS, the default) encodes some things
  * differently from Tanzil's text, which the other fonts follow:
  * - it draws the end-of-ayah ornament around the digits themselves, so the number goes without ۝
  *   (the sign is drawn by CSS from the number, see .ayah-end in globals.css);
  * - its small round zero (over a silent alef or waw: كَفَرُوا۟) is U+06E0; it has no proper glyph for
- *   Tanzil's U+06DF. Such words are in the page in both forms, and CSS shows the one for the font
- *   (.qf-std / .qf-hafs). The text itself, copied or searched, stays Tanzil's.
+ *   Tanzil's U+06DF;
+ * - iqlab (tanween before ب) is a single haraka with a small meem, as printed: أَلِيمُۢ, شِقَاقِۭ.
+ *   Tanzil keeps the tanween (أَلِيمٌۢ, شِقَاقٍۭ), which the font draws with the meem colliding.
+ * Such words are in the page in both forms, and CSS shows the one for the font (.qf-std / .qf-hafs).
+ * The text itself, copied or searched, stays Tanzil's.
  */
 const ROUND_ZERO = /\u06DF/g;
-export const hafsWord = (word: string) => (word.includes("\u06DF") ? word.replace(ROUND_ZERO, "\u06E0") : undefined);
+const IQLAB_TANWEEN = /[\u064B-\u064D](?=[\u06E2\u06ED])/g;
+const TANWEEN_TO_HARAKA: Record<string, string> = { "\u064B": "\u064E", "\u064C": "\u064F", "\u064D": "\u0650" };
+export function hafsWord(word: string) {
+  const hafs = word.replace(ROUND_ZERO, "\u06E0").replace(IQLAB_TANWEEN, (t) => TANWEEN_TO_HARAKA[t]);
+  return hafs === word ? undefined : hafs;
+}

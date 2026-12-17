@@ -78,9 +78,11 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
 - **Reading settings** (header): Quran font (the Madinah mushaf's own, KFGQPC Uthmanic Script HAFS, by
   default; Amiri Quran, Scheherazade New, Noto Naskh), text size and light/dark/system theme, saved in
   localStorage and applied before first paint (`settingsBootScript` in `src/lib/prefs.ts`). The HAFS
-  font encodes the ayah-end sign (digits only, no ۝) and the small round zero (U+06E0, Tanzil: U+06DF)
-  differently from Tanzil, so where they differ both forms are in the page and CSS shows the one for
-  the chosen font (`QuranWord` in `AyahText.tsx`, `.qf-std` / `.qf-hafs`); copied text stays Tanzil's.
+  font encodes the ayah-end sign (digits only, no ۝), the small round zero (U+06E0, Tanzil: U+06DF) and
+  iqlab (a single haraka before the small meem, as printed: أَلِيمُۢ, Tanzil: أَلِيمٌۢ) differently from
+  Tanzil, so where they differ both forms are in the page and CSS shows the one for the chosen font
+  (`hafsWord` in `src/lib/quran-text.ts`, `QuranWord` in `AyahText.tsx`, `.qf-std` / `.qf-hafs`); copied
+  text stays Tanzil's.
 - **Navigation sidebar** (`NavDrawer`, the ☰ button in the header): go to a page number, or to any
   surah (filter by name or number), juz or hizb quarter, with the current one highlighted. Its data is
   `/nav-index.json` (~6 KB, fetched on first use), not repeated in every exported page.
@@ -130,9 +132,11 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to
   the Tanzil words by `pipeline/tajweed.ts`; only rule keys and word indexes are kept. One upstream tag is
   damaged (32:3) and skipped with a warning.
-- **Quran font:** KFGQPC Uthmanic Script HAFS by the King Fahd Glorious Qur'an Printing Complex, unmodified,
-  from the npm package `kfgqpc-uthmanic-script-hafs-regular` (loaded with `next/font/local`; not
-  committed).
+- **Quran font:** KFGQPC HAFS Uthmanic Script, version 0.18, by the King Fahd Glorious Qur'an Printing
+  Complex: `src/fonts/UthmanicHafs1Ver18.ttf`, the signed file unmodified (its license allows use, copying
+  and distribution free of cost, but no changes; loaded with `next/font/local`). Older versions, such as
+  the npm package `kfgqpc-uthmanic-script-hafs-regular` (version 0.09), draw iqlab's small low meem
+  (U+06ED) as a placeholder circle.
 - **Mushaf layout:** page and line of every word in the King Fahd Complex's 1421H Madinah print, from the
   public [Quran.com API](https://api.quran.com/api/v4) (`v2_page`, `line_v2`; the same layout as QUL's
   "KFGQPC V2"). `pipeline/layout.ts` aligns it to the Tanzil words and keeps only the numbers. Tanzil's own
