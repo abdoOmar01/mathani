@@ -14,6 +14,7 @@ const ROOT = join(fileURLToPath(import.meta.url), "..", "..");
 const dataDir = mkdtempSync(join(tmpdir(), "quran-qf-test-"));
 process.env.QURAN_DATA_DIR = dataDir; // must be set before importing the pipeline modules
 const { QfClient, syncTafsir, loadCopy } = await import("./qf-sync.ts");
+const { writeSyntheticSync } = await import("./fixtures.ts");
 
 // ---------- mock Quran Foundation ----------
 
@@ -227,27 +228,7 @@ describe("build-db with Content Sync copies", () => {
     mkdirSync(join(dataDir, "raw"), { recursive: true });
     for (const f of ["quran-data.xml", "quran-uthmani.txt", "quran-simple-clean.txt", "mushaf-layout.json"]) cpSync(join(raw, f), join(dataDir, "raw", f));
 
-    // Synthetic tafsirs covering all 6236 verses: in each surah, verses are grouped in pairs where
-    // possible; the second verse of a pair gets an empty-text row, like the real API.
-    const meta = readFileSync(join(raw, "quran-data.xml"), "utf8");
-    const counts = [...meta.matchAll(/<sura index="(\d+)" ayas="(\d+)"/g)].map((m) => Number(m[2]));
-    for (const id of [16, 91, 14]) {
-      const rows: Record<string, unknown> = {};
-      let vid = 1;
-      counts.forEach((n, si) => {
-        for (let a = 1; a <= n; a += 2) {
-          const end = Math.min(a + 1, n);
-          const span = { group_verse_key_from: `${si + 1}:${a}`, group_verse_key_to: `${si + 1}:${end}`, start_verse_id: vid, end_verse_id: vid + end - a };
-          rows[`${id}-${vid}`] = { id: vid, ...span, text: `<p onclick="x()">تفسير ${si + 1}:${a}</p><script>bad()</script>` };
-          if (end > a) rows[`${id}-${vid + 1}`] = { id: vid + 1, ...span, text: "" };
-          vid += end - a + 1;
-        }
-      });
-      const dir = join(dataDir, "qf-sync", "build", `tafsirs-${id}`);
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, "rows.json"), JSON.stringify(rows));
-      writeFileSync(join(dir, "state.json"), JSON.stringify({ env: "build", resourceGroup: "tafsirs", resourceId: id, filter: `tafsirs:${id}`, syncToken: "T", lastSyncAt: new Date().toISOString(), deleted: false, keyAliases: {} }));
-    }
+    writeSyntheticSync(dataDir, { env: "build" });
   });
 
   test("builds ranges from synced rows, sanitizes HTML, and passes the data checks", async () => {

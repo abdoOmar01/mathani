@@ -23,3 +23,26 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm test
+
+  # Builds the whole site from synthetic tafsir copies (pipeline/fake-sync.ts), so rendering and
+  # export errors show up without Quran Foundation credentials. Nothing from this job is deployed.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run data:download
+      - run: npm run data:fake-sync
+      - run: node pipeline/build-db.ts
+        env:
+          QF_ENV: synthetic
+      - run: node pipeline/checks.ts
+      # `next build`, not `npm run build`: the latter's prebuild syncs the real tafsirs.
+      - run: npx next build
+      - name: Export size
+        run: du -sh out
