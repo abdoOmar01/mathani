@@ -34,8 +34,8 @@ const unescape = (s: string) =>
 export function pageLines(html: string): string[] {
   const start = html.indexOf('<div class="nass');
   if (start < 0) return [];
-  let end = html.indexOf('id="appended_pages"', start);
-  if (end < 0) end = html.length;
+  const loader = html.indexOf('id="appended_pages"', start);
+  const end = loader < 0 ? html.length : html.lastIndexOf("<", loader);
   return html
     .slice(start, end)
     .replace(/<a href="#p\d+"[^>]*>[\s\S]*?<\/a>/g, "") // the copy-paragraph buttons
