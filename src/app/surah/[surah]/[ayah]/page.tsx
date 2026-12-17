@@ -43,6 +43,23 @@ export async function generateMetadata({
   };
 }
 
+// Short names of the tafsirs (sources.id, see TAFSIRS in pipeline/common.ts), for their tabs.
+const TAFSIR_SHORT: Record<string, string> = {
+  muyassar: "الميسر",
+  saadi: "السعدي",
+  "ibn-kathir": "ابن كثير",
+};
+
+/** An open book: the mushaf page. */
+function BookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2Z" strokeLinejoin="round" />
+      <path d="M12 6.5v14" />
+    </svg>
+  );
+}
+
 export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ayah]">) {
   const { surah, ayah } = await load(params);
 
@@ -67,7 +84,12 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
   const prevHref = prev && `/surah/${prev.s}/${prev.a}`;
   const nextHref = next && `/surah/${next.s}/${next.a}`;
 
-  // Above the ayah and, on phones, kept at the bottom of the screen while reading its tafsir.
+  // The ayah on its mushaf page (the reader scrolls to it there).
+  const inReader = ayahHref(surah.id, ayah.ayah, ayah.page);
+  const toPageLabel = `العودة إلى الصفحة ${arNum(ayah.page)} في المصحف`;
+
+  // Above the ayah and, on phones, kept at the bottom of the screen while reading its tafsir. The
+  // middle goes back to the ayah's page in the mushaf.
   const pager = (where: "top" | "bottom") => (
     <nav
       className={`flex items-center justify-between gap-2 text-sm ${where === "bottom" ? "pager-bottom" : ""}`}
@@ -83,9 +105,15 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
       ) : (
         <span className="pager-btn invisible" aria-hidden />
       )}
-      <span className="text-muted tabular-nums">
-        {arNum(surah.id)}:{arNum(ayah.ayah)}
-      </span>
+      <Link
+        href={inReader}
+        aria-label={toPageLabel}
+        title={toPageLabel}
+        className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-accent hover:bg-accent-soft"
+      >
+        <BookIcon />
+        <span className="tabular-nums">ص {arNum(ayah.page)}</span>
+      </Link>
       {nextHref ? (
         <Link href={nextHref} className="pager-btn" rel="next">
           <span className="text-xs text-muted tabular-nums">
@@ -99,7 +127,6 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
     </nav>
   );
 
-  const inReader = ayahHref(surah.id, ayah.ayah, ayah.page);
   const info: [string, React.ReactNode][] = [
     ["السورة", `${surah.name_ar} (${revelationLabel(surah.revelation_type)})`],
     ["رقم الآية", `${arNum(ayah.ayah)} من ${arNum(surah.ayah_count)}`],
@@ -111,7 +138,6 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
         {arNum(ayah.page)}
       </Link>,
     ],
-    ["المنزل", arNum(ayah.manzil)],
   ];
   if (ayah.sajda) info.push(["السجدة", "في هذه الآية موضع سجدة تلاوة ۩"]);
 
@@ -122,12 +148,18 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
         href={`/surah/${surah.id}/${ayah.ayah}`}
         label={`سورة ${surah.name_ar} · الآية ${arNum(ayah.ayah)}`}
       />
-      <nav className="text-sm text-muted">
-        <Link href={inReader} className="hover:text-accent">
-          سورة {surah.name_ar}
-        </Link>{" "}
-        / الآية {arNum(ayah.ayah)}
-      </nav>
+      <div className="flex items-center justify-between gap-3">
+        <nav className="min-w-0 truncate text-sm text-muted">
+          <Link href={inReader} className="hover:text-accent">
+            سورة {surah.name_ar}
+          </Link>{" "}
+          / الآية {arNum(ayah.ayah)}
+        </nav>
+        <Link href={inReader} className="pager-btn shrink-0 text-sm" aria-label={toPageLabel}>
+          <BookIcon />
+          العودة إلى الصفحة {arNum(ayah.page)}
+        </Link>
+      </div>
       {pager("top")}
 
       <div className="turn-page space-y-8">
@@ -148,7 +180,11 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
           <h2 className="text-lg font-bold mb-3">بيانات الآية</h2>
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {info.map(([k, v]) => (
-              <div key={k} className="rounded-xl border border-border bg-surface px-3 py-2">
+              // On phones (2 columns) a last tile left alone on its row takes the whole row.
+              <div
+                key={k}
+                className="rounded-xl border border-border bg-surface px-3 py-2 max-sm:[&:last-child:nth-child(odd)]:col-span-2"
+              >
                 <dt className="text-xs text-muted">{k}</dt>
                 <dd className="font-bold text-sm">{v}</dd>
               </div>
@@ -197,6 +233,7 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
             <TafsirPanel
               tabs={tafsirs.map((t) => ({
                 id: t.source_id,
+                short: TAFSIR_SHORT[t.source_id] ?? t.title,
                 title: t.title,
                 author: t.author,
                 ayahFrom: t.ayah_from,
