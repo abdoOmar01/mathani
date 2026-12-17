@@ -15,10 +15,11 @@ import { WaqfDefinitions } from "@/components/WaqfDefinitions";
 import { WaqfTooltip } from "@/components/WaqfTooltip";
 import "./globals.css";
 
-// The default Quran font: the King Fahd Complex's font of the Madinah mushaf (npm package
-// kfgqpc-uthmanic-script-hafs-regular, the font file unmodified).
+// The default Quran font: the King Fahd Complex's font of the Madinah mushaf (KFGQPC HAFS Uthmanic
+// Script, version 0.18; the signed file unmodified, as its license requires). Earlier versions draw
+// the small low meem of iqlab (U+06ED, شِقَاقٍۭ) as a placeholder circle.
 const hafs = localFont({
-  src: "../../node_modules/kfgqpc-uthmanic-script-hafs-regular/arabic.otf",
+  src: "../fonts/UthmanicHafs1Ver18.ttf",
   weight: "400",
   variable: "--font-hafs",
   display: "swap",
