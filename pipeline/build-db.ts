@@ -1,4 +1,5 @@
-// Builds data/quran.db from data/raw/ (Tanzil) and data/qf-sync/ (Quran Foundation Content Sync).
+// Builds data/quran.db from data/raw/ (Tanzil), data/qf-sync/ (Quran Foundation Content Sync) and
+// pipeline/sources/ (committed sources: the غريب القرآن of «السراج», pipeline/gharib.ts).
 // Usage: node pipeline/build-db.ts   (set QF_ALLOW_STALE=1 to accept a sync older than 7 days locally)
 import { readFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -6,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { RAW_DIR, DB_PATH, MAX_SYNC_AGE_MS, TAFSIRS, TAJWEED_RULES, WAQF_TYPES, isWordToken, splitBasmala } from "./common.ts";
 import { LINES_PER_PAGE, PAGES, loadLayout } from "./layout.ts";
 import { loadTajweed } from "./tajweed.ts";
+import { ASSERAJ_FILE, placeEntry, type AsserajFile } from "./gharib.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
 
 // ---------- helpers ----------
@@ -202,6 +204,20 @@ db.exec(`
   );
   CREATE INDEX tajweed_by_ayah ON tajweed_marks (riwaya, ayah_id);
 
+  -- غريب القرآن: the words of an ayah a book explains, with their meaning, in the book's order.
+  -- word_from..word_to: where the headword is among the ayah's Tanzil words (as waqf_marks.word_index),
+  -- NULL when it could not be found (it is still listed).
+  CREATE TABLE gharib_entries (
+    ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
+    seq INTEGER NOT NULL,            -- order in the book, within the ayah
+    headword TEXT NOT NULL,          -- as the book writes it (imla'i spelling, vowelled)
+    meaning TEXT NOT NULL,
+    word_from INTEGER,
+    word_to INTEGER,
+    source_id TEXT NOT NULL REFERENCES sources(id),
+    PRIMARY KEY (source_id, ayah_id, seq)
+  );
+
   -- Phase 2/3 (empty for now). Every row records its source and is an attributed opinion.
   CREATE TABLE asbab_nuzul (
     id INTEGER PRIMARY KEY,
@@ -279,6 +295,12 @@ insSource.run(
   "tajweed-hafs", "tajweed", "Tajweed rules (Hafs)", null, null,
   "مواضع أحكام التجويد في كل آية برواية حفص عن عاصم، كما في نص التجويد في بيانات Quran.com",
   null, "https://quran.com", null, null,
+);
+const asseraj = JSON.parse(readFileSync(ASSERAJ_FILE, "utf8")) as AsserajFile;
+insSource.run(
+  "asseraj", "gharib", asseraj.source.title, asseraj.source.author, null,
+  "معاني الكلمات الغريبة في كل آية، بعبارة ميسّرة",
+  `© المؤلف (${asseraj.source.edition})؛ النص من المكتبة الشاملة`, asseraj.source.url, null, null,
 );
 for (const t of TAFSIRS) {
   insSource.run(
@@ -486,6 +508,39 @@ for (const t of TAFSIRS) {
     )
     .get(t.slug) as { uncovered: number };
   console.log(`tafsir ${t.slug}: ${seen.size} passages, ${groups} multi-verse, ${uncovered} ayahs uncovered`);
+}
+
+// غريب القرآن (pipeline/gharib.ts): each headword located among its ayah's words.
+{
+  const ins = db.prepare(
+    `INSERT INTO gharib_entries (ayah_id, seq, headword, meaning, word_from, word_to, source_id) VALUES (?, ?, ?, ?, ?, ?, 'asseraj')`,
+  );
+  const seqOf = new Map<number, number>(); // ayah id -> entries so far
+  const nextFrom = new Map<number, number>(); // ayah id -> where its next headword is looked for
+  let matched = 0;
+  const moved: string[] = [];
+  for (const [surah, ayah, headword, meaning] of asseraj.entries) {
+    if (!idByKey.has(`${surah}:${ayah}`)) throw new Error(`asseraj: no ayah ${surah}:${ayah}`);
+    const idOf = (a: number) => idByKey.get(`${surah}:${a}`);
+    const place = placeEntry(
+      ayah,
+      headword,
+      (a) => (idOf(a) ? ayahWords.get(idOf(a)!) : undefined),
+      (a) => nextFrom.get(idOf(a) ?? 0) ?? 0,
+    );
+    const ayahId = idOf(place.ayah)!;
+    if (place.ayah !== ayah) moved.push(`«${headword}» ${surah}:${ayah}→${place.ayah}`);
+    const seq = (seqOf.get(ayahId) ?? 0) + 1;
+    seqOf.set(ayahId, seq);
+    if (place.at) {
+      matched++;
+      nextFrom.set(ayahId, place.at[1] + 1);
+    }
+    ins.run(ayahId, seq, headword, meaning, place.at?.[0] ?? null, place.at?.[1] ?? null);
+  }
+  const n = asseraj.entries.length;
+  console.log(`gharib asseraj: ${n} words in ${seqOf.size} ayahs, ${matched} located in the text (${((matched / n) * 100).toFixed(1)}%)`);
+  if (moved.length) console.log(`  ${moved.length} numbered one ayah off in the book, listed where they are: ${moved.slice(0, 6).join("، ")}…`);
 }
 
 db.exec("COMMIT");

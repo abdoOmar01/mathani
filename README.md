@@ -2,7 +2,7 @@
 
 The name is from Quran 39:23 («كتابًا متشابهًا مثاني»).
 
-A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, tajweed rules, waqf (pause) marks, and metadata. More sciences (asbab al-nuzul, naskh, qira'at, i'rab) are planned on the same per-ayah, source-attributed data model.
+A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), tajweed rules, waqf (pause) marks, and metadata. More sciences (asbab al-nuzul, naskh, qira'at, i'rab) are planned on the same per-ayah, source-attributed data model.
 
 ## Quick start
 
@@ -33,6 +33,7 @@ Requires Node 24.2+ (built-in `node:sqlite`, native TypeScript, `import.meta.mai
 ```
 pipeline/download.ts  → data/raw/            Tanzil text + metadata, mushaf line layout, tajweed rules (cached)
 pipeline/qf-sync.ts   → data/qf-sync/        3 tafsirs via Quran Foundation Content Sync (bootstrap, then deltas)
+pipeline/asseraj.ts   → pipeline/sources/    غريب القرآن from «السراج» on Shamela, parsed once; the JSON is committed
 pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
 pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks, 15-line pages…
 src/app/**                                   Next.js pages and /data/*.json files read the DB at build time (no runtime backend)
@@ -119,6 +120,8 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
 - **Home page**: surahs and juz in two tabs, with a filter for the surahs (by name, number or
   transliteration); «متابعة القراءة» shows how far into the mushaf the last page is.
 - **Ayah page**: chips under the ayah jump to its sections (tafsir first), unfolding a folded one.
+  «غريب الكلمات» lists the ayah's unusual words with their meaning; hovering or tapping one highlights it in
+  the ayah, as the tajweed rows do.
 - **Keyboard**: a skip link to the content and a visible focus ring everywhere.
 
 ### Data model (`data/quran.db`)
@@ -132,6 +135,7 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
 | `tafsir_entries` | `(source, surah, ayah_from, ayah_to, html)` — passages can span several ayahs |
 | `waqf_types`, `waqf_marks` | the 7 Madinah-mushaf pause marks and where each occurs (word index) |
 | `tajweed_rules`, `tajweed_marks` | 18 rules (the source's obligatory madd split into muttasil and munfasil) and where each applies (`word_from..word_to`, and its letters: `char_from` in the first word to `char_to` in the last), per `riwaya` (only `hafs` so far) |
+| `gharib_entries` | غريب القرآن: `(source, ayah, seq, headword, meaning, word_from, word_to)` — each explained word, in the book's order, and where it is among the ayah's words (NULL if not found) |
 | `asbab_nuzul`, `naskh_opinions` | empty, schema ready for the next phases (attributed opinions, not verdicts) |
 
 ## Sources
@@ -140,6 +144,13 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
 - **Tafsir:** al-Muyassar, al-Sa'di, Ibn Kathir from the [Quran Foundation](https://quran.foundation) via
   [Content Sync](https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/). HTML is reduced
   to an allowlist (`p`, `span`, `br` + a few classes) at build time.
+- **غريب القرآن:** «السراج في بيان غريب القرآن» by محمد بن عبد العزيز الخضيري (1st ed., 1429H), from
+  [al-Maktaba al-Shamela](https://shamela.ws/book/14531). `npm run data:asseraj` reads the book's 428 pages
+  once (cached in `data/raw/`) into `pipeline/sources/asseraj.json` (surah, ayah, headword, meaning; one
+  entry per line, so a typo can be fixed by hand), which is committed: builds never contact Shamela. At build
+  time `pipeline/gharib.ts` finds each headword among its ayah's Tanzil words (the book writes them in
+  ordinary spelling) so the ayah page can highlight it. (QUL's "Asseraj fi Bayan Gharib AlQuran" download is
+  actually al-Sa'di's tafsir, so it is not used.)
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to
   the Tanzil words and letters by `pipeline/tajweed.ts` (the two texts write some letters differently,
@@ -217,7 +228,8 @@ forbidden "build-time bundle". So:
 
 Still open before a public launch: confirm the setup with the Quran Foundation (developers@quran.com), including
 the use of the mushaf line layout and the tajweed rule places from the Quran.com API (`pipeline/layout.ts`,
-`pipeline/tajweed.ts`, fetched once and cached, never committed), and the rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex).
+`pipeline/tajweed.ts`, fetched once and cached, never committed), and the rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex). «السراج» states no
+license: the app credits the author and Shamela; the author's contact is in the book's introduction.
 
 ## Roadmap
 
@@ -229,4 +241,4 @@ the use of the mushaf line layout and the tajweed rule places from the Quran.com
 
 The app's own code is under the [MIT License](LICENSE). The content it shows is not: the Quran text
 (Tanzil, CC BY 3.0, verbatim only), the tafsirs (Quran Foundation terms, above), the HAFS font (King Fahd
-Complex) and the mushaf layout and tajweed data keep their own terms, listed on `/about` and under Sources.
+Complex), «السراج» (its author) and the mushaf layout and tajweed data keep their own terms, listed on `/about` and under Sources.

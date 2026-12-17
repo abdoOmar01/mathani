@@ -1,7 +1,7 @@
 // The data the ayah page (/ayah/?s=2&a=255) loads instead of being prerendered 6236 times:
 // - /data/meta.json: surahs, tafsir books, waqf types, tajweed rules (one small file);
-// - /data/surah/<n>.json: every ayah of a surah with its waqf and tajweed places, and where each
-//   tafsir's passages for the surah are (which chunk file covers which ayahs);
+// - /data/surah/<n>.json: every ayah of a surah with its waqf and tajweed places and its غريب words,
+//   and where each tafsir's passages for the surah are (which chunk file covers which ayahs);
 // - /data/tafsir/<book>/<n>-<chunk>.json: a tafsir's passages for part of a surah, each once
 //   (a passage explaining ayahs 1–5 is no longer repeated on five pages).
 // Written at build time by route handlers (src/app/data/**) from data/quran.db; this module holds
@@ -34,6 +34,8 @@ export interface AyahData {
   sajda: "recommended" | "obligatory" | null;
   waqf: [word: number, type: string][];
   tajweed: [rule: string, from: number, to: number][];
+  /** غريب القرآن (السراج): headword, meaning, and its words in the ayah (-1, -1 if not located). */
+  gharib: [headword: string, meaning: string, from: number, to: number][];
 }
 
 /** A chunk of one tafsir's passages in a surah: the ayahs its passages cover, and its file number. */

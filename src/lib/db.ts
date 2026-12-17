@@ -270,6 +270,12 @@ export function getSurahData(surah: number): SurahData {
     first,
     ayahs.at(-1)!.id,
   );
+  const gharib = rows<{ ayah_id: number; headword: string; meaning: string; word_from: number | null; word_to: number | null }>(
+    `SELECT ayah_id, headword, meaning, word_from, word_to FROM gharib_entries
+     WHERE source_id = 'asseraj' AND ayah_id BETWEEN ? AND ? ORDER BY ayah_id, seq`,
+    first,
+    ayahs.at(-1)!.id,
+  );
   const tafsir: SurahData["tafsir"] = {};
   for (const [id, { refs }] of tafsirChunksOf(surah)) tafsir[id] = refs;
   return {
@@ -283,6 +289,9 @@ export function getSurahData(surah: number): SurahData {
       sajda: a.sajda,
       waqf: waqf.filter((w) => w.ayah_id === a.id).map((w) => [w.word_index, w.type]),
       tajweed: tajweed.filter((t) => t.ayah_id === a.id).map((t) => [t.rule, t.word_from, t.word_to]),
+      gharib: gharib
+        .filter((g) => g.ayah_id === a.id)
+        .map((g) => [g.headword, g.meaning, g.word_from ?? -1, g.word_to ?? -1]),
     })),
     tafsir,
   };

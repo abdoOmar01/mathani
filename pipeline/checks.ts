@@ -185,6 +185,28 @@ check("tajweed: 13:37 «أَهْوَآءَهُم بَعْدَ» is an ikhfa shaf
 check("tajweed: 2:13 «كَمَآ ءَامَنَ» is a munfasil madd", hasMark(2, 13, "madda_munfasil", 4, 4));
 check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2, 13, "madda_muttasil", 11, 11));
 
+// غريب القرآن (السراج): every surah has words, nearly all located in their ayah, valid positions.
+{
+  const g = one(`SELECT count(*) n, count(word_from) located, count(DISTINCT ayah_id) ayahs,
+                 count(DISTINCT a.surah) surahs FROM gharib_entries e JOIN ayahs a ON a.id = e.ayah_id`);
+  const n = Number(g.n);
+  const rate = Number(g.located) / n;
+  check("gharib: 5k–10k words in all 114 surahs", n > 5000 && n < 10_000 && g.surahs === 114, JSON.stringify(g));
+  check("gharib: at least 95% of headwords located in their ayah", rate >= 0.95, `${(rate * 100).toFixed(1)}%`);
+  const unlocated = all(`SELECT a.surah || ':' || a.ayah k, e.headword FROM gharib_entries e JOIN ayahs a ON a.id = e.ayah_id
+                         WHERE e.word_from IS NULL LIMIT 8`);
+  if (unlocated.length) console.log(`      e.g. not located: ${unlocated.map((r) => `${r.k} «${r.headword}»`).join("، ")}`);
+  const words = new Map(all("SELECT id, text_uthmani FROM ayahs").map((a) => [a.id, String(a.text_uthmani).split(" ").filter((t) => t && isWordToken(t)).length]));
+  const bad = all("SELECT ayah_id, word_from, word_to FROM gharib_entries WHERE word_from IS NOT NULL").filter(
+    (r) => !(Number(r.word_from) >= 0 && Number(r.word_from) <= Number(r.word_to) && Number(r.word_to) < words.get(r.ayah_id)!),
+  );
+  check("gharib: word positions are valid", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+  const at = (s: number, a: number, head: string) =>
+    one(`SELECT e.word_from f, e.word_to t FROM gharib_entries e JOIN ayahs a ON a.id = e.ayah_id
+         WHERE a.surah = ? AND a.ayah = ? AND e.headword = ?`, s, a, head);
+  check("gharib: 2:30 «وَيَسْفِكُ» is the ayah's word 15", JSON.stringify(at(2, 30, "وَيَسْفِكُ")) === JSON.stringify({ f: 15, t: 15 }));
+}
+
 db.close();
 if (failures) {
   console.error(`\n${failures} check(s) failed`);

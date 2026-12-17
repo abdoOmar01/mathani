@@ -10,6 +10,7 @@ import { AyahText, QuranWord } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
 import { AyahSection, goToSection } from "@/components/AyahSection";
+import { GharibSection } from "@/components/GharibSection";
 import { TafsirPanel } from "@/components/TafsirPanel";
 import { TajweedSection } from "@/components/TajweedSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
@@ -19,6 +20,7 @@ const META = "/data/meta.json";
 /** The jump chips under the ayah: the sections most often wanted, tafsir first. */
 const JUMPS: [string, string][] = [
   ["tafsir", "التفسير"],
+  ["gharib", "معاني الكلمات"],
   ["tajweed", "التجويد"],
   ["waqf", "الوقف"],
   ["info", "بيانات الآية"],
@@ -88,7 +90,8 @@ function Problem({ children, retry }: { children: React.ReactNode; retry?: () =>
 }
 
 /**
- * An ayah's own page (/ayah/?s=2&a=255): the ayah, its data, waqf marks, tajweed rules and tafsir.
+ * An ayah's own page (/ayah/?s=2&a=255): the ayah, its data, waqf marks, tajweed rules, the meanings
+ * of its unusual words (غريب) and tafsir.
  * One static page for all 6236 ayahs; it reads the surah's data file (src/lib/ayah-data.ts), which
  * then serves every ayah of that surah without another download.
  */
@@ -285,6 +288,10 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
 
         <AyahSection id="tajweed" title="أحكام التجويد">
           <TajweedSection marks={ayah.tajweed} rules={meta.tajweedRules} words={words} target="ayah-text" />
+        </AyahSection>
+
+        <AyahSection id="gharib" title="غريب الكلمات">
+          <GharibSection entries={ayah.gharib} words={words} target="ayah-text" />
         </AyahSection>
 
         <AyahSection id="tafsir" title="التفسير">

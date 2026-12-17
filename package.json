@@ -13,6 +13,7 @@
     "data:download": "node pipeline/download.ts",
     "data:sync": "node --env-file-if-exists=.env.local pipeline/qf-sync.ts",
     "data:fake-sync": "node pipeline/fake-sync.ts",
+    "data:asseraj": "node pipeline/asseraj.ts",
     "data:qf-list": "node --env-file-if-exists=.env.local pipeline/qf-sync.ts --list",
     "data:build": "node --env-file-if-exists=.env.local pipeline/build-db.ts",
     "data:check": "node --env-file-if-exists=.env.local pipeline/checks.ts",
