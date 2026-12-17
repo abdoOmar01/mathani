@@ -20,14 +20,16 @@ export function AyahList({ ayahs, waqfTypes, surahNames }: Props) {
       {ayahs.map((a) => {
         const anchor = ayahAnchor(a.surah, a.ayah);
         const name = surahNames[a.surah - 1];
+        const label = `سورة ${name} · الآية ${arNum(a.ayah)}`;
+        const readHref = `/page/${a.page}#${anchor}`;
         return (
           <li
             key={a.id}
             id={anchor}
             data-anchor={anchor}
             className="ayah-row px-4 sm:px-6 py-4 scroll-mt-16"
-            data-read-href={`/page/${a.page}#${anchor}`}
-            data-read-label={`سورة ${name} · الآية ${arNum(a.ayah)}`}
+            data-read-href={readHref}
+            data-read-label={label}
           >
             <p className="q-row">
               <AyahText id={`t${a.id}`} text={a.text_uthmani} number={a.ayah} waqfTypes={waqfTypes} />
@@ -39,7 +41,12 @@ export function AyahList({ ayahs, waqfTypes, surahNames }: Props) {
               >
                 التفسير وعلوم الآية {arNum(a.surah)}:{arNum(a.ayah)}
               </Link>
-              <AyahActionButtons target={`t${a.id}`} refLabel={`${name}: ${arNum(a.ayah)}`} href={`/surah/${a.surah}/${a.ayah}`} />
+              <AyahActionButtons
+                target={`t${a.id}`}
+                refLabel={`${name}: ${arNum(a.ayah)}`}
+                href={`/surah/${a.surah}/${a.ayah}`}
+                bookmark={{ key: `${a.surah}:${a.ayah}`, label, href: readHref }}
+              />
               {a.sajda && <span className="text-gold">۩ سجدة تلاوة</span>}
             </div>
           </li>

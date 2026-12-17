@@ -698,6 +698,28 @@ body {
   color: var(--warn);
 }
 
+/* Bookmark buttons: data-saved is set by AyahActionsHandler for saved places. */
+.bookmark-btn .if-saved,
+.bookmark-btn[data-saved] .if-unsaved {
+  display: none;
+}
+.bookmark-btn[data-saved] .if-saved {
+  display: inline;
+}
+.bookmark-btn[data-saved] {
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 60%, transparent);
+}
+.bookmark-btn[data-saved] svg {
+  fill: currentColor;
+}
+/* In the reader's top bar on phones: the icon only, so the bar fits 320px screens. */
+@media (max-width: 479px) {
+  .page-bookmark span {
+    display: none !important;
+  }
+}
+
 /* Copy/share feedback (set by AyahActionsHandler). */
 .ayah-action[data-done]::after {
   content: " ✓";

@@ -1,0 +1,151 @@
+// Bookmarks and notes, kept on the device (localStorage, through prefs.ts so every view of them
+// updates together). Pure parsing helpers are exported for tests.
+import { readPref, writePref } from "./prefs.ts"; // relative, so node --test can load this module
+
+export const BOOKMARKS_KEY = "bookmarks";
+export const NOTES_KEY = "ayah-notes";
+
+/**
+ * A saved place. `key` is "2:255" for an ayah or "p50" for a mushaf page; `href` opens it in the
+ * reader; `at` is when it was saved (ms).
+ */
+export interface Bookmark {
+  key: string;
+  href: string;
+  label: string;
+  at: number;
+}
+
+/** The reader's note on an ayah, keyed by "2:255" in the notes map. */
+export interface Note {
+  text: string;
+  href: string;
+  label: string;
+  at: number;
+}
+
+const isPlace = (x: unknown): x is { href: string; label: string; at: number } => {
+  const o = x as Record<string, unknown>;
+  return (
+    !!o &&
+    typeof o.href === "string" &&
+    o.href.startsWith("/") &&
+    typeof o.label === "string" &&
+    typeof o.at === "number"
+  );
+};
+const KEY = /^(\d{1,3}:\d{1,3}|p\d{1,3})$/;
+
+export function parseBookmarks(raw: string | null): Bookmark[] {
+  try {
+    const list = JSON.parse(raw ?? "[]");
+    if (!Array.isArray(list)) return [];
+    return list.filter((b): b is Bookmark => isPlace(b) && typeof (b as Bookmark).key === "string" && KEY.test((b as Bookmark).key));
+  } catch {
+    return [];
+  }
+}
+
+export function parseNotes(raw: string | null): Record<string, Note> {
+  try {
+    const map = JSON.parse(raw ?? "{}");
+    if (!map || typeof map !== "object" || Array.isArray(map)) return {};
+    return Object.fromEntries(
+      Object.entries(map).filter(
+        (e): e is [string, Note] => KEY.test(e[0]) && isPlace(e[1]) && typeof (e[1] as Note).text === "string",
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+const readBookmarks = () => parseBookmarks(readPref(BOOKMARKS_KEY));
+const readNotes = () => parseNotes(readPref(NOTES_KEY));
+
+/** Saves the place, or removes it if it is saved; returns whether it is saved now. */
+export function toggleBookmark(place: Omit<Bookmark, "at">): boolean {
+  const list = readBookmarks();
+  const saved = list.some((b) => b.key === place.key);
+  const next = saved ? list.filter((b) => b.key !== place.key) : [{ ...place, at: Date.now() }, ...list];
+  writePref(BOOKMARKS_KEY, JSON.stringify(next));
+  return !saved;
+}
+
+/** Removes a place's bookmark and its note. */
+export function forget(key: string) {
+  writePref(BOOKMARKS_KEY, JSON.stringify(readBookmarks().filter((b) => b.key !== key)));
+  const notes = readNotes();
+  if (notes[key]) {
+    delete notes[key];
+    writePref(NOTES_KEY, JSON.stringify(notes));
+  }
+}
+
+/** Saves the note on an ayah; an empty note is removed. */
+export function setNote(key: string, place: { href: string; label: string }, text: string) {
+  const notes = readNotes();
+  if (text.trim()) notes[key] = { ...place, text, at: Date.now() };
+  else delete notes[key];
+  writePref(NOTES_KEY, JSON.stringify(notes));
+}
+
+/** One entry of the saved list: a bookmark, a note, or both for the same place. */
+export interface SavedEntry {
+  key: string;
+  href: string;
+  label: string;
+  at: number;
+  bookmarked: boolean;
+  note?: string;
+}
+
+/** Bookmarks and notes merged by place, the most recently saved first. */
+export function mergeSaved(bookmarks: Bookmark[], notes: Record<string, Note>): SavedEntry[] {
+  const out = new Map<string, SavedEntry>();
+  for (const b of bookmarks) out.set(b.key, { ...b, bookmarked: true });
+  for (const [key, n] of Object.entries(notes)) {
+    const b = out.get(key);
+    out.set(key, b ? { ...b, note: n.text, at: Math.max(b.at, n.at) } : { key, href: n.href, label: n.label, at: n.at, bookmarked: false, note: n.text });
+  }
+  return [...out.values()].sort((a, b) => b.at - a.at);
+}
+
+/** The ayah's tafsir page for an ayah key ("2:255" → /surah/2/255); none for a page. */
+export const tafsirHrefOf = (key: string) => (key.includes(":") ? `/surah/${key.replace(":", "/")}` : undefined);
+
+// ---------- backup file ----------
+
+export interface Backup {
+  app: "quran-sciences";
+  version: 1;
+  bookmarks: Bookmark[];
+  notes: Record<string, Note>;
+}
+
+export const exportSaved = (): Backup => ({ app: "quran-sciences", version: 1, bookmarks: readBookmarks(), notes: readNotes() });
+
+/**
+ * Merges a backup into what is saved here: places in both keep the more recent copy. Returns how
+ * many bookmarks and notes the file held, or null if it is not a backup of this app.
+ */
+export function importSaved(json: string): { bookmarks: number; notes: number } | null {
+  let data: Partial<Backup>;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (data?.app !== "quran-sciences") return null;
+  const incoming = parseBookmarks(JSON.stringify(data.bookmarks ?? []));
+  const incomingNotes = parseNotes(JSON.stringify(data.notes ?? {}));
+
+  const byKey = new Map(readBookmarks().map((b) => [b.key, b]));
+  for (const b of incoming) if ((byKey.get(b.key)?.at ?? -1) < b.at) byKey.set(b.key, b);
+  writePref(BOOKMARKS_KEY, JSON.stringify([...byKey.values()].sort((a, b) => b.at - a.at)));
+
+  const notes = readNotes();
+  for (const [k, n] of Object.entries(incomingNotes)) if ((notes[k]?.at ?? -1) < n.at) notes[k] = n;
+  writePref(NOTES_KEY, JSON.stringify(notes));
+  return { bookmarks: incoming.length, notes: Object.keys(incomingNotes).length };
+}

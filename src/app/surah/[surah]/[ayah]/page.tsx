@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
+import { AyahNote } from "@/components/AyahNote";
 import { AyahText, QuranWord } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
@@ -100,6 +101,7 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
   );
 
   const inReader = ayahHref(surah.id, ayah.ayah, ayah.page);
+  const place = { key: `${surah.id}:${ayah.ayah}`, label: `سورة ${surah.name_ar} · الآية ${arNum(ayah.ayah)}`, href: inReader };
   const info: [string, React.ReactNode][] = [
     ["السورة", `${surah.name_ar} (${revelationLabel(surah.revelation_type)})`],
     ["رقم الآية", `${arNum(ayah.ayah)} من ${arNum(surah.ayah_count)}`],
@@ -140,7 +142,11 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
               target="ayah-text"
               refLabel={`${surah.name_ar}: ${arNum(ayah.ayah)}`}
               href={`/surah/${surah.id}/${ayah.ayah}`}
+              bookmark={place}
             />
+          </div>
+          <div className="mt-3 text-start">
+            <AyahNote noteKey={place.key} href={place.href} label={place.label} />
           </div>
         </section>
 
