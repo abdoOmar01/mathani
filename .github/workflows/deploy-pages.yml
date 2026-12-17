@@ -43,6 +43,8 @@ jobs:
           QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
           # "/<repo>" for https://<user>.github.io/<repo>/, empty for a custom domain.
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # The full address, for link previews, robots.txt and sitemap.xml.
+          NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
       - name: Check the site fits GitHub Pages (1 GB)
         run: |
           size=$(du -sb out | cut -f1)

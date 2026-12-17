@@ -114,7 +114,7 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
   useEffect(() => {
     markSaved(); // this page's bookmark button exists only now
   }, []);
-  useDocumentTitle(`تفسير سورة ${surah.name} الآية ${arNum(a)} | علوم القرآن`);
+  useDocumentTitle(`تفسير سورة ${surah.name} الآية ${arNum(a)} | مثاني`);
 
   const prev = a > 1 ? { s, a: a - 1 } : s > 1 ? { s: s - 1, a: meta.surahs[s - 2].ayahs } : null;
   const next = a < surah.ayahs ? { s, a: a + 1 } : s < 114 ? { s: s + 1, a: 1 } : null;

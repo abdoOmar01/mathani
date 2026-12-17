@@ -4,11 +4,13 @@ import Form from "next/form";
 import { Amiri, Amiri_Quran, Noto_Naskh_Arabic, Scheherazade_New } from "next/font/google";
 import localFont from "next/font/local";
 import { AyahActionsHandler } from "@/components/AyahActions";
+import { Logo } from "@/components/Logo";
 import { NavDrawer } from "@/components/NavDrawer";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { fitBootScript } from "@/lib/mushaf-fit";
 import { settingsBootScript } from "@/lib/prefs";
+import { SITE_URL } from "@/lib/site-url";
 import { WaqfDefinitions } from "@/components/WaqfDefinitions";
 import { WaqfTooltip } from "@/components/WaqfTooltip";
 import "./globals.css";
@@ -51,12 +53,18 @@ const amiri = Amiri({
   preload: false,
 });
 
+const description = "القرآن الكريم بالرسم العثماني مع التفسير وعلامات الوقف وعلوم القرآن لكل آية";
+
 export const metadata: Metadata = {
-  title: { default: "علوم القرآن", template: "%s | علوم القرآن" },
-  description: "القرآن الكريم بالرسم العثماني مع التفسير وعلامات الوقف وعلوم القرآن لكل آية",
-  applicationName: "علوم القرآن",
+  // Absolute URLs for link previews; the image is app/opengraph-image.png.
+  metadataBase: new URL(`${SITE_URL}/`),
+  title: { default: "مثاني", template: "%s | مثاني" },
+  description,
+  applicationName: "مثاني",
+  openGraph: { type: "website", locale: "ar", siteName: "مثاني", title: "مثاني", description },
+  twitter: { card: "summary_large_image" },
   // Opened from the iPhone home screen: full screen, without Safari's bars (as on Android, via the manifest).
-  appleWebApp: { capable: true, title: "علوم القرآن", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "مثاني", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -84,8 +92,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="site-header border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-30">
           <nav className="mx-auto max-w-4xl flex items-center gap-2 sm:gap-6 px-3 sm:px-4 h-14">
             <NavDrawer />
-            <Link href="/" className="font-bold text-base min-[380px]:text-lg text-accent shrink-0">
-              علوم القرآن
+            <Link href="/" className="flex items-center gap-1.5 font-bold text-base min-[380px]:text-lg text-accent shrink-0">
+              <Logo className="size-[1.4em]" />
+              مثاني
             </Link>
             <div className="flex min-w-0 gap-3 sm:gap-4 overflow-x-auto whitespace-nowrap text-sm text-muted [scrollbar-width:none]">
               <Link href="/" className="hover:text-foreground">السور</Link>
