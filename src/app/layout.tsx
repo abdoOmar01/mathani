@@ -9,6 +9,7 @@ import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { fitBootScript } from "@/lib/mushaf-fit";
 import { settingsBootScript } from "@/lib/prefs";
+import { SITE_URL } from "@/lib/site-url";
 import { WaqfDefinitions } from "@/components/WaqfDefinitions";
 import { WaqfTooltip } from "@/components/WaqfTooltip";
 import "./globals.css";
@@ -51,10 +52,16 @@ const amiri = Amiri({
   preload: false,
 });
 
+const description = "القرآن الكريم بالرسم العثماني مع التفسير وعلامات الوقف وعلوم القرآن لكل آية";
+
 export const metadata: Metadata = {
+  // Absolute URLs for link previews; the image is app/opengraph-image.png.
+  metadataBase: new URL(`${SITE_URL}/`),
   title: { default: "علوم القرآن", template: "%s | علوم القرآن" },
-  description: "القرآن الكريم بالرسم العثماني مع التفسير وعلامات الوقف وعلوم القرآن لكل آية",
+  description,
   applicationName: "علوم القرآن",
+  openGraph: { type: "website", locale: "ar", siteName: "علوم القرآن", title: "علوم القرآن", description },
+  twitter: { card: "summary_large_image" },
   // Opened from the iPhone home screen: full screen, without Safari's bars (as on Android, via the manifest).
   appleWebApp: { capable: true, title: "علوم القرآن", statusBarStyle: "default" },
 };

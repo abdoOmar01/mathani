@@ -167,6 +167,17 @@ Vercel's free Hobby plan is for non-commercial use.
 GitHub Pages publishes at most 1 GB. The export is about 0.2 GB plus the tafsir data (each tafsir is stored
 once, in `/data/tafsir/`), well under the limit; the workflow still stops with an error if it is ever over.
 
+### Before a public launch
+
+- [ ] **Quran Foundation sign-off** (developers@quran.com), see the end of the next section. Wait for their
+      answer before announcing the site.
+- [ ] **Hosting plan**: Vercel Hobby is for non-commercial use only; anything commercial needs a paid plan.
+- [ ] **Refresh alerts**: keep GitHub's emails for failed runs of *Refresh Quran Foundation content* (or
+      *Deploy to GitHub Pages*) on; a run missed for a week leaves the site out of compliance.
+- [ ] **Site address**: link previews, `robots.txt` and `sitemap.xml` use `https://quran-pearl-sigma.vercel.app`.
+      On another domain set `NEXT_PUBLIC_SITE_URL` in the host's environment variables (GitHub Pages sets it
+      itself), then submit `<site>/sitemap.xml` in Google Search Console if you want it indexed.
+
 ## Quran Foundation terms: what this project does to comply
 
 The [Developer Terms](https://api-docs.quran.foundation/legal/developer-terms/) allow storing their content
@@ -194,3 +205,9 @@ the use of the mushaf line layout and the tajweed rule places from the Quran.com
 1. **Asbab al-nuzul** — al-Wahidi, al-Suyuti's *Lubab al-Nuqul*, Muqbil al-Wadi'i's *al-Sahih al-Musnad* (with grading).
 2. **Naskh** — curated, attributed opinions (al-Nahhas, Ibn al-Jawzi, Makki, al-Suyuti, al-Dihlawi).
 3. Qira'at (KFGQPC texts; tajweed rows already carry a `riwaya`), i'rab / morphology (Quranic Arabic Corpus), mutashabihat, audio, search, English UI.
+
+## License
+
+The app's own code is under the [MIT License](LICENSE). The content it shows is not: the Quran text
+(Tanzil, CC BY 3.0, verbatim only), the tafsirs (Quran Foundation terms, above), the HAFS font (King Fahd
+Complex) and the mushaf layout and tajweed data keep their own terms, listed on `/about` and under Sources.
