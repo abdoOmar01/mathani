@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node pipeline/ayah-redirects.ts",
     "start": "npx --yes serve@14 out",
     "lint": "eslint",
     "test": "node --test \"pipeline/*.test.ts\" \"src/lib/*.test.ts\"",

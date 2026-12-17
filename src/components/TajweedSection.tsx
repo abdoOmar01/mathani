@@ -2,12 +2,12 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { QuranWord } from "@/components/AyahText";
 import { TajweedHighlight } from "@/components/TajweedHighlight";
-import type { TajweedMark, TajweedRule } from "@/lib/db";
+import type { AyahData, DataMeta } from "@/lib/ayah-data";
 import { arNum } from "@/lib/quran-text";
 
 interface Props {
-  marks: TajweedMark[];
-  rules: TajweedRule[]; // in display order
+  marks: AyahData["tajweed"]; // [rule, first word, last word]
+  rules: DataMeta["tajweedRules"]; // in display order
   words: string[]; // the ayah's words (Tanzil), as indexed by the marks
   /** id of the AyahText (rendered with wordSpans) whose words a rule highlights */
   target: string;
@@ -20,7 +20,7 @@ interface Props {
  */
 export function TajweedSection({ marks, rules, words, target }: Props) {
   const groups = rules
-    .map((r) => ({ rule: r, places: marks.filter((m) => m.rule === r.key) }))
+    .map((r) => ({ rule: r, places: marks.filter((m) => m[0] === r.key).map(([, from, to]) => ({ from, to })) }))
     .filter((g) => g.places.length);
   const major = groups.filter((g) => !g.rule.minor);
   const minor = groups.filter((g) => g.rule.minor);
@@ -29,7 +29,7 @@ export function TajweedSection({ marks, rules, words, target }: Props) {
     <li
       key={rule.key}
       data-tj={rule.key}
-      data-tj-at={places.map((p) => `${p.word_from}-${p.word_to}`).join(" ")}
+      data-tj-at={places.map((p) => `${p.from}-${p.to}`).join(" ")}
       tabIndex={0}
       className="tj-row rounded-xl border border-border bg-surface px-4 py-3 text-sm"
     >
@@ -41,7 +41,7 @@ export function TajweedSection({ marks, rules, words, target }: Props) {
           {places.map((p, i) => (
             <Fragment key={i}>
               {i > 0 && <span className="text-muted text-sm"> ، </span>}
-              {words.slice(p.word_from, p.word_to + 1).map((w, k) => (
+              {words.slice(p.from, p.to + 1).map((w, k) => (
                 <Fragment key={k}>
                   {k > 0 && " "}
                   <QuranWord text={w} />

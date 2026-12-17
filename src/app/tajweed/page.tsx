@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { QuranWord } from "@/components/AyahText";
 import { getSurahs, getTajweedRules, getTajweedStats } from "@/lib/db";
-import { arNum, tokenize } from "@/lib/quran-text";
+import { arNum, ayahInfoHref, tokenize } from "@/lib/quran-text";
 
 export const metadata: Metadata = {
   title: "أحكام التجويد",
@@ -38,7 +38,7 @@ export default function TajweedPage() {
                 </Fragment>
               ))}
             </span>{" "}
-            <Link href={`/surah/${s.surah}/${s.ayah}`} className="text-accent hover:underline">
+            <Link href={ayahInfoHref(s.surah, s.ayah)} className="text-accent hover:underline">
               ({names[s.surah - 1]} {arNum(s.ayah)})
             </Link>
           </p>

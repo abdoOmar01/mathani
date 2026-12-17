@@ -21,7 +21,7 @@ import {
   type Ayah,
   type MushafLine,
 } from "@/lib/db";
-import { arNum, ayahAnchor, hizbLabel, revelationLabel, surahAnchor, surahHref } from "@/lib/quran-text";
+import { arNum, ayahAnchor, ayahInfoHref, hizbLabel, revelationLabel, surahAnchor, surahHref } from "@/lib/quran-text";
 
 const PAGES = 604;
 
@@ -82,7 +82,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
             text={a.text_uthmani}
             number={a.ayah}
             waqfTypes={waqfTypes}
-            href={`/surah/${a.surah}/${a.ayah}`}
+            href={ayahInfoHref(a.surah, a.ayah)}
             anchor={ayahAnchor(a.surah, a.ayah)}
             from={id === l.first_ayah ? l.first_word! : 0}
             to={id === l.last_ayah ? l.last_word! : Infinity}

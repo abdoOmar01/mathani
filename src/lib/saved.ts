@@ -111,8 +111,11 @@ export function mergeSaved(bookmarks: Bookmark[], notes: Record<string, Note>): 
   return [...out.values()].sort((a, b) => b.at - a.at);
 }
 
-/** The ayah's tafsir page for an ayah key ("2:255" → /surah/2/255); none for a page. */
-export const tafsirHrefOf = (key: string) => (key.includes(":") ? `/surah/${key.replace(":", "/")}` : undefined);
+/** The ayah's own page for an ayah key ("2:255" → /ayah/?s=2&a=255); none for a mushaf page. */
+export const tafsirHrefOf = (key: string) => {
+  const m = /^(\d+):(\d+)$/.exec(key);
+  return m ? `/ayah/?s=${m[1]}&a=${m[2]}` : undefined;
+};
 
 // ---------- backup file ----------
 

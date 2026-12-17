@@ -1,15 +1,13 @@
 "use client";
 
-import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { chunksFor, load, pickPassage, tafsirFile, type ChunkRef, type Passage, type TafsirChunk } from "@/lib/ayah-data";
 import { arNum } from "@/lib/quran-text";
 
 export interface TafsirTab {
   id: string;
   title: string;
   author: string;
-  ayahFrom: number;
-  ayahTo: number;
-  html: string; // sanitized at build time (pipeline/build-db.ts)
 }
 
 const STORAGE_KEY = "preferred-tafsir";
@@ -19,14 +17,49 @@ const subscribe = (onChange: () => void) => {
   return () => window.removeEventListener("storage", onChange);
 };
 
-export function TafsirPanel({ tabs }: { tabs: TafsirTab[] }) {
-  // The reader's preferred tafsir is remembered across ayahs and visits.
+type State = { status: "loading" } | { status: "error" } | { status: "done"; passage?: Passage };
+
+/** Loads the passage of one tafsir on an ayah: only the chunk files that may hold it. */
+function usePassage(id: string, surah: number, ayah: number, refs: ChunkRef[] | undefined, attempt: number): State {
+  const [state, setState] = useState<{ key: string; state: State }>({ key: "", state: { status: "loading" } });
+  const key = `${id}:${surah}:${ayah}:${attempt}`;
+  useEffect(() => {
+    let live = true;
+    Promise.all(chunksFor(refs, ayah).map(([, , chunk]) => load<TafsirChunk>(tafsirFile(id, surah, chunk)))).then((files) => {
+      if (!live) return;
+      if (files.some((f) => !f.ok)) return setState({ key, state: { status: "error" } });
+      const passages = files.flatMap((f) => (f.ok ? f.data.passages : []));
+      setState({ key, state: { status: "done", passage: pickPassage(passages, ayah) } });
+    });
+    return () => {
+      live = false;
+    };
+  }, [key, id, surah, ayah, refs]);
+  return state.key === key ? state.state : { status: "loading" };
+}
+
+/**
+ * The tafsir of one ayah, a tab per book. Only the chosen book's passage is downloaded (the
+ * other tabs load when chosen); the reader's choice is remembered across ayahs and visits.
+ */
+export function TafsirPanel({
+  tabs,
+  surah,
+  ayah,
+  refs,
+}: {
+  tabs: TafsirTab[];
+  surah: number;
+  ayah: number;
+  refs: Record<string, ChunkRef[]>;
+}) {
   const saved = useSyncExternalStore(
     subscribe,
     () => localStorage.getItem(STORAGE_KEY),
     () => null,
   );
   const [picked, setPicked] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const baseId = useId();
   const list = useRef<HTMLDivElement>(null);
 
@@ -37,7 +70,8 @@ export function TafsirPanel({ tabs }: { tabs: TafsirTab[] }) {
 
   const active = picked ?? saved;
   const current = tabs.find((t) => t.id === active) ?? tabs[0];
-  if (!current) return null;
+  const state = usePassage(current?.id ?? "", surah, ayah, current && refs[current.id], attempt);
+  if (!current) return <p className="text-muted">لا يوجد تفسير لهذه الآية في المصادر المتاحة.</p>;
 
   // Tabs pattern: one tab stop; arrows move along the row (in reading order: ← is the next tab
   // in Arabic), Home / End go to the ends, and the tab reached is selected.
@@ -74,13 +108,37 @@ export function TafsirPanel({ tabs }: { tabs: TafsirTab[] }) {
           </button>
         ))}
       </div>
-      <div role="tabpanel" tabIndex={0} id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${current.id}`}>
+      <div
+        role="tabpanel"
+        tabIndex={0}
+        id={`${baseId}-panel`}
+        aria-labelledby={`${baseId}-tab-${current.id}`}
+        aria-busy={state.status === "loading"}
+      >
         <p className="text-xs text-muted mb-3">
           {current.author}
-          {current.ayahTo > current.ayahFrom &&
-            ` · هذا الموضع يفسّر الآيات ${arNum(current.ayahFrom)}–${arNum(current.ayahTo)} معًا`}
+          {state.status === "done" &&
+            state.passage &&
+            state.passage[1] > state.passage[0] &&
+            ` · هذا الموضع يفسّر الآيات ${arNum(state.passage[0])}–${arNum(state.passage[1])} معًا`}
         </p>
-        <div className="tafsir" dangerouslySetInnerHTML={{ __html: current.html }} />
+        {state.status === "loading" && <p className="tafsir-loading text-sm text-muted">جارٍ تحميل التفسير…</p>}
+        {state.status === "error" && (
+          <p className="text-sm">
+            تعذّر تحميل التفسير. تحقّق من الاتصال ثم{" "}
+            <button type="button" onClick={() => setAttempt((n) => n + 1)} className="text-accent underline">
+              أعد المحاولة
+            </button>
+            .
+          </p>
+        )}
+        {state.status === "done" &&
+          (state.passage ? (
+            // Sanitized at build time (pipeline/build-db.ts).
+            <div className="tafsir" dangerouslySetInnerHTML={{ __html: state.passage[2] }} />
+          ) : (
+            <p className="text-sm text-muted">لا يوجد في هذا الكتاب موضع يفسّر هذه الآية.</p>
+          ))}
       </div>
     </div>
   );

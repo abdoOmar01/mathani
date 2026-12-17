@@ -44,5 +44,6 @@ jobs:
       - run: node pipeline/checks.ts
       # `next build`, not `npm run build`: the latter's prebuild syncs the real tafsirs.
       - run: npx next build
+      - run: node pipeline/ayah-redirects.ts
       - name: Export size
         run: du -sh out

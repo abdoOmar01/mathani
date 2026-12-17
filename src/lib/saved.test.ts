@@ -32,6 +32,6 @@ describe("mergeSaved", () => {
 });
 
 test("tafsir links only for ayahs", () => {
-  assert.equal(tafsirHrefOf("2:255"), "/surah/2/255");
+  assert.equal(tafsirHrefOf("2:255"), "/ayah/?s=2&a=255");
   assert.equal(tafsirHrefOf("p50"), undefined);
 });

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
 import { AyahText } from "@/components/AyahText";
 import type { Ayah, WaqfType } from "@/lib/db";
-import { arNum, ayahAnchor } from "@/lib/quran-text";
+import { arNum, ayahAnchor, ayahInfoHref } from "@/lib/quran-text";
 
 interface Props {
   ayahs: Ayah[];
@@ -36,7 +36,7 @@ export function AyahList({ ayahs, waqfTypes, surahNames }: Props) {
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted">
               <Link
-                href={`/surah/${a.surah}/${a.ayah}`}
+                href={ayahInfoHref(a.surah, a.ayah)}
                 className="rounded-full bg-accent-soft text-accent px-3 py-1 font-bold hover:underline"
               >
                 التفسير وعلوم الآية {arNum(a.surah)}:{arNum(a.ayah)}
@@ -44,7 +44,7 @@ export function AyahList({ ayahs, waqfTypes, surahNames }: Props) {
               <AyahActionButtons
                 target={`t${a.id}`}
                 refLabel={`${name}: ${arNum(a.ayah)}`}
-                href={`/surah/${a.surah}/${a.ayah}`}
+                href={ayahInfoHref(a.surah, a.ayah)}
                 bookmark={{ key: `${a.surah}:${a.ayah}`, label, href: readHref }}
               />
               {a.sajda && <span className="text-gold">۩ سجدة تلاوة</span>}

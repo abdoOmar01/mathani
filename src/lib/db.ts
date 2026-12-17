@@ -1,6 +1,16 @@
 import "server-only";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { join } from "node:path";
+import {
+  chunkPassages,
+  surahFile,
+  tafsirFile,
+  type DataManifest,
+  type DataMeta,
+  type Passage,
+  type SurahData,
+  type TafsirChunk,
+} from "@/lib/ayah-data";
 
 // Read-only access to data/quran.db (built by `npm run data`). Used at build time to prerender pages.
 
@@ -29,26 +39,12 @@ export interface Ayah {
   sajda: "recommended" | "obligatory" | null;
 }
 
-export interface TafsirEntry {
-  source_id: string;
-  title: string;
-  author: string;
-  ayah_from: number;
-  ayah_to: number;
-  html: string;
-}
-
 export interface WaqfType {
   key: string;
   code: string;
   symbol: string;
   name: string;
   rule: string;
-}
-
-export interface WaqfMark {
-  word_index: number;
-  type: string;
 }
 
 /** One of the 15 lines of a mushaf page (see mushaf_lines in pipeline/build-db.ts). */
@@ -70,13 +66,6 @@ export interface TajweedRule {
   name: string;
   description: string;
   minor: 0 | 1; // in nearly every ayah: folded away on the ayah page
-}
-
-/** Where a tajweed rule applies in an ayah: words word_from..word_to (more than one: an idgham…). */
-export interface TajweedMark {
-  rule: string;
-  word_from: number;
-  word_to: number;
 }
 
 export interface Source {
@@ -119,9 +108,6 @@ export const getSurah = (id: number) => row<Surah>("SELECT * FROM surahs WHERE i
 export const getAyahsOfSurah = (surah: number) =>
   rows<Ayah>("SELECT * FROM ayahs WHERE surah = ? ORDER BY ayah", surah);
 
-export const getAyah = (surah: number, ayah: number) =>
-  row<Ayah>("SELECT * FROM ayahs WHERE surah = ? AND ayah = ?", surah, ayah);
-
 export const getAyahsOfJuz = (juz: number) =>
   rows<Ayah>("SELECT * FROM ayahs WHERE juz = ? ORDER BY id", juz);
 
@@ -140,39 +126,10 @@ export const getHizbQuarterStarts = () =>
 export const getSurahStartPages = () =>
   rows<{ page: number }>("SELECT min(page) AS page FROM ayahs GROUP BY surah ORDER BY surah").map((r) => r.page);
 
-/**
- * One passage per tafsir for an ayah. Upstream passages occasionally overlap; the narrowest
- * one that contains the ayah is the most specific, so that is the one shown.
- */
-export function getTafsirsForAyah(surah: number, ayah: number) {
-  const found = rows<TafsirEntry>(
-    `SELECT e.source_id, s.title, s.author, e.ayah_from, e.ayah_to, e.html
-     FROM tafsir_entries e JOIN sources s ON s.id = e.source_id
-     WHERE e.surah = ? AND ? BETWEEN e.ayah_from AND e.ayah_to
-     ORDER BY s.rowid, e.ayah_to - e.ayah_from, e.ayah_from`,
-    surah,
-    ayah,
-  );
-  return found.filter((e, i) => i === 0 || found[i - 1].source_id !== e.source_id);
-}
-
 export const getWaqfTypes = () => rows<WaqfType>("SELECT * FROM waqf_types");
 
-export const getWaqfMarks = (ayahId: number) =>
-  rows<WaqfMark>(
-    "SELECT word_index, type FROM waqf_marks WHERE ayah_id = ? ORDER BY word_index",
-    ayahId,
-  );
 
 export const getTajweedRules = () => rows<TajweedRule>("SELECT key, name, description, minor FROM tajweed_rules ORDER BY sort");
-
-/** The tajweed rules of an ayah, in reading order (riwayat Hafs; the only one so far). */
-export const getTajweedMarks = (ayahId: number, riwaya = "hafs") =>
-  rows<TajweedMark>(
-    "SELECT rule, word_from, word_to FROM tajweed_marks WHERE riwaya = ? AND ayah_id = ? ORDER BY word_from, word_to",
-    riwaya,
-    ayahId,
-  );
 
 /** Per rule: how often it occurs, and its first place in the mushaf (for the /tajweed reference). */
 export const getTajweedStats = () =>
@@ -233,3 +190,110 @@ export function getNavIndex() {
   };
 }
 export type NavIndex = ReturnType<typeof getNavIndex>;
+
+// ---------- data files for the ayah page (src/lib/ayah-data.ts, src/app/data/**) ----------
+
+/** Every tafsir passage of a surah, per tafsir, split into chunk files. Computed once per build. */
+const tafsirChunksOf = (() => {
+  const memo = new Map<number, Map<string, ReturnType<typeof chunkPassages>>>();
+  return (surah: number) => {
+    let bySource = memo.get(surah);
+    if (!bySource) {
+      bySource = new Map();
+      for (const { id } of getTafsirSources()) {
+        const passages = rows<{ ayah_from: number; ayah_to: number; html: string }>(
+          "SELECT ayah_from, ayah_to, html FROM tafsir_entries WHERE source_id = ? AND surah = ? ORDER BY ayah_from, ayah_to",
+          id,
+          surah,
+        ).map((r): Passage => [r.ayah_from, r.ayah_to, r.html]);
+        bySource.set(id, chunkPassages(passages));
+      }
+      memo.set(surah, bySource);
+    }
+    return bySource;
+  };
+})();
+
+export const getTafsirSources = () =>
+  rows<{ id: string; title: string; author: string }>("SELECT id, title, author FROM sources WHERE kind = 'tafsir' ORDER BY rowid");
+
+export function getDataMeta(): DataMeta {
+  const starts = getSurahStartPages();
+  return {
+    surahs: getSurahs().map((s, i) => ({
+      name: s.name_ar,
+      translit: s.name_translit,
+      en: s.name_en,
+      meccan: s.revelation_type === "Meccan",
+      order: s.revelation_order,
+      ayahs: s.ayah_count,
+      page: starts[i],
+    })),
+    tafsirs: getTafsirSources(),
+    waqfTypes: getWaqfTypes(),
+    tajweedRules: getTajweedRules(),
+  };
+}
+
+export function getSurahData(surah: number): SurahData {
+  const ayahs = getAyahsOfSurah(surah);
+  const first = ayahs[0].id;
+  const waqf = rows<{ ayah_id: number; word_index: number; type: string }>(
+    "SELECT ayah_id, word_index, type FROM waqf_marks WHERE ayah_id BETWEEN ? AND ? ORDER BY ayah_id, word_index",
+    first,
+    ayahs.at(-1)!.id,
+  );
+  const tajweed = rows<{ ayah_id: number; rule: string; word_from: number; word_to: number }>(
+    `SELECT ayah_id, rule, word_from, word_to FROM tajweed_marks
+     WHERE riwaya = 'hafs' AND ayah_id BETWEEN ? AND ? ORDER BY ayah_id, word_from, word_to`,
+    first,
+    ayahs.at(-1)!.id,
+  );
+  const tafsir: SurahData["tafsir"] = {};
+  for (const [id, { refs }] of tafsirChunksOf(surah)) tafsir[id] = refs;
+  return {
+    surah,
+    ayahs: ayahs.map((a) => ({
+      text: a.text_uthmani,
+      page: a.page,
+      juz: a.juz,
+      quarter: a.hizb_quarter,
+      manzil: a.manzil,
+      sajda: a.sajda,
+      waqf: waqf.filter((w) => w.ayah_id === a.id).map((w) => [w.word_index, w.type]),
+      tajweed: tajweed.filter((t) => t.ayah_id === a.id).map((t) => [t.rule, t.word_from, t.word_to]),
+    })),
+    tafsir,
+  };
+}
+
+export const getTafsirChunk = (id: string, surah: number, chunk: number): TafsirChunk | undefined => {
+  const c = tafsirChunksOf(surah).get(id)?.chunks[chunk];
+  return c && { passages: c };
+};
+
+/** Every data file, for the offline download (/offline). Sizes are of the JSON as served. */
+export function getDataManifest(): DataManifest {
+  const size = (x: unknown) => Buffer.byteLength(JSON.stringify(x));
+  const surahs = Array.from({ length: 114 }, (_, i) => i + 1);
+  const core = ["/data/meta.json", ...surahs.map(surahFile), "/nav-index.json", "/search-index.json"];
+  const coreBytes =
+    size(getDataMeta()) + surahs.reduce((n, s) => n + size(getSurahData(s)), 0) + size(getNavIndex()) + size(getSearchIndex());
+  return {
+    core,
+    coreBytes,
+    tafsirs: getTafsirSources().map((t) => {
+      const files: string[] = [];
+      let bytes = 0;
+      for (const s of surahs) {
+        tafsirChunksOf(s)
+          .get(t.id)!
+          .chunks.forEach((c, i) => {
+            files.push(tafsirFile(t.id, s, i));
+            bytes += size({ passages: c });
+          });
+      }
+      return { id: t.id, title: t.title, files, bytes };
+    }),
+  };
+}

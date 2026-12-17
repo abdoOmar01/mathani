@@ -124,6 +124,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {" "}· التفاسير من{" "}
           <a href="https://quran.foundation" className="underline">Quran Foundation</a>
           {" "}· <Link href="/about" className="underline">المصادر والتراخيص</Link>
+          {" "}· <Link href="/offline" className="underline">القراءة دون اتصال</Link>
         </footer>
         <WaqfDefinitions />
         <WaqfTooltip />

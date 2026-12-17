@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { withBase } from "@/lib/base-path";
-import { arNum, ayahHref, surahHref } from "@/lib/quran-text";
+import { arNum, ayahHref, ayahInfoHref, surahHref } from "@/lib/quran-text";
 import { ayahIndex, findJumps, fold, searchAyahs, type Hit, type Jump, type SearchIndex } from "@/lib/search";
 
 const PAGE_SIZE = 50;
@@ -50,7 +50,7 @@ function jumpLink(j: Jump, index: SearchIndex): { href: string; label: string; r
   switch (j.kind) {
     case "ayah":
       return {
-        href: `/surah/${j.surah}/${j.ayah}`,
+        href: ayahInfoHref(j.surah, j.ayah),
         label: `سورة ${names[j.surah - 1]} — الآية ${arNum(j.ayah)}`,
         reader: readerHref(index, j.surah, j.ayah),
       };
@@ -166,7 +166,7 @@ export function SearchClient() {
               const reader = readerHref(data.index, h.surah, h.ayah, h.at);
               return (
                 <li key={`${h.surah}:${h.ayah}`} className="relative">
-                  <Link href={`/surah/${h.surah}/${h.ayah}`} className="block px-5 py-3 hover:bg-accent-soft/40">
+                  <Link href={ayahInfoHref(h.surah, h.ayah)} className="block px-5 py-3 hover:bg-accent-soft/40">
                     <span className="block text-xs text-muted mb-1">
                       سورة {data.index.names[h.surah - 1]} · {arNum(h.surah)}:{arNum(h.ayah)}
                     </span>
