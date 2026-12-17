@@ -2,18 +2,23 @@
 // app displays.
 //
 // Source: the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), where each rule is a
-// span: «سِنَ<tajweed class=idgham_ghunnah>ةٌ و</tajweed>َلَا». Only the rule and the words it falls
-// on are kept, never the API's text. A span across two words (an idgham, an ikhfa from a tanween
-// into the next word) keeps both.
+// span: «سِنَ<tajweed class=idgham_ghunnah>ةٌ و</tajweed>َلَا». Only the rule and where it falls are
+// kept, never the API's text: the words, and the characters of the Tanzil words (so the reader can
+// colour the letters, as a printed tajweed mushaf does). A span across two words (an idgham, an
+// ikhfa from a tanween into the next word) keeps both.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RAW_DIR, TAJWEED_RULES } from "./common.ts";
-import { LAYOUT_API, alignWords, skeleton, tanzilWords } from "./layout.ts";
+import { LAYOUT_API, alignWords, tanzilWords } from "./layout.ts";
 
 export const TAJWEED_FILE = join(RAW_DIR, "tajweed.json");
 
-/** [rule key, first word, last word] (Tanzil word indexes, as waqf_marks.word_index). */
-export type TajweedMark = [string, number, number];
+/**
+ * [rule key, first word, last word, first character, last character]: Tanzil word indexes (as
+ * waqf_marks.word_index), and the span's first character in its first word and last character in
+ * its last word (UTF-16 indexes into the Tanzil word, inclusive).
+ */
+export type TajweedMark = [string, number, number, number, number];
 
 /** A rule span in the API's words: first and last word, and the span's first and last character in them. */
 export interface ApiSpan {
@@ -25,7 +30,7 @@ export interface ApiSpan {
 }
 
 /** Bumped when the meaning of the stored marks changes; an older tajweed.json is downloaded again. */
-export const TAJWEED_FORMAT = 2;
+export const TAJWEED_FORMAT = 3;
 
 export interface TajweedFile {
   format?: number; // TAJWEED_FORMAT; missing in the first files
@@ -109,36 +114,75 @@ export function parseTajweedVerse(
   return { words, spans: out };
 }
 
+// Characters the two texts write differently in the same place: the API's form → Tanzil's.
+const SAME_PLACE: Record<string, string> = {
+  "\u0672": "\u0670", // ٲ → dagger alef «ذَٰلِكَ»
+  "\u0652": "\u06DF", // sukun → the round sukun of a silent letter «كَفَرُوا۟»
+  "\u06E0": "\u06DF",
+  "\u066E": "\u0649", // dotless beh → alef maqsura «ٱلتَّوْرَىٰةَ»
+  "\u064F": "\u064C", // iqlab: haraka → tanween «أَلِيمٌۢ»
+  "\u0650": "\u064D",
+  "\u064E": "\u064B",
+};
+const same = (api: string, tanzil: string) => api === tanzil || SAME_PLACE[api] === tanzil;
+
 /**
- * The Tanzil word a character of an API word belongs to, where the API joins several Tanzil words
- * into one («بَعْدَمَا»): counted by consonant skeleton, which both texts share.
+ * Where each character of an API word is in the Tanzil text: an alignment (longest common
+ * subsequence) of the API word with the Tanzil words it covers, laid end to end. Characters only
+ * one text has (pause marks, tatweel, a hamza written on another seat) map to -1.
  */
-function tanzilWordAt(apiWord: string, char: number, covered: number[], tanzil: string[]) {
-  if (covered.length === 1) return covered[0];
-  let letters = skeleton(apiWord.slice(0, char + 1)).length; // skeleton letters up to this character
-  for (const i of covered) {
-    letters -= skeleton(tanzil[i]).length;
-    if (letters <= 0) return i;
+export function alignChars(api: string, tanzil: string): number[] {
+  const n = api.length;
+  const m = tanzil.length;
+  const lcs = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i][j] = same(api[i], tanzil[j]) ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
   }
-  return covered.at(-1)!;
+  const out = new Array<number>(n).fill(-1);
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (same(api[i], tanzil[j])) out[i++] = j++;
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) i++;
+    else j++;
+  }
+  return out;
 }
 
-/** Maps a verse's spans from API words to Tanzil words; drops repeats (a rule twice in one word). */
+/** Maps a verse's spans from API words to Tanzil words and characters; drops repeats. */
 export function alignTajweed(key: string, api: { words: string[]; spans: ApiSpan[] }, tanzil: string[]): TajweedMark[] {
   const covers = alignWords(key, api.words, tanzil);
+  // Per API word: each character's [Tanzil word, character], or undefined where only the API has it.
+  const places = api.words.map((w, i) => {
+    const words = covers[i];
+    const at: [number, number][] = [];
+    for (const t of words) for (let c = 0; c < tanzil[t].length; c++) at.push([t, c]);
+    return alignChars(w, words.map((t) => tanzil[t]).join("")).map((j) => (j < 0 ? undefined : at[j]));
+  });
+  // A span's first character in the Tanzil text: its first character Tanzil also has; the same,
+  // searching back, for its last. A span of characters only the API has keeps its neighbour.
+  const find = (word: number, from: number, step: 1 | -1, stop: number): [number, number] => {
+    const p = places[word];
+    for (let c = from; step > 0 ? c <= stop : c >= stop; c += step) if (p[c]) return p[c]!;
+    for (let c = from; c >= 0 && c < p.length; c -= step) if (p[c]) return p[c]!;
+    return [covers[word][0], 0];
+  };
+
   const seen = new Set<string>();
   const out: TajweedMark[] = [];
   for (const s of api.spans) {
-    const from = tanzilWordAt(api.words[s.from], s.fromChar, covers[s.from], tanzil);
-    const to = Math.max(from, tanzilWordAt(api.words[s.to], s.toChar, covers[s.to], tanzil));
-    const m: TajweedMark = [s.rule, from, to];
+    const sameWord = s.from === s.to;
+    const [from, fromChar] = find(s.from, s.fromChar, 1, sameWord ? s.toChar : api.words[s.from].length - 1);
+    let [to, toChar] = find(s.to, s.toChar, -1, sameWord ? s.fromChar : 0);
+    if (to < from || (to === from && toChar < fromChar)) [to, toChar] = [from, fromChar];
+    const m: TajweedMark = [s.rule, from, to, fromChar, toChar];
     const id = m.join();
     if (!seen.has(id)) {
       seen.add(id);
       out.push(m);
     }
   }
-  return out.sort((x, y) => x[1] - y[1] || x[2] - y[2]);
+  return out.sort((x, y) => x[1] - y[1] || x[3] - y[3] || x[2] - y[2] || x[4] - y[4]);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

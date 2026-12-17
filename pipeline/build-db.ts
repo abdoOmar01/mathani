@@ -195,6 +195,8 @@ db.exec(`
     rule TEXT NOT NULL REFERENCES tajweed_rules(key),
     word_from INTEGER NOT NULL,      -- 0-based word indexes, as waqf_marks.word_index
     word_to INTEGER NOT NULL,        -- > word_from when the rule spans two words (an idgham…)
+    char_from INTEGER NOT NULL,      -- the rule's letters: first character in word_from and last in
+    char_to INTEGER NOT NULL,        -- word_to (UTF-16 indexes into the Tanzil word, inclusive)
     riwaya TEXT NOT NULL DEFAULT 'hafs',
     source_id TEXT NOT NULL REFERENCES sources(id)
   );
@@ -338,7 +340,9 @@ if (id !== TOTAL) throw new Error(`expected ${TOTAL} ayahs, got ${id}`);
 {
   const insRule = db.prepare(`INSERT INTO tajweed_rules VALUES (?, ?, ?, ?, ?)`);
   TAJWEED_RULES.forEach((r, i) => insRule.run(r.key, r.name, r.description, r.minor ? 1 : 0, i));
-  const ins = db.prepare(`INSERT INTO tajweed_marks (ayah_id, rule, word_from, word_to, source_id) VALUES (?, ?, ?, ?, 'tajweed-hafs')`);
+  const ins = db.prepare(
+    `INSERT INTO tajweed_marks (ayah_id, rule, word_from, word_to, char_from, char_to, source_id) VALUES (?, ?, ?, ?, ?, ?, 'tajweed-hafs')`,
+  );
   const tajweed = loadTajweed().ayahs;
   let places = 0;
   let ayahId = 0;
@@ -348,11 +352,15 @@ if (id !== TOTAL) throw new Error(`expected ${TOTAL} ayahs, got ${id}`);
       const marks = tajweed[key];
       const count = ayahWords.get(++ayahId)!.length;
       if (!marks) throw new Error(`no tajweed data for ${key}; run: npm run data:download -- --force`);
-      for (const [rule, from, to] of marks) {
-        if (!(from >= 0 && from <= to && to < count)) {
+      const words = ayahWords.get(ayahId)!;
+      for (const [rule, from, to, charFrom, charTo] of marks) {
+        if (
+          !(from >= 0 && from <= to && to < count) ||
+          !(charFrom >= 0 && charFrom < words[from].length && charTo >= 0 && charTo < words[to].length)
+        ) {
           throw new Error(`tajweed of ${key} does not match its text; run: npm run data:download -- --force`);
         }
-        ins.run(ayahId, rule, from, to);
+        ins.run(ayahId, rule, from, to, charFrom, charTo);
         places++;
       }
     }
