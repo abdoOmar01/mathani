@@ -116,6 +116,12 @@ export const getJuzStarts = () =>
     "SELECT juz, surah, ayah, page FROM ayahs WHERE id IN (SELECT min(id) FROM ayahs GROUP BY juz) ORDER BY juz",
   );
 
+/** Where each hizb quarter (1–240) starts; a juz is 8 quarters, so juz n starts at quarter 8n − 7. */
+export const getHizbQuarterStarts = () =>
+  rows<{ quarter: number; surah: number; ayah: number; page: number }>(
+    "SELECT hizb_quarter AS quarter, surah, ayah, page FROM ayahs WHERE id IN (SELECT min(id) FROM ayahs GROUP BY hizb_quarter) ORDER BY hizb_quarter",
+  );
+
 /** The mushaf page each surah starts on; index = surah - 1. */
 export const getSurahStartPages = () =>
   rows<{ page: number }>("SELECT min(page) AS page FROM ayahs GROUP BY surah ORDER BY surah").map((r) => r.page);
@@ -173,3 +179,23 @@ export function getSearchIndex() {
   };
 }
 export type SearchIndex = ReturnType<typeof getSearchIndex>;
+
+/**
+ * Compact data for the navigation sidebar (<NavDrawer>): per surah [name, ayah count, Meccan (1)
+ * or Medinan (0), start page]; per hizb quarter [surah, ayah, page].
+ */
+export function getNavIndex() {
+  const starts = getSurahStartPages();
+  const quarters = getHizbQuarterStarts();
+  if (quarters.length !== 240) throw new Error(`expected 240 hizb quarters, got ${quarters.length}`);
+  // Juz n must start where its first quarter does (the sidebar relies on it).
+  for (const j of getJuzStarts()) {
+    const q = quarters[(j.juz - 1) * 8];
+    if (q.surah !== j.surah || q.ayah !== j.ayah) throw new Error(`juz ${j.juz} does not start at quarter ${(j.juz - 1) * 8 + 1}`);
+  }
+  return {
+    surahs: getSurahs().map((s, i) => [s.name_ar, s.ayah_count, s.revelation_type === "Meccan" ? 1 : 0, starts[i]] as const),
+    quarters: quarters.map((q) => [q.surah, q.ayah, q.page] as const),
+  };
+}
+export type NavIndex = ReturnType<typeof getNavIndex>;

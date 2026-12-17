@@ -23,6 +23,7 @@ const THEMES: [Theme, string][] = [
 ];
 
 const FONT_VAR: Record<string, string> = {
+  hafs: "var(--font-hafs)",
   amiri: "var(--font-amiri-quran)",
   scheherazade: "var(--font-scheherazade)",
   naskh: "var(--font-naskh)",
@@ -81,7 +82,7 @@ export function SettingsMenu() {
         </div>
         <div>
           <p className="text-sm font-bold mb-2">خط المصحف</p>
-          <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="خط المصحف">
+          <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label="خط المصحف">
             {QURAN_FONTS.map((f) => (
               <button
                 key={f.id}

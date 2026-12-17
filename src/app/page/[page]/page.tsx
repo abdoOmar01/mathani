@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { AyahList } from "@/components/AyahList";
 import { AyahText } from "@/components/AyahText";
 import { MushafFit } from "@/components/MushafFit";
+import { OpeningFrame } from "@/components/OpeningFrame";
 import { PageTurn } from "@/components/PageTurn";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { SurahBanner } from "@/components/SurahBanner";
@@ -116,6 +117,34 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
     </nav>
   );
 
+  // The page's lines; pages 1–2 are set in their decorated frame, as in print.
+  const pageLines = (
+    <div className={`mushaf-page${page <= 2 ? " mushaf-opening" : ""}`} data-page={page}>
+      {lines.map((l) => {
+        const s = surahs[l.surah - 1];
+        if (l.kind === "surah_name") {
+          return (
+            <div key={l.line} className="mushaf-surah-name" data-anchor={surahAnchor(l.surah)}>
+              <SurahBanner surah={s} variant="line" />
+            </div>
+          );
+        }
+        if (l.kind === "basmala") {
+          return (
+            <p key={l.line} className="mushaf-line mushaf-centered quran">
+              {s.basmala}
+            </p>
+          );
+        }
+        return (
+          <p key={l.line} className={`mushaf-line${l.centered ? " mushaf-centered" : ""}`}>
+            {textOf(l)}
+          </p>
+        );
+      })}
+    </div>
+  );
+
   return (
     <article className="space-y-3">
       <MushafFit page={page} />
@@ -153,30 +182,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
       </div>
 
       <div className="view-page turn-page mushaf-frame mushaf-width">
-        <div className={`mushaf-page${page <= 2 ? " mushaf-opening" : ""}`} data-page={page}>
-          {lines.map((l) => {
-            const s = surahs[l.surah - 1];
-            if (l.kind === "surah_name") {
-              return (
-                <div key={l.line} className="mushaf-surah-name" data-anchor={surahAnchor(l.surah)}>
-                  <SurahBanner surah={s} variant="line" />
-                </div>
-              );
-            }
-            if (l.kind === "basmala") {
-              return (
-                <p key={l.line} className="mushaf-line mushaf-centered quran">
-                  {s.basmala}
-                </p>
-              );
-            }
-            return (
-              <p key={l.line} className={`mushaf-line${l.centered ? " mushaf-centered" : ""}`}>
-                {textOf(l)}
-              </p>
-            );
-          })}
-        </div>
+        {page <= 2 ? <OpeningFrame page={page}>{pageLines}</OpeningFrame> : pageLines}
         <p className="mushaf-folio" aria-hidden>
           {arNum(page)}
         </p>

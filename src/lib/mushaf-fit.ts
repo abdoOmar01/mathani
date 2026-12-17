@@ -6,12 +6,12 @@
 // one entry per font and page holds at every screen size. Stored in localStorage as
 // { [page]: { [index of the line among .mushaf-page's children]: factor } }, factors below 1 only.
 
-const KEY_PREFIX = "mushaf-fit:v1:";
+const KEY_PREFIX = "mushaf-fit:v2:";
 
 export type PageFits = Record<number, number>;
 
 /** The Quran font the page is drawn in (html[data-qfont], see prefs.ts). */
-export const currentFont = () => document.documentElement.dataset.qfont ?? "amiri";
+export const currentFont = () => document.documentElement.dataset.qfont ?? "hafs";
 
 function readAll(font: string): Record<string, PageFits> {
   try {
@@ -45,6 +45,6 @@ export const BOOT_STYLE_ID = "mushaf-fit-boot";
  * Client-side page turns don't need it: <MushafFit> fits them before they are painted.
  */
 export const fitBootScript = `try{var m=/\\/page\\/(\\d+)\\/?$/.exec(location.pathname),` +
-  `f=m&&JSON.parse(localStorage.getItem(${JSON.stringify(KEY_PREFIX)}+(document.documentElement.dataset.qfont||"amiri"))||"{}")[m[1]];` +
+  `f=m&&JSON.parse(localStorage.getItem(${JSON.stringify(KEY_PREFIX)}+(document.documentElement.dataset.qfont||"hafs"))||"{}")[m[1]];` +
   `if(f){var c="";for(var i in f)c+='.mushaf-page[data-page="'+m[1]+'"]>:nth-child('+(+i+1)+'){--fit:'+(+f[i])+"}";` +
   `var e=document.createElement("style");e.id=${JSON.stringify(BOOT_STYLE_ID)};e.textContent=c;document.head.appendChild(e)}}catch(e){}`;

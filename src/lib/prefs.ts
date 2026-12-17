@@ -8,6 +8,7 @@ const CHANGE_EVENT = "reader-prefs-change";
 export type Theme = "system" | "light" | "dark";
 /** Fonts for the Quran text (loaded in layout.tsx, selected in globals.css by html[data-qfont]). */
 export const QURAN_FONTS = [
+  { id: "hafs", label: "مصحف المدينة" },
   { id: "amiri", label: "أميري قرآن" },
   { id: "scheherazade", label: "شهرزاد" },
   { id: "naskh", label: "نسخ" },
@@ -21,7 +22,7 @@ export interface Settings {
   font: QuranFont;
   view: View;
 }
-export const DEFAULT_SETTINGS: Settings = { theme: "system", scale: 1, font: "amiri", view: "page" };
+export const DEFAULT_SETTINGS: Settings = { theme: "system", scale: 1, font: "hafs", view: "page" };
 const isFont = (f: unknown): f is QuranFont => QURAN_FONTS.some((x) => x.id === f);
 export const SCALE_MIN = 0.8;
 export const SCALE_MAX = 1.6;
@@ -63,7 +64,7 @@ export function parseSettings(raw: string | null): Settings {
     return {
       theme: s.theme === "light" || s.theme === "dark" ? s.theme : "system",
       scale: typeof s.scale === "number" ? Math.min(SCALE_MAX, Math.max(SCALE_MIN, s.scale)) : 1,
-      font: isFont(s.font) ? s.font : "amiri",
+      font: isFont(s.font) ? s.font : "hafs",
       view: s.view === "ayahs" ? "ayahs" : "page",
     };
   } catch {
@@ -77,7 +78,7 @@ export function applySettings(s: Settings) {
   if (s.theme === "system") delete root.dataset.theme;
   else root.dataset.theme = s.theme;
   root.style.setProperty("--quran-scale", String(s.scale));
-  if (s.font === "amiri") delete root.dataset.qfont;
+  if (s.font === "hafs") delete root.dataset.qfont;
   else root.dataset.qfont = s.font;
   if (s.view === "ayahs") root.dataset.view = "ayahs";
   else delete root.dataset.view;

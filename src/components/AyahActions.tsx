@@ -19,7 +19,7 @@ export function AyahActionsHandler() {
       if (!el || !ref || !href) return;
 
       const clone = el.cloneNode(true) as HTMLElement;
-      clone.querySelectorAll(".ayah-end").forEach((n) => n.remove());
+      clone.querySelectorAll(".ayah-end, .qf-hafs").forEach((n) => n.remove()); // Tanzil's text only
       const ayahText = (clone.textContent ?? "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
       const text = `${ayahText} ﴿${ref}﴾`;
       const url = new URL(withBase(href), location.origin).toString();

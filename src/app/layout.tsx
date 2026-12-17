@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import Form from "next/form";
 import { Amiri, Amiri_Quran, Noto_Naskh_Arabic, Scheherazade_New } from "next/font/google";
+import localFont from "next/font/local";
 import { AyahActionsHandler } from "@/components/AyahActions";
+import { NavDrawer } from "@/components/NavDrawer";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { fitBootScript } from "@/lib/mushaf-fit";
@@ -11,10 +13,21 @@ import { WaqfDefinitions } from "@/components/WaqfDefinitions";
 import { WaqfTooltip } from "@/components/WaqfTooltip";
 import "./globals.css";
 
+// The default Quran font: the King Fahd Complex's font of the Madinah mushaf (npm package
+// kfgqpc-uthmanic-script-hafs-regular, the font file unmodified).
+const hafs = localFont({
+  src: "../../node_modules/kfgqpc-uthmanic-script-hafs-regular/arabic.otf",
+  weight: "400",
+  variable: "--font-hafs",
+  display: "swap",
+});
+
+// Optional Quran font (reading settings), and the fallback for any mark the default font lacks.
 const amiriQuran = Amiri_Quran({
   weight: "400",
   subsets: ["arabic"],
   variable: "--font-amiri-quran",
+  preload: false,
 });
 
 const naskh = Noto_Naskh_Arabic({
@@ -61,7 +74,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="ar"
       dir="rtl"
-      className={`${amiriQuran.variable} ${naskh.variable} ${scheherazade.variable} ${amiri.variable} h-full antialiased`}
+      className={`${hafs.variable} ${amiriQuran.variable} ${naskh.variable} ${scheherazade.variable} ${amiri.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -69,7 +82,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col font-sans">
         <header className="site-header border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-30">
-          <nav className="mx-auto max-w-4xl flex items-center gap-3 sm:gap-6 px-3 sm:px-4 h-14">
+          <nav className="mx-auto max-w-4xl flex items-center gap-2 sm:gap-6 px-3 sm:px-4 h-14">
+            <NavDrawer />
             <Link href="/" className="font-bold text-base min-[380px]:text-lg text-accent shrink-0">
               علوم القرآن
             </Link>
