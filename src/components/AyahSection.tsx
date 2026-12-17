@@ -1,0 +1,54 @@
+"use client";
+
+import { useSyncExternalStore, type ReactNode } from "react";
+import { readPref, subscribePrefs, writePref } from "@/lib/prefs";
+
+/** The ids of the ayah page's sections the reader has folded, kept for every ayah. */
+export const FOLDED_KEY = "ayah-sections-folded";
+
+function folded(raw: string | null): string[] {
+  try {
+    const v: unknown = JSON.parse(raw ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A section of the ayah page that the reader can fold by its heading. Folding one folds it on every
+ * ayah page (the choice is saved on the device), so a section nobody reads stays out of the way.
+ */
+export function AyahSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const raw = useSyncExternalStore(subscribePrefs, () => readPref(FOLDED_KEY), () => null);
+  const open = !folded(raw).includes(id);
+
+  const toggle = (nowOpen: boolean) => {
+    if (nowOpen === open) return; // also fired when React sets `open` itself
+    const rest = folded(readPref(FOLDED_KEY)).filter((x) => x !== id);
+    writePref(FOLDED_KEY, JSON.stringify(nowOpen ? rest : [...rest, id]));
+  };
+
+  return (
+    <details open={open} onToggle={(e) => toggle(e.currentTarget.open)} className="ayah-section group">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg py-1 [&::-webkit-details-marker]:hidden">
+        <h2 className="text-lg font-bold">{title}</h2>
+        <span className="flex items-center gap-1 text-xs text-muted">
+          <span className="group-open:hidden">إظهار</span>
+          <span className="hidden group-open:inline">إخفاء</span>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden
+          >
+            <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}

@@ -24,7 +24,11 @@ export interface ApiSpan {
   toChar: number;
 }
 
+/** Bumped when the meaning of the stored marks changes; an older tajweed.json is downloaded again. */
+export const TAJWEED_FORMAT = 2;
+
 export interface TajweedFile {
+  format?: number; // TAJWEED_FORMAT; missing in the first files
   edition: string;
   source: string;
   fetchedAt: string;
@@ -32,6 +36,9 @@ export interface TajweedFile {
 }
 
 const RULES = new Set<string>(TAJWEED_RULES.map((r) => r.key));
+// The API's class for both obligatory-length madds; split into madda_muttasil / madda_munfasil.
+const OBLIGATORY = "madda_obligatory";
+const HAMZA = /[\u0621\u0623-\u0626\u0654\u0655]/; // ء أ ؤ إ ئ, and hamza marks over/under a letter or tatweel
 const LETTER = /[\u0621-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FF]/;
 
 /**
@@ -53,7 +60,7 @@ export function parseTajweedVerse(
   for (const part of body.split(/(<[^>]+>)/)) {
     const tag = /^<tajweed class=([a-z_]+)>$/.exec(part);
     if (tag) {
-      if (!RULES.has(tag[1])) throw new Error(`${key}: unknown tajweed rule "${tag[1]}"`);
+      if (!RULES.has(tag[1]) && tag[1] !== OBLIGATORY) throw new Error(`${key}: unknown tajweed rule "${tag[1]}"`);
       open.push({ rule: tag[1], start: plain.length });
     } else if (part === "</tajweed>") {
       const o = open.pop();
@@ -78,6 +85,12 @@ export function parseTajweedVerse(
     starts.push(m.index);
   }
 
+  // Muttasil when a hamza follows in the same word («ٱلسُّفَهَآءُ»), else munfasil («كَمَآ ءَامَنَ»).
+  const hamzaInWordAfter = (i: number) => {
+    for (; i < plain.length && !/\s/.test(plain[i]); i++) if (HAMZA.test(plain[i])) return true;
+    return false;
+  };
+
   const out: ApiSpan[] = [];
   for (const s of spans) {
     let first = -1;
@@ -90,7 +103,8 @@ export function parseTajweedVerse(
     if (first < 0) continue; // only spaces or a pause mark
     const from = wordAt[first];
     const to = wordAt[last];
-    out.push({ rule: s.rule, from, fromChar: first - starts[from], to, toChar: last - starts[to] });
+    const rule = s.rule === OBLIGATORY ? (hamzaInWordAfter(s.end) ? "madda_muttasil" : "madda_munfasil") : s.rule;
+    out.push({ rule, from, fromChar: first - starts[from], to, toChar: last - starts[to] });
   }
   return { words, spans: out };
 }
@@ -157,6 +171,7 @@ export async function downloadTajweed(): Promise<TajweedFile> {
   for (const w of warnings) console.warn(`warning: tajweed ${w}`);
   if (warnings.length > 10) throw new Error(`the tajweed text has ${warnings.length} damaged places; check the API`);
   return {
+    format: TAJWEED_FORMAT,
     edition: "Tajweed rules, riwayat Hafs 'an 'Asim",
     source: `${LAYOUT_API}/quran/verses/uthmani_tajweed (rule spans only)`,
     fetchedAt: new Date().toISOString(),
@@ -164,5 +179,18 @@ export async function downloadTajweed(): Promise<TajweedFile> {
   };
 }
 
-export const loadTajweed = (): TajweedFile => JSON.parse(readFileSync(TAJWEED_FILE, "utf8"));
+/** True when tajweed.json is missing or was written in an older format. */
+export function tajweedOutdated(): boolean {
+  try {
+    return (JSON.parse(readFileSync(TAJWEED_FILE, "utf8")) as TajweedFile).format !== TAJWEED_FORMAT;
+  } catch {
+    return true;
+  }
+}
+
+export function loadTajweed(): TajweedFile {
+  const t = JSON.parse(readFileSync(TAJWEED_FILE, "utf8")) as TajweedFile;
+  if (t.format !== TAJWEED_FORMAT) throw new Error(`${TAJWEED_FILE} is in an older format: run npm run data:download`);
+  return t;
+}
 export const saveTajweed = (t: TajweedFile) => writeFileSync(TAJWEED_FILE, JSON.stringify(t));
