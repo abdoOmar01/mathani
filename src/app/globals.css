@@ -424,12 +424,13 @@ body {
     /* Portrait: the whole page on one screen. Landscape keeps the usual width and scrolls, as a
        page fitted to the height there would be too small to read. */
     @media (orientation: portrait) {
-      /* Side margins kept to a minimum: the width is what limits the text size. */
+      /* Small side margins, as the width is what limits the text size, but enough room between the
+         lines and the frame's rules for the page to breathe. */
       & .mushaf-frame {
-        width: min(100% - 0.25rem, calc(var(--page-h) * var(--mushaf-k) / 32.25 + 0.5rem + 2px));
+        width: min(100% - 0.25rem, calc(var(--page-h) * var(--mushaf-k) / 32.25 + 1.5rem + 2px));
         height: var(--reader-h);
         margin: 0.25rem auto;
-        padding: 0.5rem 0.25rem 0;
+        padding: 0.5rem 0.75rem 0;
         border-radius: 0.6rem;
       }
       & .mushaf-page > .mushaf-line,

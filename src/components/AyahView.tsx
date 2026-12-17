@@ -17,6 +17,23 @@ import { arNum, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } f
 const META = "/data/meta.json";
 const OTHER_SCIENCES = ["أسباب النزول", "الناسخ والمنسوخ", "القراءات", "الإعراب", "المتشابه اللفظي"];
 
+// Short names of the tafsirs (sources.id, see TAFSIRS in pipeline/common.ts), for their tabs.
+const TAFSIR_SHORT: Record<string, string> = {
+  muyassar: "الميسر",
+  saadi: "السعدي",
+  "ibn-kathir": "ابن كثير",
+};
+
+/** An open book: the mushaf page. */
+function BookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2Z" strokeLinejoin="round" />
+      <path d="M12 6.5v14" />
+    </svg>
+  );
+}
+
 /**
  * The tab's title while this ayah is shown. The page is the same for every ayah, so Next.js's
  * metadata gives it a general title, which it may write after this component has set its own:
@@ -106,9 +123,13 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
   const inReader = ayahHref(s, a, ayah.page);
   const label = `سورة ${surah.name} · الآية ${arNum(a)}`;
   const place = { key: `${s}:${a}`, label, href: inReader };
-  const tabs = meta.tafsirs.filter((t) => chunksFor(data.tafsir[t.id], a).length);
+  const tabs = meta.tafsirs
+    .filter((t) => chunksFor(data.tafsir[t.id], a).length)
+    .map((t) => ({ ...t, short: TAFSIR_SHORT[t.id] ?? t.title }));
+  const toPageLabel = `العودة إلى الصفحة ${arNum(ayah.page)} في المصحف`;
 
-  // Above the ayah and, on phones, kept at the bottom of the screen while reading its tafsir.
+  // Above the ayah and, on phones, kept at the bottom of the screen while reading its tafsir. The
+  // middle goes back to the ayah's page in the mushaf.
   const pager = (where: "top" | "bottom") => (
     <nav
       className={`flex items-center justify-between gap-2 text-sm ${where === "bottom" ? "pager-bottom" : ""}`}
@@ -124,9 +145,15 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
       ) : (
         <span className="pager-btn invisible" aria-hidden />
       )}
-      <span className="text-muted tabular-nums">
-        {arNum(s)}:{arNum(a)}
-      </span>
+      <Link
+        href={inReader}
+        aria-label={toPageLabel}
+        title={toPageLabel}
+        className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-accent hover:bg-accent-soft"
+      >
+        <BookIcon />
+        <span className="tabular-nums">ص {arNum(ayah.page)}</span>
+      </Link>
       {nextHref ? (
         <Link href={nextHref} className="pager-btn" rel="next">
           <span className="text-xs text-muted tabular-nums">
@@ -151,7 +178,6 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
         {arNum(ayah.page)}
       </Link>,
     ],
-    ["المنزل", arNum(ayah.manzil)],
   ];
   if (ayah.sajda) info.push(["السجدة", "في هذه الآية موضع سجدة تلاوة ۩"]);
 
@@ -159,12 +185,18 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
     <article className="space-y-6">
       <PageTurn prev={prevHref ?? undefined} next={nextHref ?? undefined} />
       <TrackReading href={self} label={label} />
-      <nav className="text-sm text-muted">
-        <Link href={inReader} className="hover:text-accent">
-          سورة {surah.name}
-        </Link>{" "}
-        / الآية {arNum(a)}
-      </nav>
+      <div className="flex items-center justify-between gap-3">
+        <nav className="min-w-0 truncate text-sm text-muted">
+          <Link href={inReader} className="hover:text-accent">
+            سورة {surah.name}
+          </Link>{" "}
+          / الآية {arNum(a)}
+        </nav>
+        <Link href={inReader} className="pager-btn shrink-0 text-sm" aria-label={toPageLabel}>
+          <BookIcon />
+          العودة إلى الصفحة {arNum(ayah.page)}
+        </Link>
+      </div>
       {pager("top")}
 
       <div className="turn-page space-y-8">
@@ -187,7 +219,11 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
           <h2 className="text-lg font-bold mb-3">بيانات الآية</h2>
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {info.map(([k, v]) => (
-              <div key={k} className="rounded-xl border border-border bg-surface px-3 py-2">
+              // On phones (2 columns) a last tile left alone on its row takes the whole row.
+              <div
+                key={k}
+                className="rounded-xl border border-border bg-surface px-3 py-2 max-sm:[&:last-child:nth-child(odd)]:col-span-2"
+              >
                 <dt className="text-xs text-muted">{k}</dt>
                 <dd className="font-bold text-sm">{v}</dd>
               </div>
