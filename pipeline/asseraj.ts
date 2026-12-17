@@ -11,6 +11,15 @@ import {
 } from "./gharib.ts";
 
 const CACHE = join(RAW_DIR, `shamela-${ASSERAJ_BOOK}`);
+
+/**
+ * Misprints in the book's ayah numbers that the build cannot correct by itself (it only looks one
+ * ayah either side, pipeline/gharib.ts placeEntry): "surah:ayah:headword" -> the right ayah.
+ */
+const AYAH_FIXES: Record<string, number> = {
+  // Listed right after 2:87 «وَأَيَّدْنَاهُ»; the digits are swapped.
+  "2:78:بِرُوحِ الْقُدُسِ": 87,
+};
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function page(n: number, force: boolean): Promise<string> {
@@ -40,6 +49,9 @@ if (import.meta.main) {
   const problems: string[] = [];
   let surah = 0;
   let unnumbered = 0;
+  // The source repeats a few lines (page 365: «صَاحِبَةً» 72:3 and «سَفِيهُنَا» 72:4): an entry with the
+  // same ayah, word and meaning (final full stop aside) as an earlier one is dropped.
+  const seen = new Set<string>();
   for (let n = 1; n <= ASSERAJ_PAGES; n++) {
     const r = parseAsserajPage(await page(n, force), surah);
     if (r.surah < surah) problems.push(`page ${n}: surah goes back from ${surah} to ${r.surah}`);
@@ -47,9 +59,16 @@ if (import.meta.main) {
     unnumbered += r.unnumbered.length;
     for (const line of r.rejected) problems.push(`page ${n}: ${line}`);
     for (const e of r.entries) {
+      const fix = AYAH_FIXES[`${e[0]}:${e[1]}:${e[2]}`];
+      if (fix) e[1] = fix;
       const count = ayahCounts[e[0] - 1];
+      const key = `${e[0]}:${e[1]}:${e[2]}:${e[3].replace(/\.$/, "")}`;
       if (!count || e[1] < 1 || e[1] > count) problems.push(`page ${n}: no ayah ${e[0]}:${e[1]} («${e[2]}»)`);
-      else entries.push(e);
+      else if (seen.has(key)) problems.push(`page ${n}: repeated ${e[0]}:${e[1]} «${e[2]}» (dropped)`);
+      else {
+        seen.add(key);
+        entries.push(e);
+      }
     }
   }
 

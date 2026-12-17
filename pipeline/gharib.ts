@@ -104,8 +104,16 @@ export function parseAsserajPage(html: string, surahSoFar: number): PageParse {
  *    final ta as open or tied (بقية / «بَقِيَّتُ»), for headwords with 2+ letters left.
  */
 const MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+// Inside a word the Uthmani text writes the long a of «مأواكم», «افتراه» as ى with a dagger alef
+// («مَأْوَىٰكُمُ», «ٱفْتَرَىٰهُ»); at the end of a word the book writes ى too («على» / «عَلَىٰٓ»).
+const INNER_ALEF_MAQSURA = /ى\u0670(?=[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640]*[\u0621-\u064A])/g;
+// Two marks spell a letter the text means: a small sin over sad is read sin («بَصْۜطَةً» = بسطة), a
+// small high ya is a ya («وَلِـِّۧىَ» = وليي).
 const base = (s: string) =>
   s
+    .replace(/ص[\u064B-\u065F]*\u06DC/g, "س")
+    .replace(/\u06E7/g, "ي")
+    .replace(INNER_ALEF_MAQSURA, "ا")
     .replace(MARKS, "")
     .replace(/[ٱأإآ]/g, "ا")
     .replace(/ى/g, "ي")
@@ -126,35 +134,30 @@ const LEVELS: ((word: string) => string)[] = [
 /**
  * The words of `words` (an ayah's Tanzil words) that spell `headword`: [first, last], or null.
  * The headword may be split into words differently from the ayah («يا أيها» / «يَٰٓأَيُّهَا»), so
- * runs of words are compared with spaces removed. An exact run wins over a run that only contains
- * the headword (a headword quoted without its و or ف); at each level the search starts at `from`
- * (just after the ayah's previous headword: the book follows the ayah's order) and wraps around.
- * `strict`: whole words only, without the loosest spelling level.
+ * runs of words are compared with spaces removed. Whole runs are tried first, at every spelling
+ * level; only then a run that ends with the headword after a prefix of one or two letters (a word
+ * quoted without its و, ف or ب). At each level the search starts at `from` (just after the ayah's
+ * previous headword: the book follows the ayah's order) and wraps around.
+ * `strict`: whole runs only, without the loosest spelling level.
  */
 export function matchHeadword(headword: string, words: string[], from = 0, strict = false): [number, number] | null {
   const n = words.length;
   if (!n) return null;
   const tokens = headword.split(/\s+/).filter(Boolean);
   const order = Array.from({ length: n }, (_, i) => (from + i) % n);
-  for (const [level, norm] of LEVELS.entries()) {
-    if (strict && level === LEVELS.length - 1) break;
-    const h = tokens.map(norm).join("");
-    if (h.length < (level === LEVELS.length - 1 ? 2 : 1)) continue;
-    const w = words.map(norm);
-    for (const contain of [false, true]) {
-      if (contain && (strict || h.length < 3)) continue;
+  const levels = strict ? LEVELS.slice(0, -1) : LEVELS;
+  for (const prefixed of strict ? [false] : [false, true]) {
+    for (const [level, norm] of levels.entries()) {
+      const h = tokens.map(norm).join("");
+      if (h.length < (level === LEVELS.length - 1 || prefixed ? 2 : 1)) continue;
+      const w = words.map(norm);
       for (const i of order) {
         let s = "";
         for (let j = i; j < n && j <= i + tokens.length + 1; j++) {
           s += w[j];
-          if (!contain) {
-            if (s === h) return [i, j];
-            if (s.length >= h.length) break;
-          } else if (s.includes(h)) {
-            // The first j that contains it is the shortest run from i; the run must need word i too.
-            if (!s.slice(w[i].length).includes(h)) return [i, j];
-            break;
-          }
+          const extra = s.length - h.length;
+          if (prefixed ? extra >= 1 && extra <= 2 && extra < w[i].length && s.endsWith(h) : s === h) return [i, j];
+          if (extra >= (prefixed ? 2 : 0)) break;
         }
       }
     }

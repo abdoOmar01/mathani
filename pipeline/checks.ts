@@ -192,7 +192,7 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
   const n = Number(g.n);
   const rate = Number(g.located) / n;
   check("gharib: 5k–10k words in all 114 surahs", n > 5000 && n < 10_000 && g.surahs === 114, JSON.stringify(g));
-  check("gharib: at least 95% of headwords located in their ayah", rate >= 0.95, `${(rate * 100).toFixed(1)}%`);
+  check("gharib: at least 99.5% of headwords located in their ayah", rate >= 0.995, `${(rate * 100).toFixed(1)}%`);
   const unlocated = all(`SELECT a.surah || ':' || a.ayah k, e.headword FROM gharib_entries e JOIN ayahs a ON a.id = e.ayah_id
                          WHERE e.word_from IS NULL LIMIT 8`);
   if (unlocated.length) console.log(`      e.g. not located: ${unlocated.map((r) => `${r.k} «${r.headword}»`).join("، ")}`);

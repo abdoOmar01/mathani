@@ -149,7 +149,10 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
   once (cached in `data/raw/`) into `pipeline/sources/asseraj.json` (surah, ayah, headword, meaning; one
   entry per line, so a typo can be fixed by hand), which is committed: builds never contact Shamela. At build
   time `pipeline/gharib.ts` finds each headword among its ayah's Tanzil words (the book writes them in
-  ordinary spelling) so the ayah page can highlight it. (QUL's "Asseraj fi Bayan Gharib AlQuran" download is
+  ordinary spelling) so the ayah page can highlight it; all 6107 are found. The book's own slips are
+  corrected and reported: 16 words numbered one ayah off are listed where they are (by the build), one
+  misprinted number (2:78 for 2:87) is fixed in `AYAH_FIXES` (`pipeline/asseraj.ts`), and two lines Shamela
+  repeats (page 365) are dropped. (QUL's "Asseraj fi Bayan Gharib AlQuran" download is
   actually al-Sa'di's tafsir, so it is not used.)
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to

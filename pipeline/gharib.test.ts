@@ -105,3 +105,18 @@ describe("placeEntry", () => {
     assert.deepEqual(place(108, "السَّمَاءِ"), { ayah: 108, at: null });
   });
 });
+
+describe("matchHeadword, spellings found in the audit of the whole book", () => {
+  test("an inner ىٰ is the alef the book writes", () => {
+    // 45:34: not «يَوْمِكُمْ», which only the loosest spelling matched
+    assert.deepEqual(matchHeadword("وَمَاوَاكُمْ", words("نَنسَىٰكُمْ كَمَا نَسِيتُمْ لِقَآءَ يَوْمِكُمْ هَـٰذَا وَمَأْوَىٰكُمُ ٱلنَّارُ")), [6, 6]);
+  });
+  test("a word quoted without its prefix does not take in the word before or after", () => {
+    assert.deepEqual(matchHeadword("ضُحَاهَا", words("لَمْ يَلْبَثُوٓا۟ إِلَّا عَشِيَّةً أَوْ ضُحَىٰهَا")), [5, 5]); // 79:46
+    assert.deepEqual(matchHeadword("وَعَتَوْا", words("لَقَدِ ٱسْتَكْبَرُوا۟ فِىٓ أَنفُسِهِمْ وَعَتَوْ عُتُوًّا كَبِيرًا")), [4, 4]); // 25:21
+  });
+  test("a small sin over sad, and a small high ya", () => {
+    assert.deepEqual(matchHeadword("بَسْطَةً", words("وَزَادَكُمْ فِى ٱلْخَلْقِ بَصْۜطَةً")), [3, 3]); // 7:69
+    assert.deepEqual(matchHeadword("وَلِيِّيَ", words("إِنَّ وَلِـِّۧىَ ٱللَّهُ")), [1, 1]); // 7:196
+  });
+});
