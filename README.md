@@ -1,6 +1,6 @@
 # علوم القرآن — Quran Sciences
 
-A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, waqf (pause) marks, and metadata. More sciences (asbab al-nuzul, naskh, qira'at, i'rab) are planned on the same per-ayah, source-attributed data model.
+A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, tajweed rules, waqf (pause) marks, and metadata. More sciences (asbab al-nuzul, naskh, qira'at, i'rab) are planned on the same per-ayah, source-attributed data model.
 
 ## Quick start
 
@@ -16,8 +16,12 @@ A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah
    npm run dev      # http://localhost:3000
    npm run build    # always syncs first (prebuild), then exports ~7,000 static pages to out/
    npm start        # serves out/ locally
-   npm test         # sync client + database build tests (mock API, no credentials needed)
+   npm test         # pipeline + src/lib tests (mock API, no credentials needed)
    ```
+
+   No credentials? `npm run data:download && npm run data:fake-sync`, then
+   `QF_ENV=synthetic node pipeline/build-db.ts` and `npx next build` build the whole site with placeholder
+   tafsirs (what CI does). Never deploy such a build.
 
 Requires Node 24.2+ (built-in `node:sqlite`, native TypeScript, `import.meta.main`).
 `npm run data:qf-list` prints the Arabic tafsir ids your credentials can see.
@@ -25,7 +29,7 @@ Requires Node 24.2+ (built-in `node:sqlite`, native TypeScript, `import.meta.mai
 ## How it works
 
 ```
-pipeline/download.ts  → data/raw/            Tanzil text + metadata, mushaf line layout (cached)
+pipeline/download.ts  → data/raw/            Tanzil text + metadata, mushaf line layout, tajweed rules (cached)
 pipeline/qf-sync.ts   → data/qf-sync/        3 tafsirs via Quran Foundation Content Sync (bootstrap, then deltas)
 pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
 pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks, 15-line pages…
@@ -78,6 +82,14 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/surah/[n]/[ayah]` 
   icon). The home page offers it (`InstallPrompt`): Android/desktop Chromium get an install button, iPhone
   and iPad the steps (Share → Add to Home Screen). Installed, it opens full screen without browser bars.
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
+- **Bookmarks & notes** (`src/lib/saved.ts`): «حفظ» on every ayah and on each mushaf page (top bar), a note
+  per ayah on its page; listed on the home page and `/bookmarks`, with export/import of a JSON backup. Kept
+  in localStorage only.
+- **Tajweed** (`TajweedSection`, `/tajweed`): each ayah page lists its tajweed rules (Hafs), one row per rule
+  with its words and a short explanation; the four very common ones (hamzat al-wasl, lam shamsiyya, madd
+  tabi'i, silent letters) are folded. Hovering or tapping a rule colours its words in the ayah.
+- **Search → mushaf**: every result also links to its place in the reader, where the ayah is highlighted
+  for a moment (`flashAnchor`).
 - **Copy / share** each ayah with its reference (one delegated handler: `AyahActionsHandler`).
 
 ### Data model (`data/quran.db`)
@@ -90,6 +102,7 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/surah/[n]/[ayah]` 
 | `mushaf_lines` | the 15 lines of every page: surah name, basmala, or a run of words `(ayah, word)…(ayah, word)` |
 | `tafsir_entries` | `(source, surah, ayah_from, ayah_to, html)` — passages can span several ayahs |
 | `waqf_types`, `waqf_marks` | the 7 Madinah-mushaf pause marks and where each occurs (word index) |
+| `tajweed_rules`, `tajweed_marks` | 17 rules and where each applies (`word_from..word_to`), per `riwaya` (only `hafs` so far) |
 | `asbab_nuzul`, `naskh_opinions` | empty, schema ready for the next phases (attributed opinions, not verdicts) |
 
 ## Sources
@@ -99,6 +112,9 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/surah/[n]/[ayah]` 
   [Content Sync](https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/). HTML is reduced
   to an allowlist (`p`, `span`, `br` + a few classes) at build time.
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
+- **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to
+  the Tanzil words by `pipeline/tajweed.ts`; only rule keys and word indexes are kept. One upstream tag is
+  damaged (32:3) and skipped with a warning.
 - **Quran font:** KFGQPC Uthmanic Script HAFS by the King Fahd Glorious Qur'an Printing Complex, unmodified,
   from the npm package `kfgqpc-uthmanic-script-hafs-regular` (loaded with `next/font/local`; not
   committed).
@@ -157,11 +173,11 @@ forbidden "build-time bundle". So:
 - **Attribution** to the Quran Foundation in the footer and on `/about`, with each tafsir's last sync date.
 
 Still open before a public launch: confirm the setup with the Quran Foundation (developers@quran.com), including
-the use of the mushaf line layout from the Quran.com API (`pipeline/layout.ts`, fetched once and cached, never
-committed), and the rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex).
+the use of the mushaf line layout and the tajweed rule places from the Quran.com API (`pipeline/layout.ts`,
+`pipeline/tajweed.ts`, fetched once and cached, never committed), and the rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex).
 
 ## Roadmap
 
 1. **Asbab al-nuzul** — al-Wahidi, al-Suyuti's *Lubab al-Nuqul*, Muqbil al-Wadi'i's *al-Sahih al-Musnad* (with grading).
 2. **Naskh** — curated, attributed opinions (al-Nahhas, Ibn al-Jawzi, Makki, al-Suyuti, al-Dihlawi).
-3. Qira'at (KFGQPC texts), i'rab / morphology (Quranic Arabic Corpus), mutashabihat, audio, search, English UI.
+3. Qira'at (KFGQPC texts; tajweed rows already carry a `riwaya`), i'rab / morphology (Quranic Arabic Corpus), mutashabihat, audio, search, English UI.

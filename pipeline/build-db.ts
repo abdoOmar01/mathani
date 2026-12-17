@@ -3,8 +3,9 @@
 import { readFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { RAW_DIR, DB_PATH, MAX_SYNC_AGE_MS, TAFSIRS, WAQF_TYPES, isWordToken, splitBasmala } from "./common.ts";
+import { RAW_DIR, DB_PATH, MAX_SYNC_AGE_MS, TAFSIRS, TAJWEED_RULES, WAQF_TYPES, isWordToken, splitBasmala } from "./common.ts";
 import { LINES_PER_PAGE, PAGES, loadLayout } from "./layout.ts";
+import { loadTajweed } from "./tajweed.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
 
 // ---------- helpers ----------
@@ -179,6 +180,26 @@ db.exec(`
   );
   CREATE INDEX waqf_by_ayah ON waqf_marks (ayah_id);
 
+  CREATE TABLE tajweed_rules (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    minor INTEGER NOT NULL,          -- 1: in nearly every ayah, folded away on the ayah page
+    sort INTEGER NOT NULL
+  );
+
+  -- Where each rule applies, as words of the Tanzil text. Recitation rules differ between the
+  -- qira'at, so every row names its riwaya; only Hafs 'an 'Asim for now.
+  CREATE TABLE tajweed_marks (
+    ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
+    rule TEXT NOT NULL REFERENCES tajweed_rules(key),
+    word_from INTEGER NOT NULL,      -- 0-based word indexes, as waqf_marks.word_index
+    word_to INTEGER NOT NULL,        -- > word_from when the rule spans two words (an idgham…)
+    riwaya TEXT NOT NULL DEFAULT 'hafs',
+    source_id TEXT NOT NULL REFERENCES sources(id)
+  );
+  CREATE INDEX tajweed_by_ayah ON tajweed_marks (riwaya, ayah_id);
+
   -- Phase 2/3 (empty for now). Every row records its source and is an attributed opinion.
   CREATE TABLE asbab_nuzul (
     id INTEGER PRIMARY KEY,
@@ -252,6 +273,11 @@ insSource.run(
   "توزيع الآيات على صفحات مصحف المدينة النبوية (٦٠٤ صفحات) وأسطرها (١٥ سطرًا)، كما في بيانات Quran.com",
   null, "https://quran.com", null, null,
 );
+insSource.run(
+  "tajweed-hafs", "tajweed", "Tajweed rules (Hafs)", null, null,
+  "مواضع أحكام التجويد في كل آية برواية حفص عن عاصم، كما في نص التجويد في بيانات Quran.com",
+  null, "https://quran.com", null, null,
+);
 for (const t of TAFSIRS) {
   insSource.run(
     t.slug, "tafsir", t.title, t.author, t.authorDeathHijri, t.description,
@@ -307,6 +333,32 @@ for (const s of suras) {
   }
 }
 if (id !== TOTAL) throw new Error(`expected ${TOTAL} ayahs, got ${id}`);
+
+// tajweed rules (pipeline/tajweed.ts: rule places aligned to the Tanzil words)
+{
+  const insRule = db.prepare(`INSERT INTO tajweed_rules VALUES (?, ?, ?, ?, ?)`);
+  TAJWEED_RULES.forEach((r, i) => insRule.run(r.key, r.name, r.description, r.minor ? 1 : 0, i));
+  const ins = db.prepare(`INSERT INTO tajweed_marks (ayah_id, rule, word_from, word_to, source_id) VALUES (?, ?, ?, ?, 'tajweed-hafs')`);
+  const tajweed = loadTajweed().ayahs;
+  let places = 0;
+  let ayahId = 0;
+  for (const s of suras) {
+    for (let ayah = 1; ayah <= Number(s.ayas); ayah++) {
+      const key = `${s.index}:${ayah}`;
+      const marks = tajweed[key];
+      const count = ayahWords.get(++ayahId)!.length;
+      if (!marks) throw new Error(`no tajweed data for ${key}; run: npm run data:download -- --force`);
+      for (const [rule, from, to] of marks) {
+        if (!(from >= 0 && from <= to && to < count)) {
+          throw new Error(`tajweed of ${key} does not match its text; run: npm run data:download -- --force`);
+        }
+        ins.run(ayahId, rule, from, to);
+        places++;
+      }
+    }
+  }
+  console.log(`tajweed: ${places} rule places`);
+}
 
 // surahs (after ayahs, so the basmala text is known)
 const insSurah = db.prepare(`INSERT INTO surahs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);

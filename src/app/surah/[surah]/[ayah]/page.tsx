@@ -7,11 +7,14 @@ import { AyahText, QuranWord } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
 import { TafsirPanel } from "@/components/TafsirPanel";
+import { TajweedSection } from "@/components/TajweedSection";
 import {
   getAyah,
   getSurah,
   getSurahs,
   getTafsirsForAyah,
+  getTajweedMarks,
+  getTajweedRules,
   getWaqfMarks,
   getWaqfTypeMap,
   getWaqfTypes,
@@ -135,7 +138,7 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
       <div className="turn-page space-y-8">
         <section className="rounded-2xl border border-border bg-surface px-5 sm:px-8 py-6 text-center">
           <p className="q-hero">
-            <AyahText id="ayah-text" text={ayah.text_uthmani} number={ayah.ayah} waqfTypes={getWaqfTypeMap()} />
+            <AyahText id="ayah-text" text={ayah.text_uthmani} number={ayah.ayah} waqfTypes={getWaqfTypeMap()} wordSpans />
           </p>
           <div className="mt-3 flex justify-center gap-2 text-xs text-muted">
             <AyahActionButtons
@@ -192,6 +195,11 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
           <p className="text-xs text-muted mt-2">
             علامات الوقف بحسب مصحف المدينة النبوية (رواية حفص عن عاصم).
           </p>
+        </section>
+
+        <section>
+          <h2 className="text-lg font-bold mb-3">أحكام التجويد</h2>
+          <TajweedSection marks={getTajweedMarks(ayah.id)} rules={getTajweedRules()} words={words} target="ayah-text" />
         </section>
 
         <section>

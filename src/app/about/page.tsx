@@ -14,6 +14,7 @@ const KIND_LABEL: Record<string, string> = {
   metadata: "بيانات المصحف",
   tafsir: "التفسير",
   layout: "صفحات المصحف وأسطره",
+  tajweed: "أحكام التجويد",
 };
 
 export default function AboutPage() {

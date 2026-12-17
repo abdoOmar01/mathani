@@ -65,6 +65,20 @@ export interface MushafLine {
   centered: 0 | 1;
 }
 
+export interface TajweedRule {
+  key: string;
+  name: string;
+  description: string;
+  minor: 0 | 1; // in nearly every ayah: folded away on the ayah page
+}
+
+/** Where a tajweed rule applies in an ayah: words word_from..word_to (more than one: an idgham…). */
+export interface TajweedMark {
+  rule: string;
+  word_from: number;
+  word_to: number;
+}
+
 export interface Source {
   id: string;
   kind: string;
@@ -148,6 +162,24 @@ export const getWaqfMarks = (ayahId: number) =>
   rows<WaqfMark>(
     "SELECT word_index, type FROM waqf_marks WHERE ayah_id = ? ORDER BY word_index",
     ayahId,
+  );
+
+export const getTajweedRules = () => rows<TajweedRule>("SELECT key, name, description, minor FROM tajweed_rules ORDER BY sort");
+
+/** The tajweed rules of an ayah, in reading order (riwayat Hafs; the only one so far). */
+export const getTajweedMarks = (ayahId: number, riwaya = "hafs") =>
+  rows<TajweedMark>(
+    "SELECT rule, word_from, word_to FROM tajweed_marks WHERE riwaya = ? AND ayah_id = ? ORDER BY word_from, word_to",
+    riwaya,
+    ayahId,
+  );
+
+/** Per rule: how often it occurs, and its first place in the mushaf (for the /tajweed reference). */
+export const getTajweedStats = () =>
+  rows<{ rule: string; n: number; surah: number; ayah: number; text_uthmani: string; word_from: number; word_to: number }>(
+    `SELECT t.rule, c.n, a.surah, a.ayah, a.text_uthmani, t.word_from, t.word_to
+     FROM (SELECT rule, count(*) n, min(rowid) first FROM tajweed_marks WHERE riwaya = 'hafs' GROUP BY rule) c
+     JOIN tajweed_marks t ON t.rowid = c.first JOIN ayahs a ON a.id = t.ayah_id`,
   );
 
 export const getSources = () => rows<Source>("SELECT * FROM sources ORDER BY rowid");

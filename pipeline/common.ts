@@ -80,3 +80,29 @@ export function splitBasmala(text: string, surah: number, ayah: number): [string
   if (stripMarks(basmala) !== "بسم الله الرحمن الرحيم") throw new Error(`no basmala prefix at ${surah}:1`);
   return [basmala, words.slice(4).join(" ")];
 }
+
+/**
+ * Tajweed rules marked in the Quran.com API's tajweed text (pipeline/tajweed.ts), riwayat Hafs
+ * 'an 'Asim, in the order the ayah page lists them. `minor`: so common (nearly every ayah) that
+ * the ayah page folds them away. Colours are per key in globals.css (.tj-<key>).
+ */
+export const TAJWEED_RULES = [
+  { key: "ikhafa", name: "الإخفاء", minor: false, description: "نون ساكنة أو تنوين قبل أحد حروف الإخفاء الخمسة عشر: تُنطق بين الإظهار والإدغام مع الغنة." },
+  { key: "idgham_ghunnah", name: "الإدغام بغنة", minor: false, description: "نون ساكنة أو تنوين قبل أحد حروف «ينمو»: تُدغم فيه مع الغنة." },
+  { key: "idgham_wo_ghunnah", name: "الإدغام بلا غنة", minor: false, description: "نون ساكنة أو تنوين قبل اللام أو الراء: تُدغم فيهما إدغامًا كاملًا بلا غنة." },
+  { key: "iqlab", name: "الإقلاب", minor: false, description: "نون ساكنة أو تنوين قبل الباء: تُقلب ميمًا مخفاة مع الغنة." },
+  { key: "ikhafa_shafawi", name: "الإخفاء الشفوي", minor: false, description: "ميم ساكنة قبل الباء: تُخفى عند الباء مع الغنة." },
+  { key: "idgham_shafawi", name: "الإدغام الشفوي", minor: false, description: "ميم ساكنة قبل ميم: تُدغم فيها مع الغنة (إدغام مثلين صغير)." },
+  { key: "ghunnah", name: "الغنة", minor: false, description: "النون والميم المشددتان: تُنطقان بغنة كاملة بمقدار حركتين." },
+  { key: "qalaqah", name: "القلقلة", minor: false, description: "أحد حروف «قطب جد» ساكنًا: يضطرب الصوت عند النطق به حتى تُسمع له نبرة قوية." },
+  { key: "madda_obligatory", name: "المد الواجب المتصل", minor: false, description: "حرف مد بعده همزة في الكلمة نفسها: يجب مدّه أربع حركات أو خمسًا." },
+  { key: "madda_necessary", name: "المد اللازم", minor: false, description: "حرف مد بعده سكون أصلي، كبعض الحروف المقطعة في أوائل السور: يُمد ست حركات لزومًا." },
+  { key: "madda_permissible", name: "المد الجائز", minor: false, description: "مدّ يجوز فيه أكثر من مقدار، كالمنفصل (حرف مد آخر الكلمة وهمزة أول التي تليها) والعارض للسكون عند الوقف." },
+  { key: "idgham_mutajanisayn", name: "إدغام المتجانسين", minor: false, description: "حرفان اتفقا مخرجًا واختلفا صفة، أولهما ساكن (كالدال في التاء): يُدغم الأول في الثاني." },
+  { key: "idgham_mutaqaribayn", name: "إدغام المتقاربين", minor: false, description: "حرفان تقاربا مخرجًا وصفة، أولهما ساكن (كاللام في الراء، والقاف في الكاف): يُدغم الأول في الثاني." },
+  { key: "madda_normal", name: "المد الطبيعي", minor: true, description: "حرف مد لا يليه همز ولا سكون: يُمد بمقدار حركتين." },
+  { key: "laam_shamsiyah", name: "اللام الشمسية", minor: true, description: "لام «ال» قبل حرف شمسي: تُكتب ولا تُنطق، ويُشدَّد الحرف بعدها." },
+  { key: "ham_wasl", name: "همزة الوصل", minor: true, description: "همزة تُنطق عند البدء بالكلمة، وتسقط عند وصلها بما قبلها." },
+  { key: "slnt", name: "حرف لا يُنطق", minor: true, description: "حرف مكتوب في رسم المصحف لا يُنطق في الوصل." },
+] as const;
+export type TajweedRuleKey = (typeof TAJWEED_RULES)[number]["key"];

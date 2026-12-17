@@ -1,11 +1,12 @@
-// Downloads the Tanzil Quran text and metadata, and the Madinah mushaf line layout
-// (pipeline/layout.ts), into data/raw/. Safe to re-run: existing files are skipped.
+// Downloads the Tanzil Quran text and metadata, the Madinah mushaf line layout
+// (pipeline/layout.ts) and the tajweed rules (pipeline/tajweed.ts) into data/raw/. Safe to re-run: existing files are skipped.
 // (Tafsirs come from Quran Foundation Content Sync instead: pipeline/qf-sync.ts.)
 // Usage: node pipeline/download.ts [--force]
 import { mkdir, writeFile, access } from "node:fs/promises";
 import { join } from "node:path";
 import { LAYOUT_FILE, RAW_DIR } from "./common.ts";
 import { downloadLayout, saveLayout } from "./layout.ts";
+import { TAJWEED_FILE, downloadTajweed, saveTajweed } from "./tajweed.ts";
 
 const force = process.argv.includes("--force");
 
@@ -59,4 +60,14 @@ if (force || !(await exists(LAYOUT_FILE))) {
   console.log("downloaded mushaf-layout.json (604 pages)");
 } else {
   console.log("cached     mushaf-layout.json");
+}
+
+// Also aligned to the Tanzil text word by word.
+if (force || !(await exists(TAJWEED_FILE))) {
+  const t = await downloadTajweed();
+  saveTajweed(t);
+  const n = Object.values(t.ayahs).reduce((sum, m) => sum + m.length, 0);
+  console.log(`downloaded tajweed.json (${n} rule places)`);
+} else {
+  console.log("cached     tajweed.json");
 }

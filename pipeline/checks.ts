@@ -1,6 +1,6 @@
 // Sanity checks for data/quran.db. Usage: node pipeline/checks.ts
 import { DatabaseSync } from "node:sqlite";
-import { DB_PATH, TAFSIRS } from "./common.ts";
+import { DB_PATH, TAFSIRS, TAJWEED_RULES } from "./common.ts";
 
 import { isWordToken } from "./common.ts";
 
@@ -167,6 +167,21 @@ check(
   JSON.stringify(one("SELECT a.surah, a.ayah FROM mushaf_lines l JOIN ayahs a ON a.id = l.last_ayah WHERE l.page = 604 AND l.line = 15")) ===
     JSON.stringify({ surah: 114, ayah: 6 }),
 );
+
+// Tajweed (Hafs): every rule occurs, about 59k places, spot checks of word positions.
+const tajweedTotal = Number(one("SELECT count(*) n FROM tajweed_marks WHERE riwaya = 'hafs'").n);
+check("tajweed: 50k–70k rule places", tajweedTotal > 50_000 && tajweedTotal < 70_000, String(tajweedTotal));
+const usedRules = all("SELECT DISTINCT rule FROM tajweed_marks").map((r) => r.rule);
+check(`tajweed: all ${TAJWEED_RULES.length} rules occur`, usedRules.length === TAJWEED_RULES.length, usedRules.join(","));
+const hasMark = (s: number, a: number, rule: string, from: number, to: number) =>
+  one(
+    `SELECT count(*) n FROM tajweed_marks t JOIN ayahs a ON a.id = t.ayah_id
+     WHERE a.surah = ? AND a.ayah = ? AND t.rule = ? AND t.word_from = ? AND t.word_to = ?`,
+    s, a, rule, from, to,
+  ).n === 1;
+check("tajweed: 2:1 الٓمٓ has a necessary madd", hasMark(2, 1, "madda_necessary", 0, 0));
+check("tajweed: 2:255 «سِنَةٌ وَلَا» is an idgham with ghunnah", hasMark(2, 255, "idgham_ghunnah", 9, 10));
+check("tajweed: 13:37 «أَهْوَآءَهُم بَعْدَ» is an ikhfa shafawi", hasMark(13, 37, "ikhafa_shafawi", 6, 7));
 
 db.close();
 if (failures) {
