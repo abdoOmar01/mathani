@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { AyahList } from "@/components/AyahList";
 import { AyahText } from "@/components/AyahText";
 import { MushafFit } from "@/components/MushafFit";
-import { PageKeys } from "@/components/PageKeys";
+import { PageTurn } from "@/components/PageTurn";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { SurahBanner } from "@/components/SurahBanner";
 import { TrackReading, TrackVisibleAyahs } from "@/components/ReadingProgress";
@@ -44,7 +44,8 @@ export async function generateMetadata({ params }: PageProps<"/page/[page]">): P
  * - page: line for line, 15 lines (8 on the first two pages), each justified to the page width,
  *   with surah names and basmalas on their own lines;
  * - ayahs: the page's ayahs one per row, with links to each ayah's tafsir.
- * Both are in the HTML, so switching is instant and works offline.
+ * Both are in the HTML, so switching is instant and works offline. Turning to the next or previous
+ * page slides the page (.turn-page, see PageTurn); everything around it stays in place.
  */
 export default async function ReaderPage({ params }: PageProps<"/page/[page]">) {
   const page = await load(params);
@@ -92,7 +93,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
 
   const pager = (where: "top" | "bottom") => (
     <nav
-      className={`mushaf-pager mushaf-width flex items-center justify-between gap-2 text-sm ${where === "bottom" ? "mushaf-pager-bottom" : ""}`}
+      className={`mushaf-pager mushaf-width flex items-center justify-between gap-2 text-sm ${where === "bottom" ? "pager-bottom" : ""}`}
       aria-label="تصفح الصفحات"
     >
       {prev ? (
@@ -117,15 +118,16 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
 
   return (
     <article className="space-y-3">
-      <PageKeys prev={prev} next={next} />
       <MushafFit page={page} />
+      <PageTurn prev={prev} next={next} />
       <ScrollToHash />
       <TrackReading href={`/page/${page}`} label={label} />
       <TrackVisibleAyahs />
 
       <header className="mushaf-width flex items-center justify-between gap-3 text-sm text-muted">
+        {/* One line each, so the page below never moves when a page has more surahs. */}
         <div className="min-w-0">
-          <p>
+          <p className="truncate">
             {pageSurahs.map((s, i) => (
               <Fragment key={s}>
                 {i > 0 && " · "}
@@ -135,7 +137,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
               </Fragment>
             ))}
           </p>
-          <p>
+          <p className="truncate">
             الجزء {arNum(first.juz)} · {hizbLabel(first.hizb_quarter)}
           </p>
         </div>
@@ -144,7 +146,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
 
       {pager("top")}
 
-      <div className="view-page mushaf-frame mushaf-width">
+      <div className="view-page turn-page mushaf-frame mushaf-width">
         <div className={`mushaf-page${page <= 2 ? " mushaf-opening" : ""}`} data-page={page}>
           {lines.map((l) => {
             const s = surahs[l.surah - 1];
@@ -174,7 +176,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
         </p>
       </div>
 
-      <div className="view-ayahs space-y-6">
+      <div className="view-ayahs turn-page space-y-6">
         {groups.map((g) => {
           const s = surahs[g.surah - 1];
           const opening = g.ayahs[0].ayah === 1;
