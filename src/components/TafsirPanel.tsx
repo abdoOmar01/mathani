@@ -5,6 +5,7 @@ import { arNum } from "@/lib/quran-text";
 
 export interface TafsirTab {
   id: string;
+  short: string; // the tab's label, e.g. «السعدي»
   title: string;
   author: string;
   ayahFrom: number;
@@ -40,7 +41,13 @@ export function TafsirPanel({ tabs }: { tabs: TafsirTab[] }) {
 
   return (
     <div>
-      <div role="tablist" aria-label="كتب التفسير" className="flex flex-wrap gap-2 mb-4">
+      {/* One row however narrow the screen: short names, the full title below. */}
+      <div
+        role="tablist"
+        aria-label="كتب التفسير"
+        className="grid gap-1 rounded-xl bg-background p-1 mb-3"
+        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+      >
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -48,20 +55,19 @@ export function TafsirPanel({ tabs }: { tabs: TafsirTab[] }) {
             id={`${baseId}-tab-${t.id}`}
             aria-selected={t.id === current.id}
             aria-controls={`${baseId}-panel`}
+            title={t.title}
             onClick={() => choose(t.id)}
-            className={`rounded-full px-4 py-1.5 text-sm border transition-colors ${
-              t.id === current.id
-                ? "bg-accent text-surface border-accent"
-                : "border-border hover:border-accent"
+            className={`truncate rounded-lg px-2 py-1.5 text-sm transition-colors ${
+              t.id === current.id ? "bg-surface text-accent shadow font-bold" : "text-muted hover:text-foreground"
             }`}
           >
-            {t.title}
+            {t.short}
           </button>
         ))}
       </div>
       <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${current.id}`}>
         <p className="text-xs text-muted mb-3">
-          {current.author}
+          <span className="font-bold text-foreground">{current.title}</span> · {current.author}
           {current.ayahTo > current.ayahFrom &&
             ` · هذا الموضع يفسّر الآيات ${arNum(current.ayahFrom)}–${arNum(current.ayahTo)} معًا`}
         </p>
