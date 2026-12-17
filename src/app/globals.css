@@ -16,7 +16,12 @@
   --t-red: #a8322b;
   --t-brown: #8a5a20;
   --quran-scale: 1;
-  /* Quran font (reading settings) and how many of its em fit across a mushaf line. */
+  /* Quran font (reading settings) and how many of its em fit across a mushaf line. The default
+     is the Madinah mushaf's font; Amiri Quran draws any mark it lacks. */
+  --quran-font: var(--font-hafs), var(--font-amiri-quran);
+  --mushaf-k: 18;
+}
+:root[data-qfont="amiri"] {
   --quran-font: var(--font-amiri-quran);
   --mushaf-k: 19;
 }
@@ -113,15 +118,31 @@ body {
   }
 }
 
+/* Text in two forms where the Madinah font (the default, no data-qfont) and the others differ
+   (see hafsWord in lib/quran-text.ts). */
+:root:not([data-qfont]) .qf-std,
+:root[data-qfont] .qf-hafs {
+  display: none;
+}
+
 .ayah-end {
   color: var(--gold);
   white-space: nowrap;
+}
+/* The end-of-ayah sign with its number (data-n): ۝ followed by the digits, which the Quran font
+   draws inside it; the Madinah font draws the ornament around the digits alone. */
+.ayah-end::before {
+  content: "\06DD" attr(data-n);
+}
+:root:not([data-qfont]) .ayah-end::before {
+  content: attr(data-n);
 }
 
 /* ---------- Mushaf page (/page/N): the 15 lines of the Madinah mushaf ----------
    Every line spans the page width, so the font size follows the width: 1/--mushaf-k of it (set
    per font at the top of this file). At that size 4 in 5 of the 8,820 text lines fit, measured in
-   each font; <MushafFit> shrinks the others (by 5% for most, about 20% at worst). The page is as wide as the screen on phones; on larger screens
+   each font (the Madinah font's words are narrower: k = 18 against Amiri's 19, so its text is
+   larger); <MushafFit> shrinks the others (by 5% for most, about 20% at worst). The page is as wide as the screen on phones; on larger screens
    the reader's text size sets its width. */
 .mushaf-width {
   width: min(100%, calc(34rem * var(--quran-scale)));
@@ -171,16 +192,109 @@ body {
 .mushaf-surah-name {
   height: calc(100cqi / var(--mushaf-k) * 2.15);
 }
-/* Pages 1–2: a few centred lines in the middle of the page, as in print. */
-.mushaf-opening {
+/* ---------- Pages 1–2 (<OpeningFrame>) ----------
+   As in print, a star-lattice border with corner medallions around a central panel with
+   onion-dome ends; the few lines of these pages are centred in it, larger than on other pages.
+   The frame is as tall as any other page; the text box (.of-text) is the lines' container, so
+   100cqi is its width. --opening-f: the widest line of each page, in em, over --mushaf-k (measured
+   in each font: page 2's lines are longer). */
+.opening-frame {
+  position: relative;
+  min-height: calc(100cqi / var(--mushaf-k) * 2.15 * 15);
+  border: 2px solid var(--gold);
+  border-radius: 0.35rem;
+  box-shadow:
+    inset 0 0 0 2px var(--surface),
+    inset 0 0 0 3px color-mix(in srgb, var(--gold) 70%, transparent);
+  overflow: hidden;
+  --opening-f: 0.73;
+}
+.opening-frame[data-opening="2"] {
+  --opening-f: 0.87;
+}
+.of-decor {
+  position: absolute;
+  inset: 5px;
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+.of-field {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.of-lattice-star rect {
+  fill: color-mix(in srgb, var(--surface) 55%, transparent);
+  stroke: color-mix(in srgb, var(--gold) 55%, transparent);
+  stroke-width: 0.8;
+}
+.of-lattice-lozenge {
+  fill: color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.of-panel {
+  position: absolute;
+  inset: 3.5% 4.5%;
+  width: 91%;
+  height: 93%;
+  overflow: visible;
+}
+.of-panel-band {
+  fill: color-mix(in srgb, var(--gold) 22%, var(--surface));
+  stroke: var(--gold);
+  stroke-width: 2.5;
+}
+.of-panel-field {
+  fill: var(--surface);
+  stroke: var(--gold);
+  stroke-width: 1.2;
+}
+.of-corner {
+  position: absolute;
+  width: min(13%, 3.75rem);
+  aspect-ratio: 1;
+  overflow: visible;
+}
+.of-corner-tr {
+  top: -0.6%;
+  right: -0.6%;
+}
+.of-corner-tl {
+  top: -0.6%;
+  left: -0.6%;
+}
+.of-corner-br {
+  bottom: -0.6%;
+  right: -0.6%;
+}
+.of-corner-bl {
+  bottom: -0.6%;
+  left: -0.6%;
+}
+.of-corner-star rect {
+  fill: var(--surface);
+  stroke: var(--gold);
+  stroke-width: 1.5;
+}
+.of-corner-ring {
+  fill: var(--accent-soft);
+  stroke: var(--gold);
+  stroke-width: 1.2;
+}
+.of-corner-inner rect {
+  fill: color-mix(in srgb, var(--gold) 65%, transparent);
+}
+.of-text {
+  position: absolute;
+  inset: 14% 7.5%;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: calc(100cqi / var(--mushaf-k) * 2.15 * 15);
-  padding-inline: 12%;
 }
 .mushaf-opening .mushaf-line {
-  font-size: calc(100cqi / var(--mushaf-k) * 1.1 * var(--fit, 1));
+  font-size: calc(100cqi / (var(--mushaf-k) * var(--opening-f)) * var(--fit, 1));
+  height: auto;
+  line-height: 2.3;
 }
 .mushaf-folio {
   text-align: center;
@@ -305,17 +419,18 @@ body {
     }
 
     & main {
-      padding: env(safe-area-inset-top) 0.25rem env(safe-area-inset-bottom);
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
     }
     /* Portrait: the whole page on one screen. Landscape keeps the usual width and scrolls, as a
        page fitted to the height there would be too small to read. */
     @media (orientation: portrait) {
+      /* Side margins kept to a minimum: the width is what limits the text size. */
       & .mushaf-frame {
-        width: min(100%, calc(var(--page-h) * var(--mushaf-k) / 32.25 + 1rem + 2px));
+        width: min(100% - 0.25rem, calc(var(--page-h) * var(--mushaf-k) / 32.25 + 0.5rem + 2px));
         height: var(--reader-h);
         margin: 0.25rem auto;
-        padding: 0.5rem 0.5rem 0;
-        border-radius: 0.75rem;
+        padding: 0.5rem 0.25rem 0;
+        border-radius: 0.6rem;
       }
       & .mushaf-page > .mushaf-line,
       & .mushaf-surah-name {
@@ -327,12 +442,12 @@ body {
         flex-direction: column;
         justify-content: center;
       }
-      & .mushaf-opening {
+      & .opening-frame {
         min-height: var(--page-h);
       }
       & .mushaf-opening > .mushaf-line {
-        height: calc(var(--page-h) / 12);
-        line-height: calc(var(--page-h) / 12);
+        height: auto;
+        line-height: 2.6;
       }
     }
     & .mushaf-folio {
@@ -568,6 +683,58 @@ body {
 .ayah-action[data-done]::after {
   content: " ✓";
   color: var(--accent);
+}
+
+/* ---------- Navigation sidebar (<NavDrawer>) ----------
+   A popover along the right edge (the start side in RTL), full height, sliding in. */
+.nav-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(22rem, 88vw);
+  height: 100dvh;
+  max-height: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 0;
+  border-inline-end: 1px solid var(--border);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.18);
+  display: flex;
+  flex-direction: column;
+  translate: 100% 0;
+  transition:
+    translate 0.22s ease,
+    overlay 0.22s allow-discrete,
+    display 0.22s allow-discrete;
+}
+.nav-drawer:not(:popover-open) {
+  display: none;
+}
+.nav-drawer:popover-open {
+  translate: 0 0;
+}
+@starting-style {
+  .nav-drawer:popover-open {
+    translate: 100% 0;
+  }
+}
+.nav-drawer::backdrop {
+  background: rgb(0 0 0 / 0.3);
+}
+.nav-drawer-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nav-juz[open] .nav-chevron {
+  rotate: -90deg;
+}
+.nav-juz summary::-webkit-details-marker {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-drawer {
+    transition: none;
+  }
 }
 
 /* Reader settings popover, under the header's settings button (left end in RTL). */

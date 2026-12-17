@@ -46,7 +46,8 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/surah/[n]/[ayah]` 
 - **Mushaf pages** (page view): the Madinah mushaf of the King Fahd Complex, 1421H print, 604 pages of 15
   lines (8 on pages 1–2), each line as in print: same words, justified to the page width, surah names
   and basmalas on their own lines (a name can close a page with its basmala opening the next). The font
-  size follows the page width; lines a screen font draws wider than the calligraphy are shrunk to fit
+  size follows the page width (so on a phone in portrait the width sets it; side margins are kept to a
+  minimum); lines a screen font draws wider than the calligraphy are shrunk to fit
   (`MushafFit`, before the page is painted; the factors are remembered per font so a reloaded page is
   drawn fitted from its first frame). On phones the page fills the screen and a swipe turns it.
 - **Page turns** (`PageTurn`): ← → keys, swipes and the pagers turn mushaf pages and ayah pages
@@ -57,9 +58,17 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/surah/[n]/[ayah]` 
 - **Search** (`src/lib/search.ts`, client-side over `/search-index.json`, works offline once loaded): ignores
   diacritics and hamza/ta-marbuta/alef-maqsura variants; references like `2:255`, `البقرة 255`, `الكهف`,
   `صفحة 50` jump directly; exact-phrase matches rank first; 1–2 letter words match whole words only.
-- **Reading settings** (header): Quran font (Amiri Quran, Scheherazade New, Noto Naskh), text size and
-  light/dark/system theme, saved in localStorage and applied before first paint (`settingsBootScript`
-  in `src/lib/prefs.ts`).
+- **Reading settings** (header): Quran font (the Madinah mushaf's own, KFGQPC Uthmanic Script HAFS, by
+  default; Amiri Quran, Scheherazade New, Noto Naskh), text size and light/dark/system theme, saved in
+  localStorage and applied before first paint (`settingsBootScript` in `src/lib/prefs.ts`). The HAFS
+  font encodes the ayah-end sign (digits only, no ۝) and the small round zero (U+06E0, Tanzil: U+06DF)
+  differently from Tanzil, so where they differ both forms are in the page and CSS shows the one for
+  the chosen font (`QuranWord` in `AyahText.tsx`, `.qf-std` / `.qf-hafs`); copied text stays Tanzil's.
+- **Navigation sidebar** (`NavDrawer`, the ☰ button in the header): go to a page number, or to any
+  surah (filter by name or number), juz or hizb quarter, with the current one highlighted. Its data is
+  `/nav-index.json` (~6 KB, fetched on first use), not repeated in every exported page.
+- **Opening pages** (`OpeningFrame`): pages 1–2 are framed as in print (star-lattice border, corner
+  medallions, a central panel with onion-dome ends), with their lines larger than on other pages.
 - **Phones**: every page fits 320px screens without sideways scrolling; pause-mark explanations open on
   tap in a box kept on screen (`WaqfTooltip`). The page view is immersive (`ReaderChrome`, mounted by
   `src/app/page/layout.tsx` so it survives page turns): in portrait the whole mushaf page fills the screen
@@ -90,6 +99,9 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/surah/[n]/[ayah]` 
   [Content Sync](https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/). HTML is reduced
   to an allowlist (`p`, `span`, `br` + a few classes) at build time.
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
+- **Quran font:** KFGQPC Uthmanic Script HAFS by the King Fahd Glorious Qur'an Printing Complex, unmodified,
+  from the npm package `kfgqpc-uthmanic-script-hafs-regular` (loaded with `next/font/local`; not
+  committed).
 - **Mushaf layout:** page and line of every word in the King Fahd Complex's 1421H Madinah print, from the
   public [Quran.com API](https://api.quran.com/api/v4) (`v2_page`, `line_v2`; the same layout as QUL's
   "KFGQPC V2"). `pipeline/layout.ts` aligns it to the Tanzil words and keeps only the numbers. Tanzil's own

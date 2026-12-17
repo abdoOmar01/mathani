@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { ayahEnd, tokenize } from "@/lib/quran-text";
+import { arNum, hafsWord, tokenize } from "@/lib/quran-text";
 import type { WaqfType } from "@/lib/db";
 
 interface Props {
@@ -14,6 +14,18 @@ interface Props {
   /** Only words from..to (word indexes, as waqf_marks.word_index); to = word count includes the end sign. */
   from?: number;
   to?: number;
+}
+
+/** A word of Tanzil's text, with its form for the Madinah font where that differs (see hafsWord). */
+export function QuranWord({ text }: { text: string }) {
+  const hafs = hafsWord(text);
+  if (!hafs) return text;
+  return (
+    <>
+      <span className="qf-std">{text}</span>
+      <span className="qf-hafs">{hafs}</span>
+    </>
+  );
 }
 
 /**
@@ -41,7 +53,12 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
             // No space before a following mark: the mark's span starts with a no-break space.
             const next = tokens[i + 1]?.kind;
             const glued = next === "waqf" || next === "sajda";
-            return <Fragment key={i}>{glued ? t.text : `${t.text} `}</Fragment>;
+            return (
+              <Fragment key={i}>
+                <QuranWord text={t.text} />
+                {glued ? null : " "}
+              </Fragment>
+            );
           }
           case "waqf": {
             const w = waqfTypes.get(t.code);
@@ -75,11 +92,15 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
         }
       })}
       {to < wordCount ? null : href ? (
-        <Link href={href} className="ayah-end hover:opacity-70" aria-label={`الآية ${number}: التفسير وعلوم الآية`}>
-          {ayahEnd(number)}
-        </Link>
+        // The sign itself is drawn by CSS from data-n, in the form the chosen font expects (.ayah-end).
+        <Link
+          href={href}
+          className="ayah-end hover:opacity-70"
+          data-n={arNum(number)}
+          aria-label={`الآية ${number}: التفسير وعلوم الآية`}
+        />
       ) : (
-        <span className="ayah-end">{ayahEnd(number)}</span>
+        <span className="ayah-end" data-n={arNum(number)} role="img" aria-label={`الآية ${arNum(number)}`} />
       )}
     </span>
   );

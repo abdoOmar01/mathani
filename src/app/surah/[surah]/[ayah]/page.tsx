@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
-import { AyahText } from "@/components/AyahText";
+import { AyahText, QuranWord } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
 import { TafsirPanel } from "@/components/TafsirPanel";
@@ -174,7 +174,7 @@ export default async function AyahPage({ params }: PageProps<"/surah/[surah]/[ay
                     <span className="text-sm">
                       <strong>{w?.name}</strong>
                       <span className="text-muted mx-2">
-                        بعد كلمة <span className="quran text-lg text-foreground">{words[m.word_index]}</span>
+                        بعد كلمة <span className="quran text-lg text-foreground"><QuranWord text={words[m.word_index]} /></span>
                       </span>
                       <span className="block text-muted">{w?.rule}</span>
                     </span>

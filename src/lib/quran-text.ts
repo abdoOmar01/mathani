@@ -46,5 +46,14 @@ export function tokenize(text: string): Token[] {
   return out;
 }
 
-/** End-of-ayah sign with the number inside (rendered by the Quran font). */
-export const ayahEnd = (n: number) => `۝${arNum(n)}`;
+/**
+ * The Madinah mushaf font (KFGQPC Uthmanic Script HAFS, the default) encodes two things
+ * differently from Tanzil's text, which the other fonts follow:
+ * - it draws the end-of-ayah ornament around the digits themselves, so the number goes without ۝
+ *   (the sign is drawn by CSS from the number, see .ayah-end in globals.css);
+ * - its small round zero (over a silent alef or waw: كَفَرُوا۟) is U+06E0; it has no proper glyph for
+ *   Tanzil's U+06DF. Such words are in the page in both forms, and CSS shows the one for the font
+ *   (.qf-std / .qf-hafs). The text itself, copied or searched, stays Tanzil's.
+ */
+const ROUND_ZERO = /\u06DF/g;
+export const hafsWord = (word: string) => (word.includes("\u06DF") ? word.replace(ROUND_ZERO, "\u06E0") : undefined);

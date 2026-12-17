@@ -94,7 +94,8 @@ export function PageTurn({ prev, next }: { prev?: string; next?: string }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const el = e.target as HTMLElement;
-      if (el.closest("input, textarea, select, [contenteditable]")) return;
+      // Typing, or moving around an open popover (the sidebar, the settings).
+      if (el.closest("input, textarea, select, [contenteditable], [popover]")) return;
       if (e.key === "ArrowLeft") turn("next");
       if (e.key === "ArrowRight") turn("prev");
     };
@@ -111,8 +112,13 @@ export function PageTurn({ prev, next }: { prev?: string; next?: string }) {
     let start: { x: number; y: number; t: number } | null = null;
     const onTouchStart = (e: TouchEvent) => {
       const t = e.touches[0];
-      // One finger only (pinch-zoom is not a page turn), and not while text is being selected.
-      start = e.touches.length === 1 && !getSelection()?.toString() ? { x: t.clientX, y: t.clientY, t: e.timeStamp } : null;
+      // One finger only (pinch-zoom is not a page turn), not while text is being selected, and not
+      // in an open popover (the sidebar, the settings).
+      const inPopover = (e.target as Element).closest?.("[popover]") || document.querySelector(":popover-open");
+      start =
+        e.touches.length === 1 && !inPopover && !getSelection()?.toString()
+          ? { x: t.clientX, y: t.clientY, t: e.timeStamp }
+          : null;
     };
     const onTouchEnd = (e: TouchEvent) => {
       if (!start || e.changedTouches.length !== 1) return;
