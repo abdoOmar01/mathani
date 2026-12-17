@@ -174,11 +174,11 @@ check("tajweed: 50k–70k rule places", tajweedTotal > 50_000 && tajweedTotal < 
 const usedRules = all("SELECT DISTINCT rule FROM tajweed_marks").map((r) => r.rule);
 check(`tajweed: all ${TAJWEED_RULES.length} rules occur`, usedRules.length === TAJWEED_RULES.length, usedRules.join(","));
 const hasMark = (s: number, a: number, rule: string, from: number, to: number) =>
-  one(
+  Number(one(
     `SELECT count(*) n FROM tajweed_marks t JOIN ayahs a ON a.id = t.ayah_id
      WHERE a.surah = ? AND a.ayah = ? AND t.rule = ? AND t.word_from = ? AND t.word_to = ?`,
     s, a, rule, from, to,
-  ).n === 1;
+  ).n) >= 1; // a rule can be twice in a word (الٓمٓ)
 check("tajweed: 2:1 الٓمٓ has a necessary madd", hasMark(2, 1, "madda_necessary", 0, 0));
 check("tajweed: 2:255 «سِنَةٌ وَلَا» is an idgham with ghunnah", hasMark(2, 255, "idgham_ghunnah", 9, 10));
 check("tajweed: 13:37 «أَهْوَآءَهُم بَعْدَ» is an ikhfa shafawi", hasMark(13, 37, "ikhafa_shafawi", 6, 7));

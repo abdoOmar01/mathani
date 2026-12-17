@@ -15,6 +15,20 @@ function folded(raw: string | null): string[] {
   }
 }
 
+/** Opens a section (if folded) and scrolls to it: the ayah page's jump chips. */
+export function goToSection(id: string) {
+  const rest = folded(readPref(FOLDED_KEY));
+  if (rest.includes(id)) writePref(FOLDED_KEY, JSON.stringify(rest.filter((x) => x !== id)));
+  // After React has opened it.
+  requestAnimationFrame(() => {
+    const el = document.getElementById(`sec-${id}`);
+    if (!el) return;
+    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    el.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
+  });
+}
+
 /**
  * A section of the ayah page that the reader can fold by its heading. Folding one folds it on every
  * ayah page (the choice is saved on the device), so a section nobody reads stays out of the way.
@@ -30,7 +44,7 @@ export function AyahSection({ id, title, children }: { id: string; title: string
   };
 
   return (
-    <details open={open} onToggle={(e) => toggle(e.currentTarget.open)} className="ayah-section group">
+    <details id={`sec-${id}`} open={open} onToggle={(e) => toggle(e.currentTarget.open)} className="ayah-section group scroll-mt-20">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg py-1 [&::-webkit-details-marker]:hidden">
         <h2 className="text-lg font-bold">{title}</h2>
         <span className="flex items-center gap-1 text-xs text-muted">

@@ -147,6 +147,26 @@ export const getWaqfTypeMap = () => new Map(getWaqfTypes().map((w) => [w.code, w
 export const getAyahsOfPage = (page: number) =>
   rows<Ayah>("SELECT * FROM ayahs WHERE page = ? ORDER BY id", page);
 
+/** A tajweed place down to its letters: [rule, word_from, word_to, char_from, char_to] (see tajweed_marks). */
+export type TajweedPlace = [rule: string, from: number, to: number, charFrom: number, charTo: number];
+
+/** The tajweed places (Hafs) in the ayahs of a mushaf page, by ayah id. */
+export function getTajweedOfPage(page: number) {
+  const marks = rows<{ ayah_id: number; rule: string; word_from: number; word_to: number; char_from: number; char_to: number }>(
+    `SELECT t.ayah_id, t.rule, t.word_from, t.word_to, t.char_from, t.char_to
+     FROM tajweed_marks t JOIN ayahs a ON a.id = t.ayah_id
+     WHERE t.riwaya = 'hafs' AND a.page = ? ORDER BY t.ayah_id, t.word_from, t.char_from`,
+    page,
+  );
+  const out = new Map<number, TajweedPlace[]>();
+  for (const m of marks) {
+    const list = out.get(m.ayah_id) ?? [];
+    list.push([m.rule, m.word_from, m.word_to, m.char_from, m.char_to]);
+    out.set(m.ayah_id, list);
+  }
+  return out;
+}
+
 export const getMushafLines = (page: number) =>
   rows<MushafLine>("SELECT * FROM mushaf_lines WHERE page = ? ORDER BY line", page);
 
@@ -244,7 +264,8 @@ export function getSurahData(surah: number): SurahData {
     ayahs.at(-1)!.id,
   );
   const tajweed = rows<{ ayah_id: number; rule: string; word_from: number; word_to: number }>(
-    `SELECT ayah_id, rule, word_from, word_to FROM tajweed_marks
+    // By words (a rule twice in a word is listed once on the ayah page).
+    `SELECT DISTINCT ayah_id, rule, word_from, word_to FROM tajweed_marks
      WHERE riwaya = 'hafs' AND ayah_id BETWEEN ? AND ? ORDER BY ayah_id, word_from, word_to`,
     first,
     ayahs.at(-1)!.id,

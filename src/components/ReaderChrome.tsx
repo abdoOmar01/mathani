@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
-import { readPref, writePref } from "@/lib/prefs";
+import { useEffect, useSyncExternalStore } from "react";
+import { ayahMenuJustClosed } from "@/components/AyahMenu";
+import { SETTINGS_KEY, parseSettings, readPref, subscribePrefs, writePref } from "@/lib/prefs";
 
 /** Set once the reader has hidden the bars themselves: until then a reader page opens with them shown. */
 const TIP_KEY = "reader-bars-tip";
@@ -18,6 +19,7 @@ const TIP_KEY = "reader-bars-tip";
  * bars shown, and a tip on how to hide them.
  */
 export function ReaderChrome() {
+  useWakeLock();
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add("reader");
@@ -27,7 +29,7 @@ export function ReaderChrome() {
       const el = e.target as Element;
       // Anywhere on the page or beside it (landscape), but not on the bars themselves.
       if (!el.closest?.("main") || el.closest(".reader-topbar, .mushaf-pager") || root.dataset.view === "ayahs") return;
-      if (el.closest("a, button, input, .waqf")) return;
+      if (el.closest("a, button, input, .waqf, .ayah-menu") || ayahMenuJustClosed()) return;
       if (getSelection()?.toString()) return; // selecting text, not tapping
       if (!root.classList.toggle("chrome-shown")) seen();
     };
@@ -50,4 +52,35 @@ export function ReaderChrome() {
     };
   }, []);
   return null;
+}
+
+/**
+ * Keeps the screen on while a reader page is open, if the reader asked for it (a reading setting).
+ * The browser drops the lock when the tab is hidden: it is taken again when the tab comes back.
+ */
+function useWakeLock() {
+  const raw = useSyncExternalStore(subscribePrefs, () => readPref(SETTINGS_KEY), () => null);
+  const awake = parseSettings(raw).awake;
+  useEffect(() => {
+    if (!awake || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let gone = false;
+    const take = () => {
+      if (document.visibilityState !== "visible" || (lock && !lock.released)) return;
+      navigator.wakeLock.request("screen").then(
+        (l) => {
+          if (gone) l.release();
+          else lock = l;
+        },
+        () => {}, // refused (battery saver, no user gesture yet): the screen just dims as usual
+      );
+    };
+    take();
+    document.addEventListener("visibilitychange", take);
+    return () => {
+      gone = true;
+      document.removeEventListener("visibilitychange", take);
+      lock?.release();
+    };
+  }, [awake]);
 }

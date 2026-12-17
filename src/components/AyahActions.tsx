@@ -6,6 +6,21 @@ import { withBase } from "@/lib/base-path";
 import { readPref, subscribePrefs } from "@/lib/prefs";
 import { BOOKMARKS_KEY, parseBookmarks, toggleBookmark } from "@/lib/saved";
 
+const TOAST_ID = "ayah-toast";
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** A short message in the toast (rendered by AyahActionsHandler), also read out by screen readers. */
+export function showToast(message: string) {
+  const el = document.getElementById(TOAST_ID);
+  if (!el) return;
+  clearTimeout(toastTimer);
+  el.textContent = message;
+  delete el.dataset.hidden;
+  toastTimer = setTimeout(() => {
+    el.dataset.hidden = "";
+  }, 1800);
+}
+
 /**
  * Marks every bookmark button on the page whose place is saved (data-saved, aria-pressed). Pages
  * that render their buttons after loading data (the ayah page) call it themselves.
@@ -46,7 +61,9 @@ export function AyahActionsHandler() {
       const { ayahAction, target, ref, href, key, label } = btn.dataset;
 
       if (ayahAction === "bookmark") {
-        if (key && label && href) toggleBookmark({ key, label, href }); // markSaved follows (prefs change)
+        if (!key || !label || !href) return;
+        const saved = toggleBookmark({ key, label, href }); // markSaved follows (prefs change)
+        showToast(saved ? "حُفظت في المحفوظات" : "أُزيلت من المحفوظات");
         return;
       }
 
@@ -65,8 +82,7 @@ export function AyahActionsHandler() {
           return;
         }
         await navigator.clipboard.writeText(ayahAction === "share" ? `${text}\n${url}` : text);
-        btn.dataset.done = "1";
-        setTimeout(() => delete btn.dataset.done, 1500);
+        showToast(ayahAction === "share" ? "نُسخت الآية مع رابطها" : "نُسخت الآية");
       } catch {
         // share sheet dismissed or clipboard blocked: nothing to do
       }
@@ -74,5 +90,5 @@ export function AyahActionsHandler() {
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   }, []);
-  return null;
+  return <div id={TOAST_ID} role="status" aria-live="polite" className="toast" data-hidden="" />;
 }

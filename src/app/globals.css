@@ -35,7 +35,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme]) {
     color-scheme: dark;
     --background: #121513;
     --surface: #1a1e1b;
@@ -68,6 +68,23 @@
   --t-brown: #d9ad72;
 }
 
+/* Sepia: warm paper, for long reading in daylight. */
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --background: #f3ead6;
+  --surface: #faf4e4;
+  --foreground: #3a2f22;
+  --muted: #76674f;
+  --border: #e0d0ae;
+  --accent: #2c6a46;
+  --accent-soft: #e5e6cc;
+  --gold: #9a6c15;
+  --warn: #a8322b;
+  --t-blue: #1d5fa8;
+  --t-red: #a8322b;
+  --t-brown: #7d5018;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -77,6 +94,7 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-gold: var(--gold);
+  --color-warn: var(--warn);
   --font-sans: var(--font-naskh);
   --font-quran: var(--quran-font);
 }
@@ -87,6 +105,64 @@ body {
   /* viewport-fit=cover (layout.tsx): keep clear of a phone's notch in landscape */
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+}
+
+/* Keyboard focus, everywhere (pointer clicks show none). */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+input:focus-visible {
+  outline-offset: 0;
+}
+
+/* «Skip to content»: the first stop of the Tab key, out of sight until focused. */
+.skip-link {
+  position: fixed;
+  inset-inline-start: 0.75rem;
+  top: calc(0.5rem + env(safe-area-inset-top));
+  z-index: 60;
+  padding: 0.5rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: bold;
+  transform: translateY(calc(-100% - 1rem - env(safe-area-inset-top)));
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/* Feedback for copy, share and bookmark (AyahActionsHandler): one message at a time, above the
+   bottom pager on phones. */
+.toast {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  z-index: 70;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin-inline: auto;
+  padding: 0.55rem 1.1rem;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 0.875rem;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+  transition:
+    opacity 0.2s,
+    translate 0.2s;
+}
+.toast:empty,
+.toast[data-hidden] {
+  opacity: 0;
+  translate: 0 0.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
 }
 
 /* ---------- Quran text ---------- */
@@ -703,24 +779,24 @@ body {
    One colour per rule; a rule's words in the ayah take it while its row is active
    (data-tj-on, set by TajweedHighlight). Mixed with the text colour so every rule stays
    readable in both themes. */
-[data-tj="ikhafa"], [data-tj-on="ikhafa"] { --tj: #9400a8; }
-[data-tj="idgham_ghunnah"], [data-tj-on="idgham_ghunnah"] { --tj: #12866a; }
-[data-tj="idgham_wo_ghunnah"], [data-tj-on="idgham_wo_ghunnah"] { --tj: #3f8a00; }
-[data-tj="iqlab"], [data-tj-on="iqlab"] { --tj: #0b8bc4; }
-[data-tj="ikhafa_shafawi"], [data-tj-on="ikhafa_shafawi"] { --tj: #c4189f; }
-[data-tj="idgham_shafawi"], [data-tj-on="idgham_shafawi"] { --tj: #5a9e1c; }
-[data-tj="ghunnah"], [data-tj-on="ghunnah"] { --tj: #e06c00; }
-[data-tj="qalaqah"], [data-tj-on="qalaqah"] { --tj: #d0151e; }
-[data-tj="madda_muttasil"], [data-tj-on="madda_muttasil"] { --tj: #2144c1; }
-[data-tj="madda_munfasil"], [data-tj-on="madda_munfasil"] { --tj: #6a3fc8; }
-[data-tj="madda_necessary"], [data-tj-on="madda_necessary"] { --tj: #1a1a9e; }
-[data-tj="madda_permissible"], [data-tj-on="madda_permissible"] { --tj: #4f5bff; }
-[data-tj="idgham_mutajanisayn"], [data-tj-on="idgham_mutajanisayn"] { --tj: #8b6a3e; }
-[data-tj="idgham_mutaqaribayn"], [data-tj-on="idgham_mutaqaribayn"] { --tj: #a0522d; }
-[data-tj="madda_normal"], [data-tj-on="madda_normal"] { --tj: #537fff; }
+[data-tj="ikhafa"], [data-tj-on="ikhafa"], [data-tjc="ikhafa"] { --tj: #9400a8; }
+[data-tj="idgham_ghunnah"], [data-tj-on="idgham_ghunnah"], [data-tjc="idgham_ghunnah"] { --tj: #12866a; }
+[data-tj="idgham_wo_ghunnah"], [data-tj-on="idgham_wo_ghunnah"], [data-tjc="idgham_wo_ghunnah"] { --tj: #3f8a00; }
+[data-tj="iqlab"], [data-tj-on="iqlab"], [data-tjc="iqlab"] { --tj: #0b8bc4; }
+[data-tj="ikhafa_shafawi"], [data-tj-on="ikhafa_shafawi"], [data-tjc="ikhafa_shafawi"] { --tj: #c4189f; }
+[data-tj="idgham_shafawi"], [data-tj-on="idgham_shafawi"], [data-tjc="idgham_shafawi"] { --tj: #5a9e1c; }
+[data-tj="ghunnah"], [data-tj-on="ghunnah"], [data-tjc="ghunnah"] { --tj: #e06c00; }
+[data-tj="qalaqah"], [data-tj-on="qalaqah"], [data-tjc="qalaqah"] { --tj: #d0151e; }
+[data-tj="madda_muttasil"], [data-tj-on="madda_muttasil"], [data-tjc="madda_muttasil"] { --tj: #2144c1; }
+[data-tj="madda_munfasil"], [data-tj-on="madda_munfasil"], [data-tjc="madda_munfasil"] { --tj: #6a3fc8; }
+[data-tj="madda_necessary"], [data-tj-on="madda_necessary"], [data-tjc="madda_necessary"] { --tj: #1a1a9e; }
+[data-tj="madda_permissible"], [data-tj-on="madda_permissible"], [data-tjc="madda_permissible"] { --tj: #4f5bff; }
+[data-tj="idgham_mutajanisayn"], [data-tj-on="idgham_mutajanisayn"], [data-tjc="idgham_mutajanisayn"] { --tj: #8b6a3e; }
+[data-tj="idgham_mutaqaribayn"], [data-tj-on="idgham_mutaqaribayn"], [data-tjc="idgham_mutaqaribayn"] { --tj: #a0522d; }
+[data-tj="madda_normal"], [data-tj-on="madda_normal"], [data-tjc="madda_normal"] { --tj: #537fff; }
 [data-tj="laam_shamsiyah"], [data-tj-on="laam_shamsiyah"],
 [data-tj="ham_wasl"], [data-tj-on="ham_wasl"],
-[data-tj="slnt"], [data-tj-on="slnt"] { --tj: #8a8a8a; }
+[data-tj="slnt"], [data-tj-on="slnt"], [data-tjc="slnt"] { --tj: #8a8a8a; }
 
 .tj-dot {
   display: inline-block;
@@ -752,6 +828,11 @@ body {
   border-radius: 0.3rem;
 }
 
+/* Tajweed colours in the reader's text (a reading setting, html[data-tjcolor]; see AyahText). */
+:root[data-tjcolor] [data-tjc] {
+  color: color-mix(in srgb, var(--tj) 82%, var(--foreground));
+}
+
 /* Bookmark buttons: data-saved is set by AyahActionsHandler for saved places. */
 .bookmark-btn .if-saved,
 .bookmark-btn[data-saved] .if-unsaved {
@@ -774,10 +855,30 @@ body {
   }
 }
 
-/* Copy/share feedback (set by AyahActionsHandler). */
-.ayah-action[data-done]::after {
-  content: " ✓";
-  color: var(--accent);
+
+/* ---------- Ayah menu (<AyahMenu>, mushaf page view) ----------
+   A popover by the tapped end sign; its (transparent) backdrop catches the tap that closes it. */
+.ayah-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  color: var(--foreground);
+}
+.ayah-menu::backdrop {
+  background: transparent;
+}
+.ayah-menu-body {
+  width: 15rem;
+  max-width: calc(100vw - 1rem);
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
 }
 
 /* ---------- Navigation sidebar (<NavDrawer>) ----------

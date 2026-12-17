@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { NavIndex } from "@/lib/db";
 import { withBase } from "@/lib/base-path";
 import { arNum, ayahHref, hizbLabel, surahHref } from "@/lib/quran-text";
-import { fold, normalizeQuery } from "@/lib/search";
+import { normalizeQuery, surahMatcher } from "@/lib/search";
 
 const PAGES = 604;
 const DRAWER_ID = "nav-drawer";
@@ -111,11 +111,10 @@ export function NavDrawer() {
   };
 
   // Surahs matching the filter: by number, or by name (letter variants and «ال» ignored).
-  const q = normalizeQuery(filter).replace(/^سور[هت] /, "");
-  const qName = q.replace(/^ال/, "");
+  const matches = surahMatcher(filter);
   const surahs = (index?.surahs ?? [])
     .map((s, i) => ({ id: i + 1, name: s[0], ayahs: s[1], meccan: s[2] === 1, page: s[3] }))
-    .filter((s) => !q || (/^\d+$/.test(q) ? String(s.id).startsWith(q) : fold(s.name).replace(/^ال/, "").includes(qName)));
+    .filter((s) => matches(s.id, s.name));
 
   const surahName = (id: number) => index?.surahs[id - 1][0] ?? "";
   const currentJuz = place.quarter ? Math.ceil(place.quarter / 8) : undefined;

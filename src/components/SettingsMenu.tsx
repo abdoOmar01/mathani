@@ -20,8 +20,37 @@ import {
 const THEMES: [Theme, string][] = [
   ["system", "تلقائي"],
   ["light", "فاتح"],
+  ["sepia", "ورقي"],
   ["dark", "داكن"],
 ];
+
+/** A switch (role="switch") for an on/off reader setting. */
+function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className="flex w-full items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-start hover:border-accent"
+    >
+      <span className="min-w-0">
+        <span className="block text-sm">{label}</span>
+        {hint && <span className="block text-xs text-muted">{hint}</span>}
+      </span>
+      <span
+        aria-hidden
+        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-border"}`}
+      >
+        <span
+          className={`absolute top-0.5 size-4 rounded-full bg-surface shadow transition-[inset-inline-start] ${on ? "start-[1.1rem]" : "start-0.5"}`}
+        />
+      </span>
+    </button>
+  );
+}
+
+const noop = () => () => {};
 
 const FONT_VAR: Record<string, string> = {
   hafs: "var(--font-hafs)",
@@ -34,6 +63,8 @@ const FONT_VAR: Record<string, string> = {
 export function SettingsMenu() {
   const raw = useSyncExternalStore(subscribePrefs, () => readPref(SETTINGS_KEY), () => null);
   const settings = parseSettings(raw);
+  // Screen Wake Lock: not in every browser (older Safari, Firefox before 126).
+  const canWake = useSyncExternalStore(noop, () => "wakeLock" in navigator, () => false);
 
   const update = (patch: Partial<Settings>) => {
     const next = { ...settings, ...patch };
@@ -104,7 +135,7 @@ export function SettingsMenu() {
         </div>
         <div>
           <p className="text-sm font-bold mb-2">المظهر</p>
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-background p-1" role="radiogroup" aria-label="المظهر">
+          <div className="grid grid-cols-4 gap-1 rounded-xl bg-background p-1" role="radiogroup" aria-label="المظهر">
             {THEMES.map(([value, label]) => (
               <button
                 key={value}
@@ -117,6 +148,22 @@ export function SettingsMenu() {
               </button>
             ))}
           </div>
+        </div>
+        <div className="space-y-2">
+          <Toggle
+            label="تلوين أحكام التجويد"
+            hint="في نص المصحف، بألوان أحكام صفحة الآية"
+            on={settings.tajweed}
+            onChange={(tajweed) => update({ tajweed })}
+          />
+          {canWake && (
+            <Toggle
+              label="إبقاء الشاشة مضاءة"
+              hint="أثناء القراءة في المصحف"
+              on={settings.awake}
+              onChange={(awake) => update({ awake })}
+            />
+          )}
         </div>
         <Link
           href="/offline"

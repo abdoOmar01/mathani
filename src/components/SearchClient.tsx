@@ -111,7 +111,7 @@ export function SearchClient() {
         className="w-full rounded-2xl border border-border bg-surface px-5 py-4 text-lg outline-none focus:border-accent"
       />
 
-      {error && <p className="text-sm text-red-600">تعذّر تحميل فهرس البحث. تحقّق من الاتصال ثم أعد المحاولة.</p>}
+      {error && <p className="text-sm text-warn">تعذّر تحميل فهرس البحث. تحقّق من الاتصال ثم أعد المحاولة.</p>}
       {!data && !error && deferred.trim() && <p className="text-sm text-muted">جارٍ تحميل فهرس البحث…</p>}
 
       {data && !deferred.trim() && (

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { ayahIndex, findJumps, fold, normalizeQuery, searchAyahs, type SearchIndex } from "./search.ts";
+import { ayahIndex, findJumps, fold, normalizeQuery, searchAyahs, surahMatcher, type SearchIndex } from "./search.ts";
 
 // A tiny index: three surahs of 3, 2 and 2 ayahs (simple text, as in /search-index.json).
 const index: SearchIndex = {
@@ -29,6 +29,19 @@ describe("normalizeQuery", () => {
   });
   test("accepts every spelling of the vocative يا أيها", () => {
     for (const q of ["يأيها", "ياأيها", "يا أيها", "يا ايها"]) assert.equal(normalizeQuery(q), "يا ايها");
+  });
+});
+
+describe("surahMatcher", () => {
+  test("numbers match by prefix, names ignore variants, «سورة» and «ال», Latin the transliteration", () => {
+    const m = (q: string, id: number, name: string, translit?: string) => surahMatcher(q)(id, name, translit);
+    assert.ok(m("", 2, "البقرة"));
+    assert.ok(m("١١", 112, "الإخلاص"));
+    assert.ok(!m("11", 2, "البقرة"));
+    assert.ok(m("سورة البقره", 2, "البقرة"));
+    assert.ok(m("اخلاص", 112, "الإخلاص"));
+    assert.ok(m("baq", 2, "البقرة", "Al-Baqarah"));
+    assert.ok(!m("baq", 3, "آل عمران", "Aal-i-Imraan"));
   });
 });
 
