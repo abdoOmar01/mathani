@@ -207,6 +207,42 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
   check("gharib: 2:30 «وَيَسْفِكُ» is the ayah's word 15", JSON.stringify(at(2, 30, "وَيَسْفِكُ")) === JSON.stringify({ f: 15, t: 15 }));
 }
 
+// أسباب النزول («الصحيح المسند») and الناسخ والمنسوخ («نواسخ القرآن»): entries on real ayahs, known anchors.
+{
+  const VERDICTS = ["rejects", "affirms", "partial", "undecided", "reported"];
+  for (const [table, lo, hi] of [["asbab_nuzul", 150, 400], ["naskh_entries", 180, 400]] as const) {
+    const c = one(`SELECT count(*) n, count(DISTINCT surah) surahs FROM ${table}`);
+    check(`${table}: ${lo}–${hi} entries`, Number(c.n) >= lo && Number(c.n) <= hi, JSON.stringify(c));
+    const bad = all(
+      `SELECT e.surah || ':' || e.ayah_from || '-' || e.ayah_to k FROM ${table} e JOIN surahs s ON s.id = e.surah
+       WHERE e.ayah_from < 1 OR e.ayah_to < e.ayah_from OR e.ayah_to > s.ayah_count`,
+    );
+    check(`${table}: every entry on ayahs of its surah`, bad.length === 0, JSON.stringify(bad.slice(0, 5)));
+    const empty = all(`SELECT id FROM ${table} WHERE json_array_length(text) = 0`);
+    check(`${table}: every entry has text`, empty.length === 0, JSON.stringify(empty.slice(0, 5)));
+  }
+  const on = (table: string, s: number, a: number) =>
+    Number(one(`SELECT count(*) n FROM ${table} WHERE surah = ? AND ? BETWEEN ayah_from AND ayah_to`, s, a).n);
+  check("asbab: 2:79 and 2:97 have a sabab", on("asbab_nuzul", 2, 79) > 0 && on("asbab_nuzul", 2, 97) > 0);
+  check("asbab: 1:1 has none", on("asbab_nuzul", 1, 1) === 0);
+
+  const opinions = one(`SELECT count(*) n, count(DISTINCT entry_id) entries FROM naskh_opinions`);
+  check("naskh: one opinion per entry", opinions.n === opinions.entries && opinions.n === one("SELECT count(*) n FROM naskh_entries").n, JSON.stringify(opinions));
+  const badVerdict = all(`SELECT position FROM naskh_opinions WHERE position NOT IN (${VERDICTS.map(() => "?").join(", ")})`, ...VERDICTS);
+  check("naskh: every verdict is known", badVerdict.length === 0, JSON.stringify(badVerdict.slice(0, 3)));
+  const position = (s: number, a: number) =>
+    all(`SELECT position FROM naskh_opinions WHERE abrogated_surah = ? AND ? BETWEEN abrogated_ayah_from AND abrogated_ayah_to`, s, a)
+      .map((r) => r.position)
+      .join(",");
+  check("naskh: Ibn al-Jawzi rejects the claim on 2:83", position(2, 83) === "rejects", position(2, 83));
+  check("naskh: …and affirms it on 58:12", position(58, 12) === "affirms", position(58, 12));
+  const refs = all("SELECT abrogating_ref r FROM naskh_opinions WHERE abrogating_ref IS NOT NULL").flatMap((r) => String(r.r).split(" "));
+  const known = new Set(all("SELECT surah || ':' || ayah k FROM ayahs").map((r) => r.k));
+  const badRefs = refs.filter((r) => !known.has(r));
+  check(`naskh: the ${refs.length} abrogating ayahs cited are real ayahs`, refs.length > 50 && badRefs.length === 0, badRefs.slice(0, 5).join(" "));
+  check("naskh: 9:5 is cited as abrogating", refs.includes("9:5"));
+}
+
 db.close();
 if (failures) {
   console.error(`\n${failures} check(s) failed`);

@@ -16,6 +16,8 @@ const KIND_LABEL: Record<string, string> = {
   layout: "صفحات المصحف وأسطره",
   tajweed: "أحكام التجويد",
   gharib: "غريب القرآن",
+  asbab: "أسباب النزول",
+  naskh: "الناسخ والمنسوخ",
 };
 
 export default function AboutPage() {

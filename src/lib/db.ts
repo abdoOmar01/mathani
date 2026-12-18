@@ -3,11 +3,18 @@ import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { join } from "node:path";
 import {
   chunkPassages,
+  nuzulFile,
+  nuzulOn,
   surahFile,
   tafsirFile,
+  type AyahData,
   type DataManifest,
   type DataMeta,
+  type NaskhClaim,
+  type NuzulBook,
+  type NuzulData,
   type Passage,
+  type Sabab,
   type SurahData,
   type TafsirChunk,
 } from "@/lib/ayah-data";
@@ -176,6 +183,18 @@ export const getGharibOfPage = (page: number) =>
     page,
   );
 
+/** The ayahs of a mushaf page that have أسباب النزول / الناسخ والمنسوخ entries: ayah id -> [asbab, naskh]. */
+export function getNuzulMarksOfPage(page: number): Map<number, [asbab: number, naskh: number]> {
+  const counts = rows<{ id: number; asbab: number; naskh: number }>(
+    `SELECT a.id,
+       (SELECT count(*) FROM asbab_nuzul e WHERE e.surah = a.surah AND a.ayah BETWEEN e.ayah_from AND e.ayah_to) asbab,
+       (SELECT count(*) FROM naskh_entries e WHERE e.surah = a.surah AND a.ayah BETWEEN e.ayah_from AND e.ayah_to) naskh
+     FROM ayahs a WHERE a.page = ?`,
+    page,
+  );
+  return new Map(counts.filter((c) => c.asbab || c.naskh).map((c) => [c.id, [c.asbab, c.naskh]]));
+}
+
 export const getMushafLines = (page: number) =>
   rows<MushafLine>("SELECT * FROM mushaf_lines WHERE page = ? ORDER BY line", page);
 
@@ -261,7 +280,32 @@ export function getDataMeta(): DataMeta {
     tafsirs: getTafsirSources(),
     waqfTypes: getWaqfTypes(),
     tajweedRules: getTajweedRules(),
+    nuzulBooks: { asbab: nuzulBook("asbab"), naskh: nuzulBook("naskh") },
   };
+}
+
+function nuzulBook(kind: "asbab" | "naskh"): NuzulBook {
+  const s = row<{ title: string; author: string; url: string }>("SELECT title, author, url FROM sources WHERE kind = ? ORDER BY rowid", kind);
+  if (!s) throw new Error(`no ${kind} source in quran.db`);
+  return s;
+}
+
+/** The surahs that have أسباب النزول or الناسخ والمنسوخ entries (those with a /data/nuzul/ file). */
+export const getNuzulSurahs = () =>
+  rows<{ surah: number }>("SELECT surah FROM asbab_nuzul UNION SELECT surah FROM naskh_entries ORDER BY surah").map((r) => r.surah);
+
+export function getNuzulData(surah: number): NuzulData {
+  const json = <T>(s: string) => JSON.parse(s) as T;
+  const asbab = rows<{ ayah_from: number; ayah_to: number; quote: string; text: string; footnotes: string; page: number; source_page: number }>(
+    "SELECT * FROM asbab_nuzul WHERE surah = ? ORDER BY seq",
+    surah,
+  ).map((r): Sabab => [r.ayah_from, r.ayah_to, r.quote, json(r.text), json(r.footnotes), r.page, r.source_page]);
+  const naskh = rows<{ ayah_from: number; ayah_to: number; text: string; footnotes: string; page: number; source_page: number; abrogating_ref: string | null; position: NaskhClaim[7] }>(
+    `SELECT e.*, o.abrogating_ref, o.position FROM naskh_entries e JOIN naskh_opinions o ON o.entry_id = e.id
+     WHERE e.surah = ? ORDER BY e.seq`,
+    surah,
+  ).map((r): NaskhClaim => [r.ayah_from, r.ayah_to, json(r.text), json(r.footnotes), r.page, r.source_page, r.abrogating_ref?.split(" ") ?? [], r.position]);
+  return { asbab, naskh };
 }
 
 export function getSurahData(surah: number): SurahData {
@@ -287,6 +331,11 @@ export function getSurahData(surah: number): SurahData {
   );
   const tafsir: SurahData["tafsir"] = {};
   for (const [id, { refs }] of tafsirChunksOf(surah)) tafsir[id] = refs;
+  const nuzul = getNuzulData(surah);
+  const nuzulOf = (ayah: number): AyahData["nuzul"] => {
+    const counts: [number, number] = [nuzulOn(nuzul.asbab, ayah).length, nuzulOn(nuzul.naskh, ayah).length];
+    return counts[0] || counts[1] ? counts : undefined;
+  };
   return {
     surah,
     ayahs: ayahs.map((a) => ({
@@ -301,6 +350,7 @@ export function getSurahData(surah: number): SurahData {
       gharib: gharib
         .filter((g) => g.ayah_id === a.id)
         .map((g) => [g.headword, g.meaning, g.word_from ?? -1, g.word_to ?? -1]),
+      nuzul: nuzulOf(a.ayah),
     })),
     tafsir,
   };
@@ -315,9 +365,14 @@ export const getTafsirChunk = (id: string, surah: number, chunk: number): Tafsir
 export function getDataManifest(): DataManifest {
   const size = (x: unknown) => Buffer.byteLength(JSON.stringify(x));
   const surahs = Array.from({ length: 114 }, (_, i) => i + 1);
-  const core = ["/data/meta.json", ...surahs.map(surahFile), "/nav-index.json", "/search-index.json"];
+  const nuzul = getNuzulSurahs();
+  const core = ["/data/meta.json", ...surahs.map(surahFile), ...nuzul.map(nuzulFile), "/nav-index.json", "/search-index.json"];
   const coreBytes =
-    size(getDataMeta()) + surahs.reduce((n, s) => n + size(getSurahData(s)), 0) + size(getNavIndex()) + size(getSearchIndex());
+    size(getDataMeta()) +
+    surahs.reduce((n, s) => n + size(getSurahData(s)), 0) +
+    nuzul.reduce((n, s) => n + size(getNuzulData(s)), 0) +
+    size(getNavIndex()) +
+    size(getSearchIndex());
   return {
     core,
     coreBytes,
