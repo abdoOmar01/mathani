@@ -3,7 +3,9 @@
 // - /data/surah/<n>.json: every ayah of a surah with its waqf and tajweed places and its غريب words,
 //   and where each tafsir's passages for the surah are (which chunk file covers which ayahs);
 // - /data/tafsir/<book>/<n>-<chunk>.json: a tafsir's passages for part of a surah, each once
-//   (a passage explaining ayahs 1–5 is no longer repeated on five pages).
+//   (a passage explaining ayahs 1–5 is no longer repeated on five pages);
+// - /data/nuzul/<n>.json: the surah's أسباب النزول and الناسخ والمنسوخ entries, only for surahs that
+//   have any (an ayah's `nuzul` counts say whether to load it).
 // Written at build time by route handlers (src/app/data/**) from data/quran.db; this module holds
 // their shapes, the pure helpers both sides share, and the loaders the browser uses.
 import { withBase } from "./base-path.ts";
@@ -23,6 +25,14 @@ export interface DataMeta {
   tafsirs: { id: string; title: string; author: string }[]; // in tab order
   waqfTypes: { key: string; code: string; symbol: string; name: string; rule: string }[];
   tajweedRules: { key: string; name: string; description: string; minor: 0 | 1 }[];
+  /** The books of /data/nuzul/ files, for their credit lines. */
+  nuzulBooks: { asbab: NuzulBook; naskh: NuzulBook };
+}
+
+export interface NuzulBook {
+  title: string;
+  author: string;
+  url: string; // the book on Shamela; a page is url + "/" + its page id
 }
 
 export interface AyahData {
@@ -36,6 +46,8 @@ export interface AyahData {
   tajweed: [rule: string, from: number, to: number][];
   /** غريب القرآن (السراج): headword, meaning, and its words in the ayah (-1, -1 if not located). */
   gharib: [headword: string, meaning: string, from: number, to: number][];
+  /** How many أسباب النزول and الناسخ والمنسوخ entries are on the ayah; absent when none. */
+  nuzul?: [asbab: number, naskh: number];
 }
 
 /** A chunk of one tafsir's passages in a surah: the ayahs its passages cover, and its file number. */
@@ -54,6 +66,31 @@ export interface TafsirChunk {
   passages: Passage[];
 }
 
+/** A footnote of the book: its printed page, and its text with its number. */
+export type BookNote = [page: number, text: string];
+
+/**
+ * A sabab (الصحيح المسند): the ayahs it is on, the ayah text it quotes, its paragraphs (ayah quotes
+ * in {braces}) and footnotes, and the page it starts on (printed, and Shamela's id for the link).
+ */
+export type Sabab = [from: number, to: number, quote: string, paragraphs: string[], notes: BookNote[], page: number, sourcePage: number];
+
+/**
+ * Ibn al-Jawzi's position on a claim of naskh (pipeline/naskh.ts): `rejects` (محكمة), `affirms`,
+ * `partial`, `undecided` (he prefers no view), `reported` (he relays the claim without comment).
+ */
+export type NaskhVerdict = "rejects" | "affirms" | "partial" | "undecided" | "reported";
+
+/** An ayah claimed abrogated (نواسخ القرآن): as a Sabab, with the ayahs cited as abrogating it ("9:5"). */
+export type NaskhClaim = [
+  from: number, to: number, paragraphs: string[], notes: BookNote[], page: number, sourcePage: number, abrogating: string[], verdict: NaskhVerdict,
+];
+
+export interface NuzulData {
+  asbab: Sabab[];
+  naskh: NaskhClaim[];
+}
+
 /** Everything a full offline copy needs besides the mushaf pages (/data/manifest.json). */
 export interface DataManifest {
   core: string[]; // paths under /data/, plus the indexes the app loads
@@ -65,6 +102,11 @@ export interface DataManifest {
 
 export const surahFile = (surah: number) => `/data/surah/${surah}.json`;
 export const tafsirFile = (id: string, surah: number, chunk: number) => `/data/tafsir/${id}/${surah}-${chunk}.json`;
+export const nuzulFile = (surah: number) => `/data/nuzul/${surah}.json`;
+
+/** The entries of a surah's nuzul file that are on an ayah (an entry on ayahs 5–7 is on each). */
+export const nuzulOn = <T extends [number, number, ...unknown[]]>(entries: T[], ayah: number) =>
+  entries.filter(([from, to]) => from <= ayah && ayah <= to);
 
 /** Target size of a tafsir chunk file (HTML bytes); a longer passage gets a chunk of its own. */
 export const CHUNK_BYTES = 120_000;

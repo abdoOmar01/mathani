@@ -1,5 +1,6 @@
 // Builds data/quran.db from data/raw/ (Tanzil), data/qf-sync/ (Quran Foundation Content Sync) and
-// pipeline/sources/ (committed sources: the غريب القرآن of «السراج», pipeline/gharib.ts).
+// pipeline/sources/ (committed sources: the غريب القرآن of «السراج», pipeline/gharib.ts; أسباب النزول
+// from «الصحيح المسند», pipeline/nuzul.ts; الناسخ والمنسوخ from «نواسخ القرآن», pipeline/naskh.ts).
 // Usage: node pipeline/build-db.ts   (set QF_ALLOW_STALE=1 to accept a sync older than 7 days locally)
 import { readFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +9,8 @@ import { RAW_DIR, DB_PATH, MAX_SYNC_AGE_MS, TAFSIRS, TAJWEED_RULES, WAQF_TYPES, 
 import { LINES_PER_PAGE, PAGES, loadLayout } from "./layout.ts";
 import { loadTajweed } from "./tajweed.ts";
 import { ASSERAJ_FILE, placeEntry, type AsserajFile } from "./gharib.ts";
+import { SAHIH_MUSNAD_FILE, type SahihMusnadFile } from "./nuzul.ts";
+import { NAWASIKH_FILE, type NawasikhFile } from "./naskh.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
 
 // ---------- helpers ----------
@@ -218,26 +221,49 @@ db.exec(`
     PRIMARY KEY (source_id, ayah_id, seq)
   );
 
-  -- Phase 2/3 (empty for now). Every row records its source and is an attributed opinion.
+  -- أسباب النزول: a book's entries, each on the ayahs it gives (ayah_from..ayah_to), in the book's
+  -- order. text and footnotes are JSON: the book's paragraphs (ayah quotes in {braces}) and its
+  -- footnotes as [printed page, text].
   CREATE TABLE asbab_nuzul (
     id INTEGER PRIMARY KEY,
     surah INTEGER NOT NULL,
     ayah_from INTEGER NOT NULL,
     ayah_to INTEGER NOT NULL,
-    narration TEXT NOT NULL,
-    grading TEXT,
+    seq INTEGER NOT NULL,            -- order in the book
+    quote TEXT NOT NULL,             -- the ayah text the book quotes ('' when it quotes none)
+    text TEXT NOT NULL,
+    footnotes TEXT NOT NULL,
     source_id TEXT NOT NULL REFERENCES sources(id),
-    page_ref TEXT
+    page INTEGER NOT NULL,           -- printed page it starts on
+    source_page INTEGER NOT NULL     -- the same page's number in the source's URL (sources.url/N)
   );
+  CREATE INDEX asbab_by_ayah ON asbab_nuzul (surah, ayah_from, ayah_to);
+
+  -- الناسخ والمنسوخ: a book's discussion of each ayah claimed abrogated (as asbab_nuzul) ...
+  CREATE TABLE naskh_entries (
+    id INTEGER PRIMARY KEY,
+    surah INTEGER NOT NULL,
+    ayah_from INTEGER NOT NULL,
+    ayah_to INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    footnotes TEXT NOT NULL,
+    source_id TEXT NOT NULL REFERENCES sources(id),
+    page INTEGER NOT NULL,
+    source_page INTEGER NOT NULL
+  );
+  CREATE INDEX naskh_by_ayah ON naskh_entries (surah, ayah_from, ayah_to);
+  -- ... and the scholar's position on the claim: an attributed opinion, not a ruling.
   CREATE TABLE naskh_opinions (
     id INTEGER PRIMARY KEY,
+    entry_id INTEGER REFERENCES naskh_entries(id),
     abrogated_surah INTEGER NOT NULL,
     abrogated_ayah_from INTEGER NOT NULL,
     abrogated_ayah_to INTEGER NOT NULL,
-    abrogating_ref TEXT,             -- "2:234", or a hadith/ijma reference
+    abrogating_ref TEXT,             -- ayahs cited as abrogating it, "9:5 9:29"; or a hadith/ijma reference
     naskh_type TEXT,                 -- hukm | tilawa | both | takhsis (by later scholars' terminology)
     scholar TEXT NOT NULL,
-    position TEXT NOT NULL,          -- affirms | rejects
+    position TEXT NOT NULL,          -- rejects | affirms | partial | undecided | reported (pipeline/naskh.ts VERDICTS)
     source_id TEXT NOT NULL REFERENCES sources(id),
     page_ref TEXT,
     note TEXT
@@ -301,6 +327,19 @@ insSource.run(
   "asseraj", "gharib", asseraj.source.title, asseraj.source.author, null,
   "معاني الكلمات الغريبة في كل آية، بعبارة ميسّرة",
   `© المؤلف (${asseraj.source.edition})؛ النص من المكتبة الشاملة`, asseraj.source.url, null, null,
+);
+const sahihMusnad = JSON.parse(readFileSync(SAHIH_MUSNAD_FILE, "utf8")) as SahihMusnadFile;
+insSource.run(
+  "sahih-musnad", "asbab", sahihMusnad.source.title, sahihMusnad.source.author, 1422,
+  "ما صحّ إسناده من الروايات في أسباب نزول الآيات، مع تخريجها",
+  `حقوق الطبع لأصحابها (${sahihMusnad.source.edition})؛ النص من المكتبة الشاملة`, sahihMusnad.source.url, null, null,
+);
+const nawasikh = JSON.parse(readFileSync(NAWASIKH_FILE, "utf8")) as NawasikhFile;
+insSource.run(
+  "nawasikh", "naskh", nawasikh.source.title, nawasikh.source.author, 597,
+  "الآيات التي ادُّعي عليها النسخ، آيةً آية: من قال بنسخها، وبماذا، وما يراه المؤلف",
+  `نص المؤلف في الملك العام، وحقوق التحقيق والحواشي لأصحابها (${nawasikh.source.edition})؛ النص من المكتبة الشاملة`,
+  nawasikh.source.url, null, null,
 );
 for (const t of TAFSIRS) {
   insSource.run(
@@ -541,6 +580,39 @@ for (const t of TAFSIRS) {
   const n = asseraj.entries.length;
   console.log(`gharib asseraj: ${n} words in ${seqOf.size} ayahs, ${matched} located in the text (${((matched / n) * 100).toFixed(1)}%)`);
   if (moved.length) console.log(`  ${moved.length} numbered one ayah off in the book, listed where they are: ${moved.slice(0, 6).join("، ")}…`);
+}
+
+// أسباب النزول and الناسخ والمنسوخ (pipeline/nuzul.ts, pipeline/naskh.ts): each entry on its ayahs.
+{
+  const ayahOk = (s: number, a: number) => idByKey.has(`${s}:${a}`);
+  const insSabab = db.prepare(
+    `INSERT INTO asbab_nuzul (surah, ayah_from, ayah_to, seq, quote, text, footnotes, source_id, page, source_page)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'sahih-musnad', ?, ?)`,
+  );
+  sahihMusnad.entries.forEach(([surah, from, to, quote, paragraphs, notes, page, printed], i) => {
+    if (!ayahOk(surah, from) || !ayahOk(surah, to) || from > to) throw new Error(`sahih-musnad: no ayahs ${surah}:${from}-${to}`);
+    insSabab.run(surah, from, to, i + 1, quote, JSON.stringify(paragraphs), JSON.stringify(notes), printed, page);
+  });
+  const insEntry = db.prepare(
+    `INSERT INTO naskh_entries (surah, ayah_from, ayah_to, seq, text, footnotes, source_id, page, source_page)
+     VALUES (?, ?, ?, ?, ?, ?, 'nawasikh', ?, ?)`,
+  );
+  const insOpinion = db.prepare(
+    `INSERT INTO naskh_opinions (entry_id, abrogated_surah, abrogated_ayah_from, abrogated_ayah_to, abrogating_ref, scholar, position, source_id, page_ref)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'nawasikh', ?)`,
+  );
+  nawasikh.entries.forEach(([surah, from, to, abrogating, paragraphs, notes, page, printed, verdict], i) => {
+    if (!ayahOk(surah, from) || !ayahOk(surah, to) || from > to) throw new Error(`nawasikh: no ayahs ${surah}:${from}-${to}`);
+    for (const r of abrogating) {
+      const [s, a] = r.split(":").map(Number);
+      if (!ayahOk(s, a)) throw new Error(`nawasikh: ${surah}:${from} cites no ayah ${r}`);
+    }
+    const { lastInsertRowid } = insEntry.run(surah, from, to, i + 1, JSON.stringify(paragraphs), JSON.stringify(notes), printed, page);
+    insOpinion.run(lastInsertRowid, surah, from, to, abrogating.join(" ") || null, nawasikh.source.author, verdict, String(printed));
+  });
+  const surahs = (e: { 0: number }[]) => new Set(e.map((x) => x[0])).size;
+  console.log(`asbab sahih-musnad: ${sahihMusnad.entries.length} entries in ${surahs(sahihMusnad.entries)} surahs`);
+  console.log(`naskh nawasikh: ${nawasikh.entries.length} ayahs claimed abrogated, in ${surahs(nawasikh.entries)} surahs`);
 }
 
 db.exec("COMMIT");

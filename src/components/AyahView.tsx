@@ -12,6 +12,7 @@ import { TrackReading } from "@/components/ReadingProgress";
 import { AyahSection, goToSection } from "@/components/AyahSection";
 import { GharibData } from "@/components/GharibData";
 import { GharibSection } from "@/components/GharibSection";
+import { AsbabSection, NaskhSection } from "@/components/NuzulSections";
 import { TafsirPanel } from "@/components/TafsirPanel";
 import { TajweedSection } from "@/components/TajweedSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
@@ -19,15 +20,20 @@ import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
 import { arNum, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
 
 const META = "/data/meta.json";
-/** The jump chips under the ayah: the sections most often wanted, tafsir first. */
+/**
+ * The jump chips under the ayah: the sections most often wanted, tafsir first. Asbab and naskh
+ * show only on an ayah that has some.
+ */
 const JUMPS: [string, string][] = [
   ["tafsir", "التفسير"],
   ["gharib", "معاني الكلمات"],
+  ["asbab", "سبب النزول"],
+  ["naskh", "الناسخ والمنسوخ"],
   ["tajweed", "التجويد"],
   ["waqf", "الوقف"],
   ["info", "بيانات الآية"],
 ];
-const OTHER_SCIENCES = ["أسباب النزول", "الناسخ والمنسوخ", "القراءات", "الإعراب", "المتشابه اللفظي"];
+const OTHER_SCIENCES = ["القراءات", "الإعراب", "المتشابه اللفظي"];
 
 // Short names of the tafsirs (sources.id, see TAFSIRS in pipeline/common.ts), for their tabs.
 const TAFSIR_SHORT: Record<string, string> = {
@@ -93,7 +99,7 @@ function Problem({ children, retry }: { children: React.ReactNode; retry?: () =>
 
 /**
  * An ayah's own page (/ayah/?s=2&a=255): the ayah, its data, waqf marks, tajweed rules, the meanings
- * of its unusual words (غريب) and tafsir.
+ * of its unusual words (غريب), its asbab al-nuzul and claims of naskh, and tafsir.
  * One static page for all 6236 ayahs; it reads the surah's data file (src/lib/ayah-data.ts), which
  * then serves every ayah of that surah without another download.
  */
@@ -132,6 +138,9 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
 
   useEffect(() => {
     markSaved(); // this page's bookmark button exists only now
+    // A link to a section (the reader's «سبب النزول» mark: /ayah/?s=2&a=79#asbab) opens it.
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id && document.getElementById(`sec-${id}`)) goToSection(id);
   }, []);
   useDocumentTitle(`تفسير سورة ${surah.name} الآية ${arNum(a)} | مثاني`);
 
@@ -147,6 +156,8 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
     .filter((t) => chunksFor(data.tafsir[t.id], a).length)
     .map((t) => ({ ...t, short: TAFSIR_SHORT[t.id] ?? t.title }));
   const toPageLabel = `العودة إلى الصفحة ${arNum(ayah.page)} في المصحف`;
+  const [asbabCount, naskhCount] = ayah.nuzul ?? [0, 0];
+  const jumps = JUMPS.filter(([id]) => (id === "asbab" ? asbabCount : id === "naskh" ? naskhCount : 1));
 
   // Above the ayah and, on phones, kept at the bottom of the screen while reading its tafsir. The
   // middle goes back to the ayah's page in the mushaf.
@@ -232,7 +243,7 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
             <AyahActionButtons target="ayah-text" refLabel={`${surah.name}: ${arNum(a)}`} href={self} bookmark={place} />
           </div>
           <nav aria-label="أقسام الصفحة" className="mt-4 flex flex-wrap justify-center gap-1.5 text-sm">
-            {JUMPS.map(([id, title]) => (
+            {jumps.map(([id, title]) => (
               <button
                 key={id}
                 type="button"
@@ -302,6 +313,14 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
 
         <AyahSection id="gharib" title="غريب الكلمات">
           <GharibSection entries={ayah.gharib} words={words} target="ayah-text" />
+        </AyahSection>
+
+        <AyahSection id="asbab" title="أسباب النزول">
+          <AsbabSection surah={s} ayah={a} count={asbabCount} book={meta.nuzulBooks.asbab} />
+        </AyahSection>
+
+        <AyahSection id="naskh" title="الناسخ والمنسوخ">
+          <NaskhSection surah={s} ayah={a} count={naskhCount} book={meta.nuzulBooks.naskh} surahs={meta.surahs} />
         </AyahSection>
 
         <AyahSection id="tafsir" title="التفسير">
