@@ -4,6 +4,7 @@ import Form from "next/form";
 import { Amiri, Amiri_Quran, Noto_Naskh_Arabic, Scheherazade_New } from "next/font/google";
 import localFont from "next/font/local";
 import { AyahActionsHandler } from "@/components/AyahActions";
+import { GharibPopup } from "@/components/GharibPopup";
 import { Logo } from "@/components/Logo";
 import { NavDrawer } from "@/components/NavDrawer";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
@@ -142,6 +143,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <WaqfDefinitions />
         <WaqfTooltip />
         <AyahActionsHandler />
+        <GharibPopup />
         <ServiceWorkerRegister />
       </body>
     </html>

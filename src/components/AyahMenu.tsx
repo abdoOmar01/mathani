@@ -4,10 +4,8 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { markSaved } from "@/components/AyahActions";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
+import { placePopover } from "@/lib/popover";
 import { arNum, ayahAnchor, ayahInfoHref } from "@/lib/quran-text";
-
-const GAP = 6;
-const MARGIN = 8;
 
 // When the menu last closed: a tap outside it closes it, and that tap is not also a tap on the page
 // (ReaderChrome would show or hide the bars).
@@ -64,13 +62,7 @@ export function AyahMenu() {
     const el = box.current;
     if (!open || !el) return;
     if (!el.matches(":popover-open")) el.showPopover();
-    const { width, height } = el.getBoundingClientRect();
-    const a = open.anchor;
-    const vw = document.documentElement.clientWidth;
-    const vh = document.documentElement.clientHeight;
-    const below = a.bottom + GAP;
-    el.style.left = `${Math.min(Math.max(a.left + a.width / 2 - width / 2, MARGIN), vw - width - MARGIN)}px`;
-    el.style.top = `${below + height <= vh - MARGIN ? below : Math.max(a.top - GAP - height, MARGIN)}px`;
+    placePopover(el, open.anchor);
     markSaved(); // this menu's bookmark button exists only now
     if (open.keyboard) el.querySelector<HTMLElement>("a, button")?.focus();
     // Placed for where the sign was: closed when the page moves.

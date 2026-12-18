@@ -10,10 +10,12 @@ import { AyahText, QuranWord } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
 import { AyahSection, goToSection } from "@/components/AyahSection";
+import { GharibData } from "@/components/GharibData";
 import { GharibSection } from "@/components/GharibSection";
 import { TafsirPanel } from "@/components/TafsirPanel";
 import { TajweedSection } from "@/components/TajweedSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
+import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
 import { arNum, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
 
 const META = "/data/meta.json";
@@ -120,6 +122,13 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
   const waqfTypes = useMemo(() => new Map(meta.waqfTypes.map((w) => [w.code, w])), [meta]);
   const waqfByKey = useMemo(() => new Map(meta.waqfTypes.map((w) => [w.key, w])), [meta]);
   const words = tokenize(ayah.text).flatMap((t) => (t.kind === "word" ? [t.text] : []));
+  // The غريب words underlined in the ayah when the reader turns it on (Settings.gharib, GharibPopup).
+  const gharib = gharibWordKeys(ayah.gharib.map(([, , from, to], i) => ({ key: gharibKey(s, a, i + 1), from, to })));
+  const gharibData: GharibPopupData = Object.fromEntries(
+    ayah.gharib.flatMap(([, meaning, from, to], i) =>
+      from < 0 ? [] : [[gharibKey(s, a, i + 1), [words.slice(from, to + 1).join(" "), meaning] as [string, string]]],
+    ),
+  );
 
   useEffect(() => {
     markSaved(); // this page's bookmark button exists only now
@@ -216,7 +225,8 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
             تفسير سورة {surah.name} الآية {arNum(a)}
           </h1>
           <p className="q-hero">
-            <AyahText id="ayah-text" text={ayah.text} number={a} waqfTypes={waqfTypes} wordSpans />
+            <AyahText id="ayah-text" text={ayah.text} number={a} waqfTypes={waqfTypes} wordSpans gharib={gharib} />
+            <GharibData data={gharibData} />
           </p>
           <div className="mt-3 flex justify-center gap-2 text-xs text-muted">
             <AyahActionButtons target="ayah-text" refLabel={`${surah.name}: ${arNum(a)}`} href={self} bookmark={place} />

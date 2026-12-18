@@ -18,6 +18,11 @@ interface Props {
   wordSpans?: boolean;
   /** The tajweed runs of each word, by word index (tajweedRuns); coloured when html[data-tjcolor]. */
   tajweed?: Record<number, TajweedRun[]>;
+  /**
+   * The غريب words, by word index: the keys of their entries (gharibWordKeys). Each is wrapped in
+   * <span class="gh" data-gh>, underlined and opening its meaning when html[data-gharib] (GharibPopup).
+   */
+  gharib?: Record<number, string>;
   /** With href: the end sign opens the ayah's menu (AyahMenu), which needs its id and surah name. */
   menu?: { id: number; surahName: string };
 }
@@ -59,7 +64,7 @@ export function QuranWord({ text, runs }: { text: string; runs?: TajweedRun[] })
  * Renders one ayah in Uthmani script. Pause marks show an explanation on hover/focus; the text
  * comes from <WaqfDefinitions>, which must be on the page.
  */
-export function AyahText({ text, number, waqfTypes, className = "", id, href, anchor, from = 0, to = Infinity, wordSpans, menu, tajweed }: Props) {
+export function AyahText({ text, number, waqfTypes, className = "", id, href, anchor, from = 0, to = Infinity, wordSpans, menu, tajweed, gharib }: Props) {
   const tokens = tokenize(text);
   const wordCount = tokens.reduce((n, t) => (t.kind === "word" ? n + 1 : n), 0);
   // Marks belong to the word before them (a rub sign, which comes first, to the first word).
@@ -80,7 +85,15 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
             // No space before a following mark: the mark's span starts with a no-break space.
             const next = tokens[i + 1]?.kind;
             const glued = next === "waqf" || next === "sajda";
-            const word = <QuranWord text={t.text} runs={tajweed?.[t.index]} />;
+            const plain = <QuranWord text={t.text} runs={tajweed?.[t.index]} />;
+            const keys = gharib?.[t.index];
+            const word = keys ? (
+              <span className="gh" data-gh={keys}>
+                {plain}
+              </span>
+            ) : (
+              plain
+            );
             return (
               <Fragment key={i}>
                 {wordSpans ? <span data-w={t.index}>{word}</span> : word}

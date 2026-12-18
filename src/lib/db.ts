@@ -167,6 +167,15 @@ export function getTajweedOfPage(page: number) {
   return out;
 }
 
+/** The located غريب entries (السراج) of the ayahs of a mushaf page, in the book's order per ayah. */
+export const getGharibOfPage = (page: number) =>
+  rows<{ ayah_id: number; surah: number; ayah: number; seq: number; meaning: string; word_from: number; word_to: number }>(
+    `SELECT e.ayah_id, a.surah, a.ayah, e.seq, e.meaning, e.word_from, e.word_to
+     FROM gharib_entries e JOIN ayahs a ON a.id = e.ayah_id
+     WHERE e.source_id = 'asseraj' AND a.page = ? AND e.word_from IS NOT NULL ORDER BY e.ayah_id, e.seq`,
+    page,
+  );
+
 export const getMushafLines = (page: number) =>
   rows<MushafLine>("SELECT * FROM mushaf_lines WHERE page = ? ORDER BY line", page);
 

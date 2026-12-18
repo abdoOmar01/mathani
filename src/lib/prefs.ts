@@ -33,8 +33,10 @@ export interface Settings {
   awake: boolean;
   /** Colour the tajweed rules in the reader's text (html[data-tjcolor]). */
   tajweed: boolean;
+  /** Underline the غريب words in the Quran text; a tap shows their meaning (html[data-gharib], GharibPopup). */
+  gharib: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { theme: "system", scale: 1, font: "hafs", view: "page", awake: false, tajweed: false };
+export const DEFAULT_SETTINGS: Settings = { theme: "system", scale: 1, font: "hafs", view: "page", awake: false, tajweed: false, gharib: false };
 const isFont = (f: unknown): f is QuranFont => QURAN_FONTS.some((x) => x.id === f);
 export const SCALE_MIN = 0.8;
 export const SCALE_MAX = 1.6;
@@ -80,6 +82,7 @@ export function parseSettings(raw: string | null): Settings {
       view: s.view === "ayahs" ? "ayahs" : "page",
       awake: s.awake === true,
       tajweed: s.tajweed === true,
+      gharib: s.gharib === true,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -98,6 +101,8 @@ export function applySettings(s: Settings) {
   else delete root.dataset.view;
   if (s.tajweed) root.dataset.tjcolor = "";
   else delete root.dataset.tjcolor;
+  if (s.gharib) root.dataset.gharib = "";
+  else delete root.dataset.gharib;
   // A picked theme overrides the browser bar's colour (layout.tsx's theme-color follows the system):
   // the first matching meta theme-color wins, so the override goes first in <head>.
   let meta = document.getElementById(THEME_META_ID) as HTMLMetaElement | null;
@@ -119,4 +124,4 @@ export const settingsBootScript = `try{var s=JSON.parse(localStorage.getItem(${J
   THEME_META_ID,
 )};m.name="theme-color";m.content=c;document.head.prepend(m)}if(typeof s.scale==="number")r.style.setProperty("--quran-scale",String(Math.min(${SCALE_MAX},Math.max(${SCALE_MIN},s.scale))));if(${JSON.stringify(
   QURAN_FONTS.slice(1).map((f) => f.id),
-)}.indexOf(s.font)>=0)r.dataset.qfont=s.font;if(s.view==="ayahs")r.dataset.view="ayahs";if(s.tajweed===true)r.dataset.tjcolor=""}catch(e){}`;
+)}.indexOf(s.font)>=0)r.dataset.qfont=s.font;if(s.view==="ayahs")r.dataset.view="ayahs";if(s.tajweed===true)r.dataset.tjcolor="";if(s.gharib===true)r.dataset.gharib=""}catch(e){}`;

@@ -156,6 +156,12 @@ export function SettingsMenu() {
             on={settings.tajweed}
             onChange={(tajweed) => update({ tajweed })}
           />
+          <Toggle
+            label="تمييز الكلمات الغريبة"
+            hint="خط تحت الكلمة، واضغط عليها لمعرفة معناها"
+            on={settings.gharib}
+            onChange={(gharib) => update({ gharib })}
+          />
           {canWake && (
             <Toggle
               label="إبقاء الشاشة مضاءة"
