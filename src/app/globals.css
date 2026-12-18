@@ -219,6 +219,43 @@ input:focus-visible {
   line-height: 1;
 }
 
+/* ---------- The text in another riwaya (a reading setting, html[data-riwaya]; see RiwayaText) ----------
+   In its own King Fahd font, which no other setting changes. A word read differently from Hafs is
+   underlined; a tap shows the Hafs words. */
+.riwaya-text[data-r="qalun"] { --riwaya-font: var(--font-qalun); }
+.riwaya-text[data-r="warsh"] { --riwaya-font: var(--font-warsh); }
+.riwaya-text[data-r="bazzi"] { --riwaya-font: var(--font-bazzi); }
+.riwaya-text[data-r="duri"] { --riwaya-font: var(--font-duri); }
+.riwaya-text[data-r="susi"] { --riwaya-font: var(--font-susi); }
+.riwaya-text[data-r="shubah"] { --riwaya-font: var(--font-shubah); }
+.riwaya-text {
+  font-family: var(--riwaya-font), var(--font-hafs), serif;
+  line-height: 2.6;
+  word-spacing: 0.08em;
+}
+.riwaya-text .ayah-end {
+  font-size: 1em;
+}
+.rw-diff {
+  text-decoration: underline 0.06em color-mix(in srgb, var(--gold) 75%, transparent);
+  text-underline-offset: 0.5em;
+  cursor: pointer;
+  border-radius: 0.3rem;
+}
+.rw-diff:hover,
+.rw-diff:focus-visible,
+.rw-diff[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+  outline: none;
+}
+:root[data-view="ayahs"] .riwaya-page-note {
+  display: none;
+}
+/* The reader's ayah view: the row shows the riwaya's text in place of Hafs's once it has loaded. */
+:root[data-riwaya] .ayah-row:has(.riwaya-slot > .riwaya-text) .q-row:not(.riwaya-slot) {
+  display: none;
+}
+
 /* ---------- Mushaf page (/page/N): the 15 lines of the Madinah mushaf ----------
    Every line spans the page width, so the font size follows the width: 1/--mushaf-k of it (set
    per font at the top of this file). At that size the median line, measured in each font over the

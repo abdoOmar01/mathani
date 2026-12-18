@@ -15,6 +15,7 @@ import { GharibSection } from "@/components/GharibSection";
 import { AsbabSection, NaskhSection } from "@/components/NuzulSections";
 import { TafsirPanel } from "@/components/TafsirPanel";
 import { QiraatSection } from "@/components/QiraatSection";
+import { RiwayaAyahBox } from "@/components/RiwayaText";
 import { TajweedSection } from "@/components/TajweedSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
 import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
@@ -241,6 +242,7 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
             <AyahText id="ayah-text" text={ayah.text} number={a} waqfTypes={waqfTypes} wordSpans gharib={gharib} />
             <GharibData data={gharibData} />
           </p>
+          <RiwayaAyahBox surah={s} ayah={a} of="ayah-text" />
           <div className="mt-3 flex justify-center gap-2 text-xs text-muted">
             <AyahActionButtons target="ayah-text" refLabel={`${surah.name}: ${arNum(a)}`} href={self} bookmark={place} />
           </div>

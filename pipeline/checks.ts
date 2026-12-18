@@ -271,6 +271,26 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
   check("qiraat: 400–600 quarter notes, none backwards", Number(quarters.n) >= 400 && Number(quarters.n) <= 600 && !quarters.bad, JSON.stringify(quarters));
 }
 
+// The text in other riwayat (pipeline/riwayat.ts): each riwaya on every Hafs ayah, ending as many
+// ayahs as its own count has.
+{
+  const COUNTS: Record<string, number> = { qalun: 6214, warsh: 6214, bazzi: 6220, duri: 6217, susi: 6218, shubah: 6236 };
+  const rows = all(`SELECT key, ayah_count, (SELECT count(*) FROM riwaya_ayahs WHERE riwaya = key) ayahs FROM riwayat`);
+  check("riwayat: 6 riwayat", rows.length === 6, rows.map((r) => r.key).join(","));
+  for (const r of rows) {
+    const key = String(r.key);
+    const ends = all("SELECT ends FROM riwaya_ayahs WHERE riwaya = ?", key).reduce((n, x) => n + (JSON.parse(String(x.ends)) as unknown[]).length, 0);
+    check(`riwayat: ${key} covers the 6236 Hafs ayahs and ends its ${COUNTS[key]}`, r.ayahs === 6236 && r.ayah_count === COUNTS[key] && ends === COUNTS[key], JSON.stringify({ ...r, ends }));
+  }
+  const diffOn = (riwaya: string, s: number, a: number, hafs: string) =>
+    (JSON.parse(String(one(`SELECT diffs FROM riwaya_ayahs r JOIN ayahs a ON a.id = r.ayah_id WHERE riwaya = ? AND a.surah = ? AND a.ayah = ?`, riwaya, s, a).diffs)) as [number, string][]).some(
+      ([, h]) => h === hafs,
+    );
+  check("riwayat: Warsh reads «هُزُوࣰا» (2:67) differently", diffOn("warsh", 2, 67, "هُزُوࣰا"));
+  check("riwayat: Qalun reads «مَٰلِكِ» (1:4) differently", diffOn("qalun", 1, 4, "مَٰلِكِ"));
+  check("riwayat: Shu'ba reads «ٱلرَّحِيمِ» (1:1) as Hafs", !diffOn("shubah", 1, 1, "ٱلرَّحِيمِ"));
+}
+
 db.close();
 if (failures) {
   console.error(`\n${failures} check(s) failed`);

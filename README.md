@@ -2,7 +2,7 @@
 
 The name is from Quran 39:23 («كتابًا متشابهًا مثاني»).
 
-A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), its asbab al-nuzul (أسباب النزول), the claims that it was abrogated with Ibn al-Jawzi's position on each (الناسخ والمنسوخ), the ten mutawatir qira'at word by word (القراءات), tajweed rules, waqf (pause) marks, and metadata. More sciences (i'rab, mutashabihat) are planned on the same per-ayah, source-attributed data model.
+A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), its asbab al-nuzul (أسباب النزول), the claims that it was abrogated with Ibn al-Jawzi's position on each (الناسخ والمنسوخ), the ten mutawatir qira'at word by word (القراءات), the text in six other riwayat, tajweed rules, waqf (pause) marks, and metadata. More sciences (i'rab, mutashabihat) are planned on the same per-ayah, source-attributed data model.
 
 ## Quick start
 
@@ -36,6 +36,7 @@ pipeline/qf-sync.ts   → data/qf-sync/        3 tafsirs via Quran Foundation Co
 pipeline/asseraj.ts   → pipeline/sources/    غريب القرآن from «السراج» on Shamela, parsed once; the JSON is committed
 pipeline/sahih-musnad.ts, nawasikh.ts         أسباب النزول and الناسخ والمنسوخ from two books on Shamela, the same way
 pipeline/badur.ts                            القراءات العشر from «البدور الزاهرة» on Shamela, placed word by word, the same way
+pipeline/riwayat.ts   → data/raw/riwayat/    the text in six other riwayat (KFGQPC via Quran.ws), aligned to Hafs's ayahs
 pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
 pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks, 15-line pages…
 src/app/**                                   Next.js pages and /data/*.json files read the DB at build time (no runtime backend)
@@ -54,6 +55,9 @@ data files, so each tafsir is stored once, not once per ayah page.
   the file only for an ayah that has entries.
 - `/data/qiraat/<surah>.json`: the surah's qira'at items (each on its ayah and words) and the quarter lists
   (الممال, المدغم); an ayah in `/data/surah/N.json` carries `qiraat: [farsh, other]` counts.
+- `/data/riwaya/<riwaya>/<surah>.json`: the surah as another riwaya writes it, Hafs ayah by Hafs ayah (its
+  words, where its own ayahs end, and the words read differently from Hafs); loaded only when that riwaya
+  is chosen.
 - `/data/manifest.json`: every file and its size, for the offline download page.
 
 Routes: `/` (surahs, juz, continue reading), `/page/[1-604]` (the reader: one mushaf page, as its 15 lines or
@@ -147,6 +151,15 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
   المدغم). A filter (saved) keeps the items of one reader, and those where he is among «الباقون».
   Passages corrected by al-Sulami are marked «مُصحَّح». In the reader's ayah view an ayah with farsh gets an
   «القراءات» link.
+- **Riwayat** (a reading setting, «الرواية»: Qalun, Warsh, al-Bazzi, al-Duri, al-Susi, Shu'ba; Hafs by
+  default): the reader's ayah view shows each ayah's text in that riwaya, in the King Fahd Complex's
+  font for it (`RiwayaLayer` puts it into each row's slot; CSS shows it in place of Hafs's once loaded),
+  with the riwaya's own ayah numbers where its ayahs end (Warsh counts 6214) and each word read
+  differently from Hafs underlined; a tap shows the Hafs word. The ayah page shows the ayah in the riwaya
+  under its Hafs text (the sections below stay Hafs's). The mushaf pages are Hafs's 1421H print: in page
+  view a note offers the ayah view. Copy and share use the riwaya's text and name it («برواية ورش عن
+  نافع»). Each font is loaded only when its riwaya is shown (`next/font/local`, `preload: false`), and each
+  riwaya can be downloaded for offline reading on its own.
 - **Keyboard**: a skip link to the content and a visible focus ring everywhere.
 
 ### Data model (`data/quran.db`)
@@ -165,6 +178,7 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
 | `qiraat_readers` | the ten readers and their twenty rawis (`reader` = the reader's key) |
 | `qiraat_entries` | القراءات: `(ayah, seq, word_from, word_to, headword, text, kind, readers, names, repeat, page, source_page)` — each item of the book on the words it is about; `kind` is `farsh`, `usul` or `general`; `readers` the readers it names (directly, by a rawi, or in a group), `names` where in the text (`[start, end, keys]`); an item on several places («معا») is repeated with `repeat = 1` |
 | `qiraat_quarters` | the book's lists at the end of each quarter of a hizb (الممال, المدغم, فوائد), on the ayahs of the quarter |
+| `riwayat`, `riwaya_ayahs` | the six other riwayat (their rawi, ayah count), and each Hafs ayah as each writes it: `words` (with its waqf signs), `ends` (`[word, ayah]` where an ayah of its own count ends) and `diffs` (`[word, Hafs words]`) as JSON |
 | `naskh_entries`, `naskh_opinions` | الناسخ والمنسوخ: the book's discussion of each ayah claimed abrogated (as `asbab_nuzul`), and the scholar's attributed position on the claim (`rejects`, `affirms`, `partial`, `undecided`, `reported`) with the ayahs cited as abrogating it |
 
 ## Sources
@@ -220,6 +234,21 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
   `CORRECTIONS_BY_HAND` (the others are already right on Shamela). Items are classed as farsh, usul or
   general from the book's wording, and the readers named are found by their names and group names
   (الأخوان, الأصحاب, الكوفيون…).
+- **Other riwayat:** the King Fahd Complex's digital mushafs of Qalun, Warsh, al-Bazzi, al-Duri, al-Susi
+  and Shu'ba, as [Quran.ws quran-text](https://github.com/quran-ws/quran-text) publishes them (data CC BY
+  4.0, "Data from quran-text by Quran.ws"; the text and fonts under the Complex's own terms, which allow
+  their use in websites and software). `npm run data:download` fetches the seven `data/mushaf/*.json`
+  files (Hafs included, as the reference) at a pinned commit and checks their SHA-256
+  (`pipeline/riwayat.ts`); nothing of them is committed. Quran.ws numbers every word with a number shared
+  by all seven mushafs, so each riwaya's words are put on the Hafs ayah of the same numbers, and its own
+  ayah ends kept. A word is marked as read differently when its letters, vowels, shadda or tanwin differ
+  from Hafs's once each mushaf's own way of writing is set aside (`readingKey`: the sukun the North
+  African mushafs leave out, the forms of hamzat al-wasl and of the alef carrying a hamza, the shadda of
+  a letter merged into from the word before, where tanwin sits; the opening letters are compared by
+  their letters): Qalun 2.2k words, Warsh 6.3k, al-Bazzi 8.3k, al-Duri 9.3k, al-Susi 4.5k, Shu'ba 586,
+  mostly usul (sila of mim al-jam', ibdal, naql, imala). The Complex's font for each riwaya
+  (`src/fonts/Uthmanic*-v-3.0.ttf`, `UthmanicDouri-V20.ttf`) is copied unmodified from that repository.
+  Qunbul is not included (no aligned text yet).
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to
   the Tanzil words and letters by `pipeline/tajweed.ts` (the two texts write some letters differently,
@@ -306,8 +335,7 @@ al-Jawzi's text is in the public domain; the editor's apparatus and footnotes ar
 
 1. More asbab al-nuzul and naskh books on the same tables: al-Wahidi, al-Suyuti's *Lubab al-Nuqul*;
    al-Nahhas, Makki, al-Suyuti, al-Dihlawi (each position read by hand, as Ibn al-Jawzi's).
-2. Reading the text in other riwayat (Warsh, Qalun, al-Duri, al-Susi, Shu'ba, al-Bazzi: KFGQPC texts and
-   fonts; tajweed rows already carry a `riwaya`), i'rab / morphology (Quranic Arabic Corpus), mutashabihat, audio, search, English UI.
+2. Mushaf pages in other riwayat (their own 15-line layouts), Qunbul's text; i'rab / morphology (Quranic Arabic Corpus), mutashabihat, audio, search, English UI.
 
 ## License
 

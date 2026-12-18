@@ -227,6 +227,7 @@ describe("build-db with Content Sync copies", () => {
     if (!existsSync(join(raw, "quran-uthmani.txt"))) throw new Error("Run `npm run data:download` first (needs the Tanzil files and mushaf layout)");
     mkdirSync(join(dataDir, "raw"), { recursive: true });
     for (const f of ["quran-data.xml", "quran-uthmani.txt", "quran-simple-clean.txt", "mushaf-layout.json", "tajweed.json"]) cpSync(join(raw, f), join(dataDir, "raw", f));
+    cpSync(join(raw, "riwayat"), join(dataDir, "raw", "riwayat"), { recursive: true });
 
     writeSyntheticSync(dataDir, { env: "build" });
   });

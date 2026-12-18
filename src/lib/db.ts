@@ -6,6 +6,7 @@ import {
   nuzulFile,
   nuzulOn,
   qiraatFile,
+  riwayaFile,
   surahFile,
   tafsirFile,
   type AyahData,
@@ -18,6 +19,9 @@ import {
   type QiraatData,
   type QiraatItem,
   type QiraatQuarter,
+  type Riwaya,
+  type RiwayaAyah,
+  type RiwayaData,
   type Sabab,
   type SurahData,
   type TafsirChunk,
@@ -289,6 +293,7 @@ export function getDataMeta(): DataMeta {
       book: nuzulBook("qiraat"),
       readers: getQiraatReaders(),
     },
+    riwayat: getRiwayat(),
   };
 }
 
@@ -332,6 +337,22 @@ export function getQiraatData(surah: number): QiraatData {
     surah,
   ).map((r): QiraatQuarter => [r.fs, r.fa, r.ts, r.ta, r.title, json(r.lines), json(r.names), r.page, r.source_page]);
   return { items, quarters };
+}
+
+/** The riwayat other than Hafs (pipeline/riwayat.ts), in order. */
+export function getRiwayat(): Riwaya[] {
+  return rows<Riwaya>("SELECT key, rawi, name, short, ayah_count ayahs FROM riwayat ORDER BY sort");
+}
+
+/** A surah in another riwaya, Hafs ayah by Hafs ayah. */
+export function getRiwayaData(riwaya: string, surah: number): RiwayaData {
+  const ayahs = rows<{ ayah: number; words: string; ends: string; diffs: string }>(
+    `SELECT a.ayah, r.words, r.ends, r.diffs FROM riwaya_ayahs r JOIN ayahs a ON a.id = r.ayah_id
+     WHERE r.riwaya = ? AND a.surah = ? ORDER BY a.ayah`,
+    riwaya,
+    surah,
+  ).map((r): RiwayaAyah => [r.ayah, JSON.parse(r.words), JSON.parse(r.ends), JSON.parse(r.diffs)]);
+  return { riwaya, surah, ayahs };
 }
 
 /** The ten readers and their rawis, in order (a rawi's reader is the reader's key). */
@@ -454,5 +475,11 @@ export function getDataManifest(): DataManifest {
       }
       return { id: t.id, title: t.title, files, bytes };
     }),
+    riwayat: getRiwayat().map((r) => ({
+      id: r.key,
+      title: `برواية ${r.name}`,
+      files: surahs.map((s) => riwayaFile(r.key, s)),
+      bytes: surahs.reduce((n, s) => n + size(getRiwayaData(r.key, s)), 0),
+    })),
   };
 }

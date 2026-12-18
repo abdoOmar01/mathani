@@ -1,7 +1,8 @@
 // Builds data/quran.db from data/raw/ (Tanzil), data/qf-sync/ (Quran Foundation Content Sync) and
 // pipeline/sources/ (committed sources: the غريب القرآن of «السراج», pipeline/gharib.ts; أسباب النزول
 // from «الصحيح المسند», pipeline/nuzul.ts; الناسخ والمنسوخ from «نواسخ القرآن», pipeline/naskh.ts;
-// القراءات from «البدور الزاهرة», pipeline/qiraat.ts).
+// القراءات from «البدور الزاهرة», pipeline/qiraat.ts) and data/raw/riwayat/ (the text in six other
+// riwayat, pipeline/riwayat.ts).
 // Usage: node pipeline/build-db.ts   (set QF_ALLOW_STALE=1 to accept a sync older than 7 days locally)
 import { readFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -13,6 +14,7 @@ import { ASSERAJ_FILE, placeEntry, type AsserajFile } from "./gharib.ts";
 import { SAHIH_MUSNAD_FILE, type SahihMusnadFile } from "./nuzul.ts";
 import { NAWASIKH_FILE, type NawasikhFile } from "./naskh.ts";
 import { BADUR_FILE, READERS, namesIn, readersIn, type BadurFile } from "./qiraat.ts";
+import { HAFS_FILE, RIWAYAT, RIWAYAT_COMMIT, RIWAYAT_REPO, alignRiwaya, readMushaf } from "./riwayat.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
 
 // ---------- helpers ----------
@@ -315,6 +317,26 @@ db.exec(`
     source_page INTEGER NOT NULL
   );
   CREATE INDEX qiraat_quarters_by_ayah ON qiraat_quarters (from_ayah_id, to_ayah_id);
+
+  -- The text in other riwayat (pipeline/riwayat.ts): each Hafs ayah as the riwaya writes it. words is
+  -- a JSON list (with the waqf signs); ends: [word, ayah] where an ayah of the riwaya's own count ends;
+  -- diffs: [word, Hafs words] for the words read differently from Hafs.
+  CREATE TABLE riwayat (
+    key TEXT PRIMARY KEY,
+    rawi TEXT NOT NULL REFERENCES qiraat_readers(key),
+    name TEXT NOT NULL,
+    short TEXT NOT NULL,
+    ayah_count INTEGER NOT NULL,
+    sort INTEGER NOT NULL
+  );
+  CREATE TABLE riwaya_ayahs (
+    riwaya TEXT NOT NULL REFERENCES riwayat(key),
+    ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
+    words TEXT NOT NULL,
+    ends TEXT NOT NULL,
+    diffs TEXT NOT NULL,
+    PRIMARY KEY (riwaya, ayah_id)
+  ) WITHOUT ROWID;
 `);
 
 const insSource = db.prepare(
@@ -393,6 +415,12 @@ insSource.run(
   "badur", "qiraat", badur.source.title, badur.source.author, 1403,
   "القراءات العشر المتواترة من طريقي الشاطبية والدرة، كلمةً كلمة، مع أصول كل قارئ",
   `حقوق الطبع لأصحابها (${badur.source.edition})؛ النص من المكتبة الشاملة`, badur.source.url, null, null,
+);
+insSource.run(
+  "riwayat", "riwaya", "مصاحف الروايات الرقمية", "مجمع الملك فهد لطباعة المصحف الشريف", null,
+  `نصوص المجمع لروايات ${RIWAYAT.map((r) => r.short).join(" و")}، كما نشرها Quran.ws مرقّمةً كلمةً كلمة (quran-text، الإصدار ${RIWAYAT_COMMIT.slice(0, 7)})، مع خطوط المجمع لكل رواية دون تعديل`,
+  "بيانات Quran.ws بترخيص CC BY 4.0؛ النص والخطوط بشروط استخدام مجمع الملك فهد (مجانًا في المواقع والبرامج)",
+  RIWAYAT_REPO, null, null,
 );
 for (const t of TAFSIRS) {
   insSource.run(
@@ -710,6 +738,27 @@ for (const t of TAFSIRS) {
   console.log(
     `qiraat badur: ${badur.items.length} items (${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(", ")}) in ${surahs} surahs, ${badur.quarters.length} quarter notes`,
   );
+}
+
+// ---------- other riwayat ----------
+{
+  const hafs = readMushaf(HAFS_FILE.key);
+  const insRiwaya = db.prepare("INSERT INTO riwayat (key, rawi, name, short, ayah_count, sort) VALUES (?, ?, ?, ?, ?, ?)");
+  const insRiwayaAyah = db.prepare("INSERT INTO riwaya_ayahs (riwaya, ayah_id, words, ends, diffs) VALUES (?, ?, ?, ?, ?)");
+  const counts: string[] = [];
+  RIWAYAT.forEach((r, i) => {
+    const m = readMushaf(r.key);
+    insRiwaya.run(r.key, r.rawi, r.name, r.short, m.ayah_starts.length, i + 1);
+    let diffs = 0;
+    for (const a of alignRiwaya(hafs, m)) {
+      const id = idByKey.get(`${a.surah}:${a.ayah}`);
+      if (!id) throw new Error(`riwayat: ${r.key} has a word on ${a.surah}:${a.ayah}, not an ayah`);
+      insRiwayaAyah.run(r.key, id, JSON.stringify(a.words), JSON.stringify(a.ends), JSON.stringify(a.diffs));
+      diffs += a.diffs.length;
+    }
+    counts.push(`${r.key} ${m.ayah_starts.length} ayahs, ${diffs} words read differently`);
+  });
+  console.log(`riwayat: ${counts.join("; ")}`);
 }
 
 db.exec("COMMIT");

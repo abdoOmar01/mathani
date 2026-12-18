@@ -6,6 +6,7 @@
 //   (a passage explaining ayahs 1–5 is no longer repeated on five pages);
 // - /data/nuzul/<n>.json: the surah's أسباب النزول and الناسخ والمنسوخ entries, only for surahs that
 //   have any (an ayah's `nuzul` counts say whether to load it);
+// - /data/riwaya/<riwaya>/<n>.json: the surah in another riwaya, Hafs ayah by Hafs ayah (RiwayaData).
 // - /data/qiraat/<n>.json: the surah's qira'at («البدور الزاهرة»): its items word by word, and the
 //   lists and remarks the book gives at the end of each quarter that touches the surah.
 // Written at build time by route handlers (src/app/data/**) from data/quran.db; this module holds
@@ -31,6 +32,29 @@ export interface DataMeta {
   nuzulBooks: { asbab: NuzulBook; naskh: NuzulBook };
   /** The qira'at book (/data/qiraat/), and the ten readers with their rawis, in order. */
   qiraat: { book: NuzulBook; readers: QiraatReader[] };
+  /** The riwayat other than Hafs whose text the reader can show (/data/riwaya/). */
+  riwayat: Riwaya[];
+}
+
+/** A riwaya of /data/riwaya/<key>/ (pipeline/riwayat.ts). */
+export interface Riwaya {
+  key: string;
+  rawi: string; // its rawi in qiraat.readers
+  name: string; // «ورش عن نافع»
+  short: string; // «ورش»
+  ayahs: number; // in its own count
+}
+
+/**
+ * One Hafs ayah as a riwaya writes it: its words (with their waqf signs), where an ayah of the
+ * riwaya's own count ends among them ([word, ayah number]), and the words read differently from Hafs
+ * ([word, the Hafs words in its place]).
+ */
+export type RiwayaAyah = [ayah: number, words: string[], ends: [word: number, ayah: number][], diffs: [word: number, hafs: string][]];
+export interface RiwayaData {
+  riwaya: string;
+  surah: number;
+  ayahs: RiwayaAyah[]; // every Hafs ayah of the surah, in order
 }
 
 /** A reader (reader === key) or one of his rawis. */
@@ -139,6 +163,8 @@ export interface QiraatData {
 export interface DataManifest {
   core: string[]; // paths under /data/, plus the indexes the app loads
   tafsirs: { id: string; title: string; files: string[]; bytes: number }[];
+  /** The text in each other riwaya (/data/riwaya/), downloaded on its own as a tafsir is. */
+  riwayat: { id: string; title: string; files: string[]; bytes: number }[];
   coreBytes: number;
   /** Added after the build (pipeline/ayah-redirects.ts): the size of the 604 mushaf pages. */
   pagesBytes?: number;
@@ -148,6 +174,7 @@ export const surahFile = (surah: number) => `/data/surah/${surah}.json`;
 export const tafsirFile = (id: string, surah: number, chunk: number) => `/data/tafsir/${id}/${surah}-${chunk}.json`;
 export const nuzulFile = (surah: number) => `/data/nuzul/${surah}.json`;
 export const qiraatFile = (surah: number) => `/data/qiraat/${surah}.json`;
+export const riwayaFile = (riwaya: string, surah: number) => `/data/riwaya/${riwaya}/${surah}.json`;
 
 /** The quarter notes that cover an ayah. */
 export const quartersOn = (quarters: QiraatQuarter[], surah: number, ayah: number) =>

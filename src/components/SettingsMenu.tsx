@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { arNum } from "@/lib/quran-text";
 import {
   QURAN_FONTS,
+  RIWAYAT,
   SCALE_MAX,
   SCALE_MIN,
   SETTINGS_KEY,
@@ -13,6 +14,7 @@ import {
   readPref,
   subscribePrefs,
   writePref,
+  type RiwayaKey,
   type Settings,
   type Theme,
 } from "@/lib/prefs";
@@ -132,6 +134,22 @@ export function SettingsMenu() {
               </button>
             ))}
           </div>
+        </div>
+        <div>
+          <p className="text-sm font-bold mb-1">الرواية</p>
+          <p className="text-xs text-muted mb-2">نص الآيات في عرض الآيات وصفحة الآية؛ صفحات المصحف برواية حفص.</p>
+          <select
+            value={settings.riwaya}
+            onChange={(e) => update({ riwaya: e.target.value as RiwayaKey })}
+            aria-label="الرواية"
+            className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          >
+            {RIWAYAT.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <p className="text-sm font-bold mb-2">المظهر</p>
