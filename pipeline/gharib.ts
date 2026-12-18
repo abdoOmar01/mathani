@@ -5,11 +5,12 @@
 // Pure functions only (tested in pipeline/gharib.test.ts).
 import { join } from "node:path";
 import { ROOT } from "./common.ts";
+import { pageLines, shamelaPageUrl, toInt } from "./shamela.ts";
 
 export const ASSERAJ_FILE = join(ROOT, "pipeline", "sources", "asseraj.json");
 export const ASSERAJ_BOOK = 14531;
 export const ASSERAJ_PAGES = 428;
-export const asserajPageUrl = (page: number) => `https://shamela.ws/book/${ASSERAJ_BOOK}/${page}`;
+export const asserajPageUrl = (page: number) => shamelaPageUrl(ASSERAJ_BOOK, page);
 
 /** One explained word (or phrase) of an ayah, in the book's order. */
 export type GharibEntry = [surah: number, ayah: number, headword: string, meaning: string];
@@ -20,29 +21,6 @@ export interface AsserajFile {
 }
 
 // ---------- parsing a Shamela page ----------
-
-const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
-const toInt = (s: string) => Number(s.replace(/[٠-٩]/g, (d) => String(ARABIC_DIGITS.indexOf(d))));
-
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-const unescape = (s: string) =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
-    e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENTITIES[e.toLowerCase()] ?? m),
-  );
-
-/** The lines of a page's text (div.nass), tags removed, in order. */
-export function pageLines(html: string): string[] {
-  const start = html.indexOf('<div class="nass');
-  if (start < 0) return [];
-  const loader = html.indexOf('id="appended_pages"', start);
-  const end = loader < 0 ? html.length : html.lastIndexOf("<", loader);
-  return html
-    .slice(start, end)
-    .replace(/<a href="#p\d+"[^>]*>[\s\S]*?<\/a>/g, "") // the copy-paragraph buttons
-    .split(/<\/p>|<br\s*\/?>|<hr[^>]*>/)
-    .map((l) => unescape(l.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim())
-    .filter(Boolean);
-}
 
 export interface PageParse {
   /** The surah the page ends in (a page may open a new one with its header line). */

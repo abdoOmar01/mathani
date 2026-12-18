@@ -6,11 +6,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RAW_DIR } from "./common.ts";
-import {
-  ASSERAJ_BOOK, ASSERAJ_FILE, ASSERAJ_PAGES, asserajPageUrl, parseAsserajPage, type AsserajFile, type GharibEntry,
-} from "./gharib.ts";
-
-const CACHE = join(RAW_DIR, `shamela-${ASSERAJ_BOOK}`);
+import { ASSERAJ_BOOK, ASSERAJ_FILE, ASSERAJ_PAGES, parseAsserajPage, type AsserajFile, type GharibEntry } from "./gharib.ts";
+import { shamelaPage } from "./shamela.ts";
 
 /**
  * Misprints in the book's ayah numbers that the build cannot correct by itself (it only looks one
@@ -20,27 +17,9 @@ const AYAH_FIXES: Record<string, number> = {
   // Listed right after 2:87 «وَأَيَّدْنَاهُ»; the digits are swapped.
   "2:78:بِرُوحِ الْقُدُسِ": 87,
 };
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function page(n: number, force: boolean): Promise<string> {
-  const file = join(CACHE, `${n}.html`);
-  if (!force && existsSync(file)) return readFileSync(file, "utf8");
-  for (let attempt = 1; ; attempt++) {
-    const res = await fetch(asserajPageUrl(n), { headers: { "User-Agent": "mathani-pipeline" } });
-    if (res.ok) {
-      const html = await res.text();
-      writeFileSync(file, html);
-      await sleep(1000);
-      return html;
-    }
-    if (attempt >= 4 || (res.status !== 429 && res.status < 500)) throw new Error(`HTTP ${res.status} for ${asserajPageUrl(n)}`);
-    await sleep(3000 * attempt);
-  }
-}
 
 if (import.meta.main) {
   const force = process.argv.includes("--force");
-  mkdirSync(CACHE, { recursive: true });
   const metaFile = join(RAW_DIR, "quran-data.xml");
   if (!existsSync(metaFile)) throw new Error("Missing data/raw/quran-data.xml. Run: npm run data:download");
   const ayahCounts = [...readFileSync(metaFile, "utf8").matchAll(/<sura index="(\d+)" ayas="(\d+)"/g)].map((m) => Number(m[2]));
@@ -53,7 +32,7 @@ if (import.meta.main) {
   // same ayah, word and meaning (final full stop aside) as an earlier one is dropped.
   const seen = new Set<string>();
   for (let n = 1; n <= ASSERAJ_PAGES; n++) {
-    const r = parseAsserajPage(await page(n, force), surah);
+    const r = parseAsserajPage(await shamelaPage(ASSERAJ_BOOK, n, force), surah);
     if (r.surah < surah) problems.push(`page ${n}: surah goes back from ${surah} to ${r.surah}`);
     surah = r.surah;
     unnumbered += r.unnumbered.length;
