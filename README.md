@@ -176,15 +176,21 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
   entry's ayah numbers are the book's («الآية ٧٩»), cross-checked against the ayah it quotes; where it gives
   none (the short surahs, a few others) the quote is located among the surah's ayahs (`pipeline/quote.ts`),
   and three surahs whose sabab it gives for the whole surah (المزمل، الضحى، المسد), quoting no ayah, are set
-  by hand in `AYAH_FIXES` (`pipeline/sahih-musnad.ts`). Footnotes are kept with the entry that marks them.
+  by hand in `AYAH_FIXES` (`pipeline/sahih-musnad.ts`), as are ten passages headed «الآيات» or unnumbered
+  whose narration bounds them («إلى قوله…», «حتى ختمها», the ayahs it quotes) and one range given in words
+  («من آية ١٠٦-١٠٨»). Footnotes are kept with the entry that marks them.
 - **الناسخ والمنسوخ:** «نواسخ القرآن» by ابن الجوزي (ت ٥٩٧هـ), ed. أبو عبد الله الداني آل زهوي (1422H),
   [Shamela 38121](https://shamela.ws/book/38121): every ayah claimed abrogated, who claimed it and by what, and
   his own view. `npm run data:nawasikh` (parser: `pipeline/naskh.ts`) writes `pipeline/sources/nawasikh.json`:
-  234 entries in 59 surahs. The ayah is the book's reference («[البقرة: ٨٣]»), checked against its quote (two
-  misprinted references are fixed in `AYAH_FIXES`); the abrogating ayahs are the references a sentence of
-  naskh gives. **His position was read by hand for every entry** (`VERDICTS_BY_HAND` in
-  `pipeline/nawasikh.ts`; a pattern over his sentences took views he reports for his own): he rejects the
-  claim on 177 ayahs, affirms it on 9, partly on 2, prefers no view on 28, and only reports it on 18. The app
+  235 entries in 60 surahs (الكهف, which he takes up inside the chapter before it, included). The ayah is the
+  book's reference («[البقرة: ٨٣]»), checked against its quote (misprinted references and ranges are fixed in
+  `AYAH_FIXES`). The abrogating ayahs are the references a sentence of naskh gives, or the items of a list
+  headed «في ناسخها», but not those whose naskh is denied («غير منسوخ», «لا نسخا») or only supposed («ولو
+  كان مثل هذا ناسخا»). Each is checked against the words it follows, and the lists the parser can't follow
+  (one interrupted by isnads, a misprinted reference) are set by hand in `ABROGATING_BY_HAND`. **His position
+  was read by hand for every entry** (`VERDICTS_BY_HAND` in `pipeline/nawasikh.ts`; a pattern over his
+  sentences took views he reports for his own, and an entry without one stops the script): he rejects the
+  claim on 178 ayahs, affirms it on 9, partly on 2, prefers no view on 28, and only reports it on 18. The app
   presents these as his opinion on a claim, not as a ruling.
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to

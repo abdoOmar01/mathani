@@ -80,3 +80,58 @@ describe("parseNawasikh", () => {
     assert.deepEqual(problems, ["located by its quote: 2:229 «الطَّلاقُ مَرَّتانِ قد زعم قوم أنها منسوخة.»"]);
   });
 });
+
+describe("parseNawasikh: the ayahs cited as abrogating, and a chapter's edges", () => {
+  const names = [...NAMES];
+  names[17] = "الكهف";
+  const { entries, problems } = parseNawasikh(
+    [
+      page(40, 50, [
+        "الباب الثاني عشر باب ذكر الآيات اللواتي ادّعي عليهنّ النّسخ في سورة البقرة",
+        "وفي هذه السورة آيات ادّعي عليها النسخ (١).",
+        "[ذكر الآية الأولى]",
+        "قوله تعالى: فَاعْفُوا وَاصْفَحُوا [البقرة: ١٠٩] قال المفسرون: ثم نسخ العفو والصفح",
+        "بقوله: قاتِلُوا الَّذِينَ لا يُؤْمِنُونَ [التوبة: ٢٩] (٢).",
+        "[ذكر الآية الثانية]",
+        "قوله تعالى: وَقاتِلُوا فِي سَبِيلِ اللَّهِ [البقرة: ١٩٠].",
+        "وفي ناسخها قولان:",
+        "الأول: قوله: وَاقْتُلُوهُمْ حَيْثُ ثَقِفْتُمُوهُمْ [البقرة: ١٩١].",
+        "والثاني: فَاقْتُلُوا الْمُشْرِكِينَ [التوبة: ٥].",
+        "وهذا كقوله: لا إِكْراهَ فِي الدِّينِ [البقرة: ٢٥٦].",
+        "[ذكر الآية الثالثة]",
+        "قوله تعالى: وَلا تَأْكُلُوا أَمْوالَكُمْ [البقرة: ١٨٨]. وهو باق غير منسوخ، وهو المراد بقوله: وَآتُوا الْيَتامى [النساء: ٢]. ولو كان مثل هذا ناسخا لكان قوله: فَمَنْ لَمْ يَجِدْ [النساء: ٩٢] ناسخا.",
+        "... فأما سورة الكهف: فليس فيها منسوخ إلا أن السدي يزعم أن قوله: فَمَنْ شاءَ فَلْيُؤْمِنْ [الكهف: ٢٩] منسوخ بقوله: وَما تَشاؤُنَ [الإنسان: ٣٠].",
+      ], ["(١) إسناده ضعيف.", "(٢) أخرجه الطبري."]),
+    ],
+    names,
+  );
+
+  test("opens an entry for a surah taken up inside the chapter before it", () => {
+    assert.deepEqual(
+      entries.map((e) => e.slice(0, 3)),
+      [
+        [2, 109, 109],
+        [2, 190, 190],
+        [2, 188, 188],
+        [18, 29, 29],
+      ],
+    );
+    assert.equal(entries[3][4][0].slice(0, 15), "فأما سورة الكهف");
+    assert.deepEqual(problems, []);
+  });
+
+  test("cites a reference on the line after its word of naskh, and the items of a list of abrogating ayahs", () => {
+    assert.deepEqual(entries[0][3], ["9:29"]);
+    assert.deepEqual(entries[1][3], ["2:191", "9:5"]);
+    assert.deepEqual(entries[3][3], ["76:30"]);
+  });
+
+  test("cites no reference whose naskh is denied or only supposed", () => {
+    assert.deepEqual(entries[2][3], []);
+  });
+
+  test("leaves out a footnote of the chapter's opening words", () => {
+    assert.deepEqual(entries[0][5], [[50, "(٢) أخرجه الطبري."]]);
+    assert.deepEqual(entries.slice(1).flatMap((e) => e[5]), []);
+  });
+});
