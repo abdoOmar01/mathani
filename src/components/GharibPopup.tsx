@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { QuranWord } from "@/components/AyahText";
 import { parseGharibKey, type GharibPopupData } from "@/lib/gharib";
 import { placePopover } from "@/lib/popover";
 import { SETTINGS_KEY, parseSettings, readPref, subscribePrefs } from "@/lib/prefs";
@@ -158,7 +159,15 @@ export function GharibPopup() {
           const [words, meaning] = entry(k)!;
           return (
             <div key={k}>
-              <p className="quran text-xl text-accent">{words}</p>
+              <p className="quran text-xl text-accent">
+                {/* In the form the chosen font expects (QuranWord): the Madinah font has no glyph for Tanzil's round zero. */}
+                {words.split(" ").map((w, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && " "}
+                    <QuranWord text={w} />
+                  </Fragment>
+                ))}
+              </p>
               <p className="text-sm leading-7">{meaning}</p>
             </div>
           );

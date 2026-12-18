@@ -1,12 +1,12 @@
 // Fit factors of mushaf lines (see <MushafFit>), remembered per Quran font and page so a page
 // is drawn fitted from its first frame, even before its font has loaded.
 //
-// A factor is the font-size multiplier (--fit) a line needs to fit the page width. It does not
+// A factor is the font-size multiplier (--fit) that sizes a line to the page width. It does not
 // depend on the width (everything on the page scales with it), only on the font and the text, so
 // one entry per font and page holds at every screen size. Stored in localStorage as
-// { [page]: { [index of the line among .mushaf-page's children]: factor } }, factors below 1 only.
+// { [page]: { [index of the line among .mushaf-page's children]: factor } }, factors other than 1 only.
 
-const KEY_PREFIX = "mushaf-fit:v2:";
+const KEY_PREFIX = "mushaf-fit:v3:";
 
 export type PageFits = Record<number, number>;
 
@@ -31,6 +31,7 @@ export function saveFits(font: string, page: number, fits: PageFits) {
   all[page] = fits;
   try {
     localStorage.setItem(KEY_PREFIX + font, JSON.stringify(all));
+    localStorage.removeItem(`mushaf-fit:v2:${font}`); // factors for the earlier page size
   } catch {
     // storage unavailable: pages are fitted after they are drawn, as before
   }
