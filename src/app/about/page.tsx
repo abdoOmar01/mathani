@@ -18,6 +18,7 @@ const KIND_LABEL: Record<string, string> = {
   gharib: "غريب القرآن",
   asbab: "أسباب النزول",
   naskh: "الناسخ والمنسوخ",
+  qiraat: "القراءات",
 };
 
 export default function AboutPage() {

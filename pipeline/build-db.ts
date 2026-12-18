@@ -1,6 +1,7 @@
 // Builds data/quran.db from data/raw/ (Tanzil), data/qf-sync/ (Quran Foundation Content Sync) and
 // pipeline/sources/ (committed sources: the غريب القرآن of «السراج», pipeline/gharib.ts; أسباب النزول
-// from «الصحيح المسند», pipeline/nuzul.ts; الناسخ والمنسوخ from «نواسخ القرآن», pipeline/naskh.ts).
+// from «الصحيح المسند», pipeline/nuzul.ts; الناسخ والمنسوخ from «نواسخ القرآن», pipeline/naskh.ts;
+// القراءات from «البدور الزاهرة», pipeline/qiraat.ts).
 // Usage: node pipeline/build-db.ts   (set QF_ALLOW_STALE=1 to accept a sync older than 7 days locally)
 import { readFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import { loadTajweed } from "./tajweed.ts";
 import { ASSERAJ_FILE, placeEntry, type AsserajFile } from "./gharib.ts";
 import { SAHIH_MUSNAD_FILE, type SahihMusnadFile } from "./nuzul.ts";
 import { NAWASIKH_FILE, type NawasikhFile } from "./naskh.ts";
+import { BADUR_FILE, READERS, namesIn, readersIn, type BadurFile } from "./qiraat.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
 
 // ---------- helpers ----------
@@ -268,6 +270,51 @@ db.exec(`
     page_ref TEXT,
     note TEXT
   );
+
+  -- القراءات: the ten readers and their twenty rawis (reader = the reader's own key for a reader).
+  CREATE TABLE qiraat_readers (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    reader TEXT NOT NULL,
+    sort INTEGER NOT NULL
+  );
+
+  -- A book's word-by-word qira'at: each item on the words it is about (word_from..word_to, as
+  -- waqf_marks.word_index), with the book's text. An item on several places («في الموضعين») has a
+  -- row on each (repeat = 1 for the places after the first).
+  CREATE TABLE qiraat_entries (
+    id INTEGER PRIMARY KEY,
+    ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
+    seq INTEGER NOT NULL,            -- order in the book
+    word_from INTEGER NOT NULL,
+    word_to INTEGER NOT NULL,
+    headword TEXT NOT NULL,          -- as the book quotes it
+    text TEXT NOT NULL,
+    kind TEXT NOT NULL,              -- farsh | usul | general (pipeline/qiraat.ts classify)
+    readers TEXT NOT NULL,           -- the readers it names, "nafi hamza" (pipeline/qiraat.ts READERS)
+    names TEXT NOT NULL,             -- JSON [start, end, keys][]: where the text names them
+    repeat INTEGER NOT NULL,
+    source_id TEXT NOT NULL REFERENCES sources(id),
+    page INTEGER NOT NULL,           -- printed page
+    source_page INTEGER NOT NULL
+  );
+  CREATE INDEX qiraat_by_ayah ON qiraat_entries (ayah_id);
+
+  -- The lists the book gives at the end of each quarter of a hizb (الممال, المدغم) and its remarks
+  -- (فوائد), on the ayahs of that quarter (from_ayah_id..to_ayah_id). lines is JSON.
+  CREATE TABLE qiraat_quarters (
+    id INTEGER PRIMARY KEY,
+    from_ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
+    to_ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
+    seq INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    lines TEXT NOT NULL,
+    names TEXT NOT NULL,             -- JSON, per line, as qiraat_entries.names
+    source_id TEXT NOT NULL REFERENCES sources(id),
+    page INTEGER NOT NULL,
+    source_page INTEGER NOT NULL
+  );
+  CREATE INDEX qiraat_quarters_by_ayah ON qiraat_quarters (from_ayah_id, to_ayah_id);
 `);
 
 const insSource = db.prepare(
@@ -340,6 +387,12 @@ insSource.run(
   "الآيات التي ادُّعي عليها النسخ، آيةً آية: من قال بنسخها، وبماذا، وما يراه المؤلف",
   `نص المؤلف في الملك العام، وحقوق التحقيق والحواشي لأصحابها (${nawasikh.source.edition})؛ النص من المكتبة الشاملة`,
   nawasikh.source.url, null, null,
+);
+const badur = JSON.parse(readFileSync(BADUR_FILE, "utf8")) as BadurFile;
+insSource.run(
+  "badur", "qiraat", badur.source.title, badur.source.author, 1403,
+  "القراءات العشر المتواترة من طريقي الشاطبية والدرة، كلمةً كلمة، مع أصول كل قارئ",
+  `حقوق الطبع لأصحابها (${badur.source.edition})؛ النص من المكتبة الشاملة`, badur.source.url, null, null,
 );
 for (const t of TAFSIRS) {
   insSource.run(
@@ -613,6 +666,50 @@ for (const t of TAFSIRS) {
   const surahs = (e: { 0: number }[]) => new Set(e.map((x) => x[0])).size;
   console.log(`asbab sahih-musnad: ${sahihMusnad.entries.length} entries in ${surahs(sahihMusnad.entries)} surahs`);
   console.log(`naskh nawasikh: ${nawasikh.entries.length} ayahs claimed abrogated, in ${surahs(nawasikh.entries)} surahs`);
+}
+
+// القراءات (pipeline/qiraat.ts): the readers, then each item of «البدور الزاهرة» on its words.
+{
+  const insReader = db.prepare("INSERT INTO qiraat_readers (key, name, reader, sort) VALUES (?, ?, ?, ?)");
+  let sort = 0;
+  for (const r of READERS) {
+    insReader.run(r.key, r.name, r.key, ++sort);
+    for (const [key, name] of r.rawis) insReader.run(key, name, r.key, ++sort);
+  }
+  const ins = db.prepare(
+    `INSERT INTO qiraat_entries (ayah_id, seq, word_from, word_to, headword, text, kind, readers, names, repeat, source_id, page, source_page)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'badur', ?, ?)`,
+  );
+  const idOf = (s: number, a: number) => {
+    const id = idByKey.get(`${s}:${a}`);
+    if (!id) throw new Error(`badur: no ayah ${s}:${a}`);
+    return id;
+  };
+  const kinds: Record<string, number> = {};
+  badur.items.forEach(([surah, ayah, from, to, headword, text, kind, page, printed, also], i) => {
+    const readers = readersIn(text).join(" ");
+    const names = JSON.stringify(namesIn(text));
+    for (const [r, [a, f, t]] of [[0, [ayah, from, to]] as const, ...also.map((p) => [1, p] as const)]) {
+      const id = idOf(surah, a);
+      const n = ayahWords.get(id)!.length;
+      if (f < 0 || t < f || t >= n) throw new Error(`badur: words ${f}-${t} not in ${surah}:${a} («${headword}»)`);
+      ins.run(id, i + 1, f, t, headword, text, kind, readers, names, r, printed, page);
+    }
+    kinds[kind] = (kinds[kind] ?? 0) + 1;
+  });
+  const insQuarter = db.prepare(
+    `INSERT INTO qiraat_quarters (from_ayah_id, to_ayah_id, seq, title, lines, names, source_id, page, source_page)
+     VALUES (?, ?, ?, ?, ?, ?, 'badur', ?, ?)`,
+  );
+  badur.quarters.forEach(([fs, fa, ts, ta, title, lines, page, printed], i) => {
+    const [from, to] = [idOf(fs, fa), idOf(ts, ta)];
+    if (to < from) throw new Error(`badur: quarter ${fs}:${fa}-${ts}:${ta} runs backwards`);
+    insQuarter.run(from, to, i + 1, title, JSON.stringify(lines), JSON.stringify(lines.map((l) => namesIn(l))), printed, page);
+  });
+  const surahs = new Set(badur.items.map((x) => x[0])).size;
+  console.log(
+    `qiraat badur: ${badur.items.length} items (${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(", ")}) in ${surahs} surahs, ${badur.quarters.length} quarter notes`,
+  );
 }
 
 db.exec("COMMIT");

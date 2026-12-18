@@ -5,6 +5,7 @@ import {
   chunkPassages,
   nuzulFile,
   nuzulOn,
+  qiraatFile,
   surahFile,
   tafsirFile,
   type AyahData,
@@ -14,6 +15,9 @@ import {
   type NuzulBook,
   type NuzulData,
   type Passage,
+  type QiraatData,
+  type QiraatItem,
+  type QiraatQuarter,
   type Sabab,
   type SurahData,
   type TafsirChunk,
@@ -281,10 +285,14 @@ export function getDataMeta(): DataMeta {
     waqfTypes: getWaqfTypes(),
     tajweedRules: getTajweedRules(),
     nuzulBooks: { asbab: nuzulBook("asbab"), naskh: nuzulBook("naskh") },
+    qiraat: {
+      book: nuzulBook("qiraat"),
+      readers: getQiraatReaders(),
+    },
   };
 }
 
-function nuzulBook(kind: "asbab" | "naskh"): NuzulBook {
+function nuzulBook(kind: "asbab" | "naskh" | "qiraat"): NuzulBook {
   const s = row<{ title: string; author: string; url: string }>("SELECT title, author, url FROM sources WHERE kind = ? ORDER BY rowid", kind);
   if (!s) throw new Error(`no ${kind} source in quran.db`);
   return s;
@@ -306,6 +314,54 @@ export function getNuzulData(surah: number): NuzulData {
     surah,
   ).map((r): NaskhClaim => [r.ayah_from, r.ayah_to, json(r.text), json(r.footnotes), r.page, r.source_page, r.abrogating_ref?.split(" ") ?? [], r.position]);
   return { asbab, naskh };
+}
+
+/** The qira'at of a surah (/data/qiraat/<n>.json): its items, and the quarter notes that touch it. */
+export function getQiraatData(surah: number): QiraatData {
+  const json = <T>(s: string) => JSON.parse(s) as T;
+  const items = rows<{ ayah: number; word_from: number; word_to: number; headword: string; text: string; kind: QiraatItem[5]; readers: string; names: string; page: number; source_page: number; repeat: 0 | 1 }>(
+    `SELECT a.ayah, e.word_from, e.word_to, e.headword, e.text, e.kind, e.readers, e.names, e.page, e.source_page, e.repeat
+     FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id WHERE a.surah = ? ORDER BY e.seq, e.ayah_id`,
+    surah,
+  ).map((r): QiraatItem => [r.ayah, r.word_from, r.word_to, r.headword, r.text, r.kind, r.readers ? r.readers.split(" ") : [], json(r.names), r.page, r.source_page, r.repeat]);
+  const quarters = rows<{ fs: number; fa: number; ts: number; ta: number; title: string; lines: string; names: string; page: number; source_page: number }>(
+    `SELECT f.surah fs, f.ayah fa, t.surah ts, t.ayah ta, q.title, q.lines, q.names, q.page, q.source_page
+     FROM qiraat_quarters q JOIN ayahs f ON f.id = q.from_ayah_id JOIN ayahs t ON t.id = q.to_ayah_id
+     WHERE f.surah <= ? AND t.surah >= ? ORDER BY q.seq`,
+    surah,
+    surah,
+  ).map((r): QiraatQuarter => [r.fs, r.fa, r.ts, r.ta, r.title, json(r.lines), json(r.names), r.page, r.source_page]);
+  return { items, quarters };
+}
+
+/** The ten readers and their rawis, in order (a rawi's reader is the reader's key). */
+export function getQiraatReaders() {
+  return rows<{ key: string; name: string; reader: string }>("SELECT key, name, reader FROM qiraat_readers ORDER BY sort");
+}
+
+/** How many of the book's items name each reader (directly, through a rawi or a group), by kind. */
+export function getQiraatStats(): Map<string, { farsh: number; other: number }> {
+  const items = rows<{ readers: string; kind: string }>("SELECT readers, kind FROM qiraat_entries WHERE repeat = 0");
+  const stats = new Map<string, { farsh: number; other: number }>();
+  for (const { readers, kind } of items) {
+    for (const k of readers.split(" ").filter(Boolean)) {
+      const s = stats.get(k) ?? { farsh: 0, other: 0 };
+      if (kind === "farsh") s.farsh++;
+      else s.other++;
+      stats.set(k, s);
+    }
+  }
+  return stats;
+}
+
+/** The ayahs of a mushaf page with qira'at items: ayah id -> [farsh, other]. */
+export function getQiraatMarksOfPage(page: number): Map<number, [farsh: number, other: number]> {
+  const counts = rows<{ id: number; farsh: number; other: number }>(
+    `SELECT a.id, sum(e.kind = 'farsh') farsh, sum(e.kind != 'farsh') other
+     FROM ayahs a JOIN qiraat_entries e ON e.ayah_id = a.id WHERE a.page = ? GROUP BY a.id`,
+    page,
+  );
+  return new Map(counts.map((c) => [c.id, [c.farsh, c.other]]));
 }
 
 export function getSurahData(surah: number): SurahData {
@@ -332,6 +388,13 @@ export function getSurahData(surah: number): SurahData {
   const tafsir: SurahData["tafsir"] = {};
   for (const [id, { refs }] of tafsirChunksOf(surah)) tafsir[id] = refs;
   const nuzul = getNuzulData(surah);
+  const qiraat = new Map(
+    rows<{ ayah: number; farsh: number; other: number }>(
+      `SELECT a.ayah, sum(e.kind = 'farsh') farsh, sum(e.kind != 'farsh') other
+       FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id WHERE a.surah = ? GROUP BY a.ayah`,
+      surah,
+    ).map((r) => [r.ayah, [r.farsh, r.other] as [number, number]]),
+  );
   const nuzulOf = (ayah: number): AyahData["nuzul"] => {
     const counts: [number, number] = [nuzulOn(nuzul.asbab, ayah).length, nuzulOn(nuzul.naskh, ayah).length];
     return counts[0] || counts[1] ? counts : undefined;
@@ -351,6 +414,7 @@ export function getSurahData(surah: number): SurahData {
         .filter((g) => g.ayah_id === a.id)
         .map((g) => [g.headword, g.meaning, g.word_from ?? -1, g.word_to ?? -1]),
       nuzul: nuzulOf(a.ayah),
+      qiraat: qiraat.get(a.ayah),
     })),
     tafsir,
   };
@@ -366,11 +430,12 @@ export function getDataManifest(): DataManifest {
   const size = (x: unknown) => Buffer.byteLength(JSON.stringify(x));
   const surahs = Array.from({ length: 114 }, (_, i) => i + 1);
   const nuzul = getNuzulSurahs();
-  const core = ["/data/meta.json", ...surahs.map(surahFile), ...nuzul.map(nuzulFile), "/nav-index.json", "/search-index.json"];
+  const core = ["/data/meta.json", ...surahs.map(surahFile), ...nuzul.map(nuzulFile), ...surahs.map(qiraatFile), "/nav-index.json", "/search-index.json"];
   const coreBytes =
     size(getDataMeta()) +
     surahs.reduce((n, s) => n + size(getSurahData(s)), 0) +
     nuzul.reduce((n, s) => n + size(getNuzulData(s)), 0) +
+    surahs.reduce((n, s) => n + size(getQiraatData(s)), 0) +
     size(getNavIndex()) +
     size(getSearchIndex());
   return {

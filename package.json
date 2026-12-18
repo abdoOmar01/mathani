@@ -16,6 +16,7 @@
     "data:asseraj": "node pipeline/asseraj.ts",
     "data:sahih-musnad": "node pipeline/sahih-musnad.ts",
     "data:nawasikh": "node pipeline/nawasikh.ts",
+    "data:badur": "node pipeline/badur.ts",
     "data:qf-list": "node --env-file-if-exists=.env.local pipeline/qf-sync.ts --list",
     "data:build": "node --env-file-if-exists=.env.local pipeline/build-db.ts",
     "data:check": "node --env-file-if-exists=.env.local pipeline/checks.ts",

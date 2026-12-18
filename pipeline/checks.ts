@@ -243,6 +243,34 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
   check("naskh: 9:5 is cited as abrogating", refs.includes("9:5"));
 }
 
+// القراءات («البدور الزاهرة», pipeline/qiraat.ts).
+{
+  check("qiraat: 10 readers and 20 rawis", one("SELECT count(*) n FROM qiraat_readers").n === 30);
+  const q = one(`SELECT count(DISTINCT e.seq) n, count(DISTINCT a.surah) surahs FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id`);
+  // Every surah but التين, where the book has only «رددناه، أجر غير، جلي».
+  check("qiraat: 3k–5k items in 113 surahs", Number(q.n) > 3000 && Number(q.n) < 5000 && q.surahs === 113, JSON.stringify(q));
+  const words = new Map(all("SELECT id, text_uthmani FROM ayahs").map((a) => [a.id, String(a.text_uthmani).split(" ").filter((t) => t && isWordToken(t)).length]));
+  const bad = all("SELECT ayah_id, word_from, word_to FROM qiraat_entries").filter(
+    (r) => !(Number(r.word_from) >= 0 && Number(r.word_from) <= Number(r.word_to) && Number(r.word_to) < words.get(r.ayah_id)!),
+  );
+  check("qiraat: word positions are valid", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+  const kinds = all("SELECT DISTINCT kind FROM qiraat_entries").map((r) => r.kind);
+  check("qiraat: every kind is known", kinds.every((k) => ["farsh", "usul", "general"].includes(String(k))), kinds.join(","));
+  const named = all("SELECT readers FROM qiraat_entries WHERE kind != 'general'").filter((r) => !r.readers);
+  check("qiraat: every farsh or usul item names a reader", named.length === 0, String(named.length));
+  const farshOn = (s: number, a: number, word: string) =>
+    one(
+      `SELECT count(*) n FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id
+       WHERE a.surah = ? AND a.ayah = ? AND e.kind = 'farsh' AND e.headword = ?`,
+      s, a, word,
+    ).n;
+  check("qiraat: «مالك يوم الدين» is on 1:4", farshOn(1, 4, "مالك يوم الدين") === 1);
+  check("qiraat: «يكذبون» is on 2:10", farshOn(2, 10, "يكذبون") === 1);
+  check("qiraat: «هزوا» is on 2:67", farshOn(2, 67, "هزوا") === 1);
+  const quarters = one(`SELECT count(*) n, sum(to_ayah_id < from_ayah_id) bad FROM qiraat_quarters`);
+  check("qiraat: 400–600 quarter notes, none backwards", Number(quarters.n) >= 400 && Number(quarters.n) <= 600 && !quarters.bad, JSON.stringify(quarters));
+}
+
 db.close();
 if (failures) {
   console.error(`\n${failures} check(s) failed`);

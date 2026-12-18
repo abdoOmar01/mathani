@@ -5,7 +5,9 @@
 // - /data/tafsir/<book>/<n>-<chunk>.json: a tafsir's passages for part of a surah, each once
 //   (a passage explaining ayahs 1–5 is no longer repeated on five pages);
 // - /data/nuzul/<n>.json: the surah's أسباب النزول and الناسخ والمنسوخ entries, only for surahs that
-//   have any (an ayah's `nuzul` counts say whether to load it).
+//   have any (an ayah's `nuzul` counts say whether to load it);
+// - /data/qiraat/<n>.json: the surah's qira'at («البدور الزاهرة»): its items word by word, and the
+//   lists and remarks the book gives at the end of each quarter that touches the surah.
 // Written at build time by route handlers (src/app/data/**) from data/quran.db; this module holds
 // their shapes, the pure helpers both sides share, and the loaders the browser uses.
 import { withBase } from "./base-path.ts";
@@ -27,6 +29,15 @@ export interface DataMeta {
   tajweedRules: { key: string; name: string; description: string; minor: 0 | 1 }[];
   /** The books of /data/nuzul/ files, for their credit lines. */
   nuzulBooks: { asbab: NuzulBook; naskh: NuzulBook };
+  /** The qira'at book (/data/qiraat/), and the ten readers with their rawis, in order. */
+  qiraat: { book: NuzulBook; readers: QiraatReader[] };
+}
+
+/** A reader (reader === key) or one of his rawis. */
+export interface QiraatReader {
+  key: string;
+  name: string;
+  reader: string;
 }
 
 export interface NuzulBook {
@@ -48,6 +59,8 @@ export interface AyahData {
   gharib: [headword: string, meaning: string, from: number, to: number][];
   /** How many أسباب النزول and الناسخ والمنسوخ entries are on the ayah; absent when none. */
   nuzul?: [asbab: number, naskh: number];
+  /** How many qira'at items are on the ayah: farsh (a word read differently), and the others; absent when none. */
+  qiraat?: [farsh: number, other: number];
 }
 
 /** A chunk of one tafsir's passages in a surah: the ayahs its passages cover, and its file number. */
@@ -91,6 +104,37 @@ export interface NuzulData {
   naskh: NaskhClaim[];
 }
 
+/** Where the book names a reader or rawi in a text: [start, end, keys] (QiraatReader.key). */
+export type NameSpan = [start: number, end: number, keys: string[]];
+
+/**
+ * What a qira'at item is about: `farsh`, a word read differently; `usul`, a reader's general rule at
+ * this word (madd, ibdal, imala…); `general`, something true of all the readers.
+ */
+export type QiraatKind = "farsh" | "usul" | "general";
+
+/**
+ * An item of «البدور الزاهرة» on an ayah: the words it is about, the book's headword and text, its
+ * kind, the readers it names and where, and its page (printed, and Shamela's id for the link).
+ * `repeat`: the item was given at an earlier place too («في الموضعين»).
+ */
+export type QiraatItem = [
+  ayah: number, from: number, to: number, headword: string, text: string, kind: QiraatKind, readers: string[], names: NameSpan[], page: number, sourcePage: number, repeat: 0 | 1,
+];
+
+/**
+ * A quarter's lists (الممال, المدغم) or remarks (فوائد), on the ayahs of that quarter (from
+ * surah:ayah to surah:ayah, which may start in an earlier surah), with the names in each line.
+ */
+export type QiraatQuarter = [
+  fromSurah: number, fromAyah: number, toSurah: number, toAyah: number, title: string, lines: string[], names: NameSpan[][], page: number, sourcePage: number,
+];
+
+export interface QiraatData {
+  items: QiraatItem[];
+  quarters: QiraatQuarter[];
+}
+
 /** Everything a full offline copy needs besides the mushaf pages (/data/manifest.json). */
 export interface DataManifest {
   core: string[]; // paths under /data/, plus the indexes the app loads
@@ -103,6 +147,11 @@ export interface DataManifest {
 export const surahFile = (surah: number) => `/data/surah/${surah}.json`;
 export const tafsirFile = (id: string, surah: number, chunk: number) => `/data/tafsir/${id}/${surah}-${chunk}.json`;
 export const nuzulFile = (surah: number) => `/data/nuzul/${surah}.json`;
+export const qiraatFile = (surah: number) => `/data/qiraat/${surah}.json`;
+
+/** The quarter notes that cover an ayah. */
+export const quartersOn = (quarters: QiraatQuarter[], surah: number, ayah: number) =>
+  quarters.filter(([fs, fa, ts, ta]) => (fs < surah || (fs === surah && fa <= ayah)) && (ts > surah || (ts === surah && ayah <= ta)));
 
 /** The entries of a surah's nuzul file that are on an ayah (an entry on ayahs 5–7 is on each). */
 export const nuzulOn = <T extends [number, number, ...unknown[]]>(entries: T[], ayah: number) =>

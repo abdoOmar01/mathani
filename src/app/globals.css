@@ -806,6 +806,8 @@ input:focus-visible {
 [data-tj="slnt"], [data-tj-on="slnt"], [data-tjc="slnt"] { --tj: #8a8a8a; }
 /* غريب الكلمات (<GharibSection>): the word explained, in the accent colour. */
 [data-tj="gharib"], [data-gharib-on], .gharib-word { --tj: var(--accent); }
+/* القراءات (<QiraatSection>): the word read differently, in gold. */
+[data-tj="qiraat"], [data-qiraat-on], .qiraat-word { --tj: var(--gold); }
 
 .tj-dot {
   display: inline-block;
@@ -832,7 +834,8 @@ input:focus-visible {
   color: color-mix(in srgb, var(--tj) 75%, var(--foreground));
 }
 [data-tj-on],
-[data-gharib-on] {
+[data-gharib-on],
+[data-qiraat-on] {
   color: color-mix(in srgb, var(--tj) 75%, var(--foreground));
   background: color-mix(in srgb, var(--tj) 16%, transparent);
   border-radius: 0.3rem;

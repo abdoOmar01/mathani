@@ -14,6 +14,7 @@ import { GharibData } from "@/components/GharibData";
 import { GharibSection } from "@/components/GharibSection";
 import { AsbabSection, NaskhSection } from "@/components/NuzulSections";
 import { TafsirPanel } from "@/components/TafsirPanel";
+import { QiraatSection } from "@/components/QiraatSection";
 import { TajweedSection } from "@/components/TajweedSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
 import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
@@ -30,10 +31,11 @@ const JUMPS: [string, string][] = [
   ["asbab", "سبب النزول"],
   ["naskh", "الناسخ والمنسوخ"],
   ["tajweed", "التجويد"],
+  ["qiraat", "القراءات"],
   ["waqf", "الوقف"],
   ["info", "بيانات الآية"],
 ];
-const OTHER_SCIENCES = ["القراءات", "الإعراب", "المتشابه اللفظي"];
+const OTHER_SCIENCES = ["الإعراب", "المتشابه اللفظي"];
 
 // Short names of the tafsirs (sources.id, see TAFSIRS in pipeline/common.ts), for their tabs.
 const TAFSIR_SHORT: Record<string, string> = {
@@ -309,6 +311,10 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
 
         <AyahSection id="tajweed" title="أحكام التجويد">
           <TajweedSection marks={ayah.tajweed} rules={meta.tajweedRules} words={words} target="ayah-text" />
+        </AyahSection>
+
+        <AyahSection id="qiraat" title="القراءات">
+          <QiraatSection surah={s} ayah={a} words={words} meta={meta.qiraat} target="ayah-text" />
         </AyahSection>
 
         <AyahSection id="gharib" title="غريب الكلمات">

@@ -17,6 +17,7 @@ import {
   getAyahsOfPage,
   getGharibOfPage,
   getNuzulMarksOfPage,
+  getQiraatMarksOfPage,
   getMushafLines,
   getSurahStartPages,
   getSurahs,
@@ -242,7 +243,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
                   {s.basmala && <p className="quran q-basmala pt-2">{s.basmala}</p>}
                 </header>
               )}
-              <AyahList ayahs={g.ayahs} waqfTypes={waqfTypes} surahNames={surahs.map((x) => x.name_ar)} tajweed={tajweed} gharib={gharib} nuzul={getNuzulMarksOfPage(page)} />
+              <AyahList ayahs={g.ayahs} waqfTypes={waqfTypes} surahNames={surahs.map((x) => x.name_ar)} tajweed={tajweed} gharib={gharib} nuzul={getNuzulMarksOfPage(page)} qiraat={getQiraatMarksOfPage(page)} />
             </section>
           );
         })}
