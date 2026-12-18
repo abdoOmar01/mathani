@@ -836,6 +836,31 @@ input:focus-visible {
   color: color-mix(in srgb, var(--tj) 82%, var(--foreground));
 }
 
+/* غريب words in the text (a reading setting, html[data-gharib]; see AyahText, GharibPopup):
+   underlined below the Arabic descenders, a tap opens the meaning. */
+:root[data-gharib] .gh {
+  text-decoration: underline 0.06em color-mix(in srgb, var(--accent) 70%, transparent);
+  text-underline-offset: 0.5em;
+  text-decoration-skip-ink: none;
+  cursor: pointer;
+  border-radius: 0.3rem;
+  outline: none;
+}
+:root[data-gharib] .gh:hover,
+:root[data-gharib] .gh[data-gh-open] {
+  background: var(--accent-soft);
+}
+:root[data-gharib] .gh:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.gharib-popup .ayah-menu-body {
+  width: 18rem;
+}
+.gharib-popup .quran {
+  line-height: 1.9;
+}
+
 /* Bookmark buttons: data-saved is set by AyahActionsHandler for saved places. */
 .bookmark-btn .if-saved,
 .bookmark-btn[data-saved] .if-unsaved {

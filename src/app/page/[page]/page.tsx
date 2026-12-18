@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { BookmarkButton } from "@/components/AyahActionButtons";
 import { AyahList } from "@/components/AyahList";
 import { AyahText } from "@/components/AyahText";
+import { GharibData } from "@/components/GharibData";
 import { MushafFit } from "@/components/MushafFit";
 import { OpeningFrame } from "@/components/OpeningFrame";
 import { PageTurn } from "@/components/PageTurn";
@@ -14,6 +15,7 @@ import { TrackReading, TrackVisibleAyahs } from "@/components/ReadingProgress";
 import { ViewToggle } from "@/components/ViewToggle";
 import {
   getAyahsOfPage,
+  getGharibOfPage,
   getMushafLines,
   getSurahStartPages,
   getSurahs,
@@ -33,6 +35,7 @@ import {
   tajweedRuns,
   tokenize,
 } from "@/lib/quran-text";
+import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
 
 const PAGES = 604;
 
@@ -68,13 +71,18 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
   const surahs = getSurahs();
   const starts = getSurahStartPages();
   const waqfTypes = getWaqfTypeMap();
+  const wordsOf = (id: number) => tokenize(ayahs.get(id)!.text_uthmani).flatMap((t) => (t.kind === "word" ? [t.text] : []));
   // Coloured only when the reader turns it on (Settings.tajweed).
-  const tajweed = new Map(
-    [...getTajweedOfPage(page)].map(([id, places]) => {
-      const words = tokenize(ayahs.get(id)!.text_uthmani).flatMap((t) => (t.kind === "word" ? [t.text] : []));
-      return [id, tajweedRuns(places, words)];
-    }),
-  );
+  const tajweed = new Map([...getTajweedOfPage(page)].map(([id, places]) => [id, tajweedRuns(places, wordsOf(id))]));
+  // Underlined, with a popup meaning, only when the reader turns it on (Settings.gharib).
+  const gharibData: GharibPopupData = {};
+  const gharibEntries = new Map<number, { key: string; from: number; to: number }[]>();
+  for (const g of getGharibOfPage(page)) {
+    const key = gharibKey(g.surah, g.ayah, g.seq);
+    gharibData[key] = [wordsOf(g.ayah_id).slice(g.word_from, g.word_to + 1).join(" "), g.meaning];
+    gharibEntries.set(g.ayah_id, [...(gharibEntries.get(g.ayah_id) ?? []), { key, from: g.word_from, to: g.word_to }]);
+  }
+  const gharib = new Map([...gharibEntries].map(([id, entries]) => [id, gharibWordKeys(entries)]));
 
   // The ayahs view, grouped by surah.
   const groups: { surah: number; ayahs: Ayah[] }[] = [];
@@ -104,6 +112,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
             anchor={ayahAnchor(a.surah, a.ayah)}
             menu={{ id, surahName: surahs[a.surah - 1].name_ar }}
             tajweed={tajweed.get(id)}
+            gharib={gharib.get(id)}
             from={id === l.first_ayah ? l.first_word! : 0}
             to={id === l.last_ayah ? l.last_word! : Infinity}
           />{" "}
@@ -172,6 +181,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
       <PageTurn prev={prev} next={next} />
       <ScrollToHash />
       <TrackReading href={`/page/${page}`} label={label} />
+      <GharibData data={gharibData} />
       <TrackVisibleAyahs />
 
       {/* The page's bars: on phones, in the page view, hidden until the page is tapped (ReaderChrome). */}
@@ -231,7 +241,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
                   {s.basmala && <p className="quran q-basmala pt-2">{s.basmala}</p>}
                 </header>
               )}
-              <AyahList ayahs={g.ayahs} waqfTypes={waqfTypes} surahNames={surahs.map((x) => x.name_ar)} tajweed={tajweed} />
+              <AyahList ayahs={g.ayahs} waqfTypes={waqfTypes} surahNames={surahs.map((x) => x.name_ar)} tajweed={tajweed} gharib={gharib} />
             </section>
           );
         })}

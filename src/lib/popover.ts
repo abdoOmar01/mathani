@@ -1,0 +1,14 @@
+// Placing a small popover (the ayah menu, a غريب word's meaning) by what was tapped.
+
+const GAP = 6;
+const MARGIN = 8;
+
+/** Puts a fixed popover below `anchor`, or above it when there is no room, kept on screen. */
+export function placePopover(el: HTMLElement, anchor: DOMRect) {
+  const { width, height } = el.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  const vh = document.documentElement.clientHeight;
+  const below = anchor.bottom + GAP;
+  el.style.left = `${Math.min(Math.max(anchor.left + anchor.width / 2 - width / 2, MARGIN), vw - width - MARGIN)}px`;
+  el.style.top = `${below + height <= vh - MARGIN ? below : Math.max(anchor.top - GAP - height, MARGIN)}px`;
+}

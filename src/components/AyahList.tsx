@@ -9,13 +9,14 @@ interface Props {
   waqfTypes: Map<string, WaqfType>;
   surahNames: string[]; // index = surah - 1
   tajweed?: Map<number, Record<number, TajweedRun[]>>; // by ayah id (see AyahText)
+  gharib?: Map<number, Record<number, string>>; // by ayah id (see AyahText)
 }
 
 /**
  * The ayahs of a mushaf page, one per row, each with a link to its sciences page. Rows are
  * anchored as #s2a255 and record the reading position (see TrackVisibleAyahs).
  */
-export function AyahList({ ayahs, waqfTypes, surahNames, tajweed }: Props) {
+export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib }: Props) {
   return (
     <ol className="divide-y divide-border rounded-2xl border border-border bg-surface">
       {ayahs.map((a) => {
@@ -33,7 +34,7 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed }: Props) {
             data-read-label={label}
           >
             <p className="q-row">
-              <AyahText id={`t${a.id}`} text={a.text_uthmani} number={a.ayah} waqfTypes={waqfTypes} tajweed={tajweed?.get(a.id)} />
+              <AyahText id={`t${a.id}`} text={a.text_uthmani} number={a.ayah} waqfTypes={waqfTypes} tajweed={tajweed?.get(a.id)} gharib={gharib?.get(a.id)} />
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted">
               <Link

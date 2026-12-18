@@ -78,7 +78,7 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
   `صفحة 50` jump directly; exact-phrase matches rank first; 1–2 letter words match whole words only.
 - **Reading settings** (header): Quran font (the Madinah mushaf's own, KFGQPC Uthmanic Script HAFS, by
   default; Amiri Quran, Scheherazade New, Noto Naskh), text size, theme (system, light, sepia, dark; a
-  picked theme also sets the browser bar's colour), tajweed colours and keeping the screen on while
+  picked theme also sets the browser bar's colour), tajweed colours, غريب words and keeping the screen on while
   reading (Screen Wake Lock, where supported), saved in localStorage and applied before first paint
   (`settingsBootScript` in `src/lib/prefs.ts`). The HAFS
   font encodes the ayah-end sign (digits only, no ۝), the small round zero (U+06E0, Tanzil: U+06DF) and
@@ -117,6 +117,12 @@ its ayahs one per row; ← → keys or a swipe turn pages), `/ayah/?s=2&a=255` (
 - **Tajweed colours** (a reading setting, off by default): the rules' letters are coloured in both views
   of the reader, as in a printed tajweed mushaf (silent letters greyed). The places come down to the
   letter (`tajweed_marks.char_from/char_to`, `tajweedRuns` in `src/lib/quran-text.ts`).
+- **غريب words in the text** (a reading setting, «تمييز الكلمات الغريبة», off by default): the words
+  «السراج» explains are underlined in both views of the reader and in the ayah on the ayah page; a tap (or
+  Enter on a focused word) opens a small popup by it with the meaning, and a link to the ayah's page
+  (`GharibPopup`). `AyahText` marks the words (`<span class="gh" data-gh="2:2:1">`, several keys when a word
+  is in two entries) and the page holds the meanings once (`GharibData`); the underline is CSS only
+  (`html[data-gharib]`), so the static pages serve both states.
 - **Home page**: surahs and juz in two tabs, with a filter for the surahs (by name, number or
   transliteration); «متابعة القراءة» shows how far into the mushaf the last page is.
 - **Ayah page**: chips under the ayah jump to its sections (tafsir first), unfolding a folded one.
