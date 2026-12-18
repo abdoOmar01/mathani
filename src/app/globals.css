@@ -201,17 +201,22 @@ input:focus-visible {
   display: none;
 }
 
+/* The end-of-ayah sign with its number (data-n), always in the Madinah font, whatever the text's
+   font: it draws the ornament around the digits alone. The other fonts draw it only from ۝
+   followed by the digits, which Safari on iOS does not put together: the number came out beside
+   the sign. In those fonts it is set a little larger, to match their text, without making the
+   line taller. */
 .ayah-end {
   color: var(--gold);
   white-space: nowrap;
+  font-family: var(--font-hafs), var(--quran-font), serif;
 }
-/* The end-of-ayah sign with its number (data-n): ۝ followed by the digits, which the Quran font
-   draws inside it; the Madinah font draws the ornament around the digits alone. */
 .ayah-end::before {
-  content: "\06DD" attr(data-n);
-}
-:root:not([data-qfont]) .ayah-end::before {
   content: attr(data-n);
+}
+:root[data-qfont] .ayah-end {
+  font-size: 1.2em;
+  line-height: 1;
 }
 
 /* ---------- Mushaf page (/page/N): the 15 lines of the Madinah mushaf ----------
