@@ -52,7 +52,8 @@ export function tokenize(text: string): Token[] {
  * The Madinah mushaf font (KFGQPC Uthmanic Script HAFS, the default) encodes some things
  * differently from Tanzil's text, which the other fonts follow:
  * - it draws the end-of-ayah ornament around the digits themselves, so the number goes without ۝
- *   (the sign is drawn by CSS from the number, see .ayah-end in globals.css);
+ *   (the sign is drawn by CSS from the number, in this font whichever font the text is in: see
+ *   .ayah-end in globals.css);
  * - its small round zero (over a silent alef or waw: كَفَرُوا۟) is U+06E0; it has no proper glyph for
  *   Tanzil's U+06DF;
  * - iqlab (tanween before ب) is a single haraka with a small meem, as printed: أَلِيمُۢ, شِقَاقِۭ.
