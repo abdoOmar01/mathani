@@ -14,11 +14,16 @@ function fontReady(line: HTMLElement) {
   }
 }
 
+/** How much larger than the page's size a full line may be drawn to fill its width. */
+const MAX_GROW = 1.1;
+
 /**
- * Keeps each mushaf line on one line. The page's font size makes a typical line fill the width
- * (see .mushaf-frame in globals.css), but the screen font is not the mushaf's calligraphy, so some
- * lines come out wider: those get a smaller font (--fit). Widths scale with the page, so the
- * factor holds at every screen size.
+ * Sizes each mushaf line to the page width, line by line. The page's font size makes a typical
+ * line about fill the width (see .mushaf-frame in globals.css), but the screen font is not the
+ * mushaf's calligraphy, so line widths vary: a line that comes out wider gets a smaller font
+ * (--fit), and a full line that comes out narrower a larger one, up to MAX_GROW, so justifying it
+ * does not leave wide gaps between its words. Widths scale with the page, so the factor holds at
+ * every screen size.
  *
  * The page must never be seen unfitted, so this runs in a layout effect: on a page turn the lines
  * are measured and fitted before the browser paints the new page (and before a page-turn view
@@ -53,9 +58,13 @@ export function MushafFit({ page }: { page: number }) {
       const natural = lines.map((l) => l.getBoundingClientRect().width);
       box.classList.remove("mushaf-measuring");
       const fits: PageFits = {};
+      const opening = box.classList.contains("mushaf-opening");
       lines.forEach((l, i) => {
-        const room = l.clientWidth;
-        if (natural[i] > room) fits[children.indexOf(l)] = Math.floor((room / natural[i]) * 1000) / 1000;
+        // Full lines grow to the width too (a little), so their words are not set far apart;
+        // centred lines (and the opening pages, all centred) keep the page's size.
+        const grow = opening || l.classList.contains("mushaf-centered") ? 1 : MAX_GROW;
+        const f = Math.min(grow, Math.floor((l.clientWidth / natural[i]) * 1000) / 1000);
+        if (f !== 1) fits[children.indexOf(l)] = f;
       });
       apply(children, fits);
       saveFits(font, page, fits);

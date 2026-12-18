@@ -19,19 +19,19 @@
   /* Quran font (reading settings) and how many of its em fit across a mushaf line. The default
      is the Madinah mushaf's font; Amiri Quran draws any mark it lacks. */
   --quran-font: var(--font-hafs), var(--font-amiri-quran);
-  --mushaf-k: 18;
+  --mushaf-k: 17;
 }
 :root[data-qfont="amiri"] {
   --quran-font: var(--font-amiri-quran);
-  --mushaf-k: 19;
+  --mushaf-k: 18;
 }
 :root[data-qfont="scheherazade"] {
   --quran-font: var(--font-scheherazade);
-  --mushaf-k: 20;
+  --mushaf-k: 19;
 }
 :root[data-qfont="naskh"] {
   --quran-font: var(--font-naskh);
-  --mushaf-k: 20;
+  --mushaf-k: 19;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -216,10 +216,12 @@ input:focus-visible {
 
 /* ---------- Mushaf page (/page/N): the 15 lines of the Madinah mushaf ----------
    Every line spans the page width, so the font size follows the width: 1/--mushaf-k of it (set
-   per font at the top of this file). At that size 4 in 5 of the 8,820 text lines fit, measured in
-   each font (the Madinah font's words are narrower: k = 18 against Amiri's 19, so its text is
-   larger); <MushafFit> shrinks the others (by 5% for most, about 20% at worst). The page is as wide as the screen on phones; on larger screens
-   the reader's text size sets its width. */
+   per font at the top of this file). At that size the median line, measured in each font over the
+   8,820 text lines, is 96–97% of the width (the Madinah font's words are narrower: k = 17 against
+   Amiri's 18, so its text is larger). <MushafFit> then sizes each line to the width: about two in
+   five come out wider and are shrunk (by 6% for most, about 25% at worst); full lines that come
+   out narrower grow by up to 10%, so their words are not set far apart. The page is as wide as
+   the screen on phones; on larger screens the reader's text size sets its width. */
 .mushaf-width {
   width: min(100%, calc(34rem * var(--quran-scale)));
   margin-inline: auto;
