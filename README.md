@@ -152,8 +152,10 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   tapping a row highlights its words in the ayah. Each reader's own rules at that place (usul) and what is
   true for all readers are folded, and so are the lists the book gives at the end of each quarter (الممال,
   المدغم). Under each farsh ruling, its readings rawi by rawi («عاصم، الكسائي، روح: بإثبات ألف…»), split
-  from the book's text by `parseRuling` (93% of them; «الباقون» expanded to the rawis not named; the rest
-  are shown as the book writes them only), and how the eight printed mushafs write those words, each in
+  from the book's text by `parseRuling` (90% of them: «الباقون» is every rawi not named before it, and a
+  «بخلف» note names the rawi it is about; a ruling that would put a rawi in two readings, or that makes
+  an exception («إلا هشاما»), is not split and is shown as the book writes it only), and how the eight
+  printed mushafs write those words, each in
   its riwaya's font. A filter (saved) keeps the items of one reader or one of the twenty rawis, through
   the split readings where there are any.
   Passages corrected by al-Sulami are marked «مُصحَّح». In the reader's ayah view an ayah with farsh gets an
@@ -267,7 +269,8 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   (`src/fonts/Uthmanic*-v-3.0.ttf`, `UthmanicDouri-V20.ttf`) is copied unmodified from that repository.
   Each page's 15 lines are its text lines (`line_starts`) with a surah-name line and a basmala line before
   each surah, exactly 15 on every page of every file. al-Bazzi's file has no juz or hizb: they come from
-  Hafs's, through the shared word numbers.
+  Hafs's, through the shared word numbers. A juz starts at its first hizb's mark: in six places a file's
+  juz layer is a few ayahs off its own hizb and quarter marks (`divisionsOf`).
 - **Qunbul:** the King Fahd Complex's Qunbul text and font (`qumbul.7.ttf`, copied unmodified) as
   [thetruetruth/quran-data-kfgqpc](https://github.com/thetruetruth/quran-data-kfgqpc) publishes them, at a
   pinned commit with SHA-256. It gives the text ayah by ayah; every ayah has al-Bazzi's page and lines and,

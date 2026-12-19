@@ -683,7 +683,7 @@ const RAWIS_OF: Record<string, string[]> = Object.fromEntries([
   ...RAWIS.map((k) => [k, [k]]),
 ]);
 
-/** One reading of a ruling: what is read, by which rawis, and a note («بخلف»: one of two ways). */
+/** One reading of a ruling: what is read, by which rawis, and a note («بخلف عن الدوري»: one of his two ways). */
 export interface Reading {
   reading: string;
   rawis: string[];
@@ -691,20 +691,24 @@ export interface Reading {
 }
 
 // «الباقون», «غيرهم»: every rawi the ruling has not named.
-const REST = /(?<![\u0621-\u064A])(?:(?:و?ال)?باقون|(?:و?ال)?باقين|باقي القراء|باقي العشرة|و?غيرهم|و?غيره)(?![\u0621-\u064A])/g;
+const REST = /(?<![\u0621-\u064A])(?:(?:و?ال)?باقون|(?:و?ال)?باقين|باقي القراء|باقي العشرة|و?غيرهما|و?غيرهم|و?غيره)(?![\u0621-\u064A])/g;
 const KHULF = /\s*(?:ب|من غير )?(?:خلف|خلاف)\s+عن(?:ه|هما|هم)(?![\u0621-\u064A])/;
 // Between two names of one group: «و», «،», «عن» (a rawi «عن» his reader), «بخلف عنه»…
 const JOIN = /^[\s،,و]*(?:(?:ب|من غير )?(?:خلف|خلاف)\s+عن(?:ه|هما|هم)[\s،,و]*)?$/;
 const OPENER = /^(?:و?(?:قد\s+)?قرأ(?:ه|ها|هما|وا)?|و?قرءوا)(?:\s+|$)/;
 // The book's remarks after a reading: «وهو آخر الربع», «وقد تقدم…».
-const REMARK = /\s+(?:و?لا خلاف|و?هو آخر|و?قد تقدم|كما تقدم|ولا يخفى|وهذا مذهب|وتقدم|وسبق).*$/;
+const REMARK = /\s+(?:و?لا [\u0621-\u064A]+ (?:فيه|فيها|لهما|لهم|له)(?![\u0621-\u064A])|و?لا خلاف|و?هو آخر|و?قد تقدم|كما تقدم|ولا يخفى|وهذا مذهب|وتقدم|وسبق).*$/;
 // Leading «و» is the book's «and» (one: «ووقف» is «and he stopped»).
-const trim = (s: string) => s.replace(/^[\s،,.]+(?:و(?=[\u0621-\u064A]{2}))?|^و(?=[\u0621-\u064A]{2})|[\s،,.]+$/g, "").replace(/\s+و$/, "").trim();
+const trim = (s: string) => s.replace(/^[\s،,.؛]+(?:و(?!صلا|قفا)(?=[\u0621-\u064A]{2}))?|^و(?!صلا|قفا)(?=[\u0621-\u064A]{2})|[\s،,.؛]+$/g, "").replace(/\s+(?:[وف]?ل|[وف])$/, "").trim();
 // The book's asides inside a ruling, up to the end of their clause: «وهو الوجه الثاني لأبي جعفر»,
 // «وذكر الشاطبي الخلاف لهشام…», «ولا يخفى ترقيق رائه لورش». They name rawis but are no reading.
 const ASIDE = /(?<=^|[\s،.])و?(?:ذكر|بهذا الوجه|هو الوجه|لا يخفى|لا خلاف|أجمعوا|اتفق|لا إبدال)(?![\u0621-\u064A])[^،.]*/g;
+// «وأبدل», «وفتحها»: a verb that starts a reading, in a gap after another reading.
+const VERB_AT =
+  /\sو(?:أبدل|ابدل|فتح|ضم|كسر|أسكن|اسكن|حذف|أثبت|اثبت|شدد|خفف|سهل|أمال|قلل|رقق|فخم|غلظ|نقل|أدغم|أظهر|مد|قصر|زاد|نون)(?:ه|ها|هما|هن)?(?![\u0621-\u064A])/;
 // A sentence that goes on with the ruling: «والباقون…», «وقرأ…», or one that opens with a name.
-const GOES_ON = /^[\s.،]*و?(?:قرأ|قرءوا|الباقون|الباقين|باقي|غيرهم)/;
+// («والوجه الثاني للدوري…» too: it goes on to «والباقون».)
+const GOES_ON = /^[\s.،]*و?(?:قرأ|قرءوا|الباقون|الباقين|باقي|غيرهم|الوجه)/;
 
 /**
  * Splits a ruling of «البدور الزاهرة» into its readings: «قرأ عاصم والكسائي… بإثبات ألف… والباقون
@@ -718,25 +722,47 @@ export function parseRuling(text: string): Reading[] | null {
   const sentences = text.split(/(?<=[.\n])/);
   let body = sentences[0];
   for (const next of sentences.slice(1)) {
+    if (!next.trim()) {
+      body += next; // the line break after a «.»
+      continue;
+    }
     const name = namesIn(next)[0];
     if (!GOES_ON.test(next) && !(name && name[0] <= next.search(/\S/) + 2)) break;
     body += next;
   }
   body = body.replace(/\n/g, " ").replace(ASIDE, "");
-  type Group = { start: number; end: number; keys: string[]; rest: boolean; khulf?: boolean };
+  type Name = { start: number; end: number };
+  type Group = Name & { keys: string[]; rest: boolean; names: Name[]; note: string; aside: boolean };
+  // «لحمزة», «وللدوري»: «for Hamza», a remark about him, not who reads what.
+  // (namesIn's span starts after «ل», «ول», or, before «ال», at «لل».)
+  const forName = (start: number) =>
+    /(?:^|[^\u0621-\u064A])[وف]?ل$/.test(body.slice(Math.max(0, start - 3), start)) || body.startsWith("لل", start);
   const spans: Group[] = [
-    ...namesIn(body).map(([start, end, keys]) => ({ start, end, keys, rest: false })),
-    ...[...body.matchAll(REST)].map((m) => ({ start: m.index, end: m.index + m[0].length, keys: [], rest: true })),
+    ...namesIn(body).map(([start, end, keys]) => ({ start, end, keys, rest: false, names: [{ start, end }], note: "", aside: forName(start) })),
+    ...[...body.matchAll(REST)].map((m) => ({ start: m.index, end: m.index + m[0].length, keys: [], rest: true, names: [], note: "", aside: false })),
   ].sort((a, b) => a.start - b.start);
+  const nameText = (n: Name) => body.slice(n.start, n.end);
   const groups: Group[] = [];
   for (const s of spans) {
     const last = groups.at(-1);
     const between = body.slice(last?.end ?? 0, s.start);
-    if (last && !last.rest && !s.rest && JOIN.test(between)) {
+    // «قرأ أبو عمرو بخلف عن الدوري»: one reading, one way of al-Duri's.
+    if (last && !last.rest && !s.rest && /^\s*(?:ب|من غير )?(?:خلف|خلاف)\s+عن\s*$/.test(between)) {
+      const of = new Set(last.keys.flatMap((k) => RAWIS_OF[k] ?? []));
+      if (s.keys.flatMap((k) => RAWIS_OF[k] ?? []).every((r) => of.has(r))) {
+        last.end = s.end;
+        last.note = `بخلف عن ${nameText(s)}`;
+        continue;
+      }
+    }
+    if (last && !last.rest && !s.rest && !s.aside && !last.aside && JOIN.test(between)) {
+      const k = between.match(KHULF);
+      // «بخلف عنه» after one name of several is his; «عنهما», «عنهم», as the book says.
+      if (k) last.note = /عنه$/.test(k[0]) && last.names.length > 1 ? `بخلف عن ${nameText(last.names.at(-1)!)}` : k[0].trim();
       last.end = s.end;
       last.keys.push(...s.keys);
-      if (KHULF.test(between)) last.khulf = true;
-    } else groups.push({ ...s, keys: [...s.keys] });
+      last.names.push(...s.names);
+    } else groups.push({ ...s, keys: [...s.keys], names: [...s.names] });
   }
   if (!groups.length || groups.filter((g) => g.rest).length > 1) return null;
 
@@ -744,41 +770,58 @@ export function parseRuling(text: string): Reading[] | null {
   // or «.»; the rest, what the group after does.
   const prefix: string[] = groups.map(() => "");
   const suffix: string[] = groups.map(() => "");
-  const notes: string[] = groups.map(() => "");
+  const khulfAfter = (g: Group, gap: string) => {
+    const k = gap.match(KHULF);
+    if (!k || k.index! >= 3) return gap;
+    g.note = /عنه$/.test(k[0]) && g.names.length > 1 ? `بخلف عن ${nameText(g.names.at(-1)!)}` : k[0].trim();
+    return gap.slice(k.index! + k[0].length);
+  };
   groups.forEach((g, i) => {
     const from = i ? groups[i - 1].end : 0;
     let gap = body.slice(from, g.start);
     if (i) {
-      const k = gap.match(KHULF);
-      if (k && k.index! < 3) {
-        notes[i - 1] = "بخلف";
-        gap = gap.slice(k.index! + k[0].length);
-      }
-      const cut = Math.max(gap.lastIndexOf("،"), gap.lastIndexOf("."));
-      if (cut >= 0) {
+      gap = khulfAfter(groups[i - 1], gap);
+      const cut = Math.max(gap.lastIndexOf("،"), gap.lastIndexOf("."), gap.lastIndexOf("؛"));
+      // A verb-first reading («وأبدل همزه ورش…») after one that reads «بكذا»: the verb starts it.
+      const verb = /^\s*ب/.test(body.slice(g.end)) ? -1 : gap.search(VERB_AT);
+      if (groups[i - 1].aside) {
+        if (cut >= 0) prefix[i] = gap.slice(cut + 1); // what follows «لفلان كذا» to the next «،» is about him
+      } else if (cut >= 0) {
         suffix[i - 1] = gap.slice(0, cut);
         prefix[i] = gap.slice(cut + 1);
+      } else if (/^\s*ب/.test(gap) && verb > 0) {
+        suffix[i - 1] = gap.slice(0, verb);
+        prefix[i] = gap.slice(verb);
       } else if (/^\s*ب/.test(gap)) suffix[i - 1] = gap;
       else prefix[i] = gap;
     } else prefix[i] = gap.slice(Math.max(gap.lastIndexOf("،"), gap.lastIndexOf(".")) + 1);
   });
   const last = groups.length - 1;
-  let tail = body.slice(groups[last].end);
-  const k = tail.match(KHULF);
-  if (k && k.index! < 3) {
-    notes[last] = "بخلف";
-    tail = tail.slice(k.index! + k[0].length);
-  }
-  suffix[last] = tail.split(/[،.]/)[0];
+  suffix[last] = khulfAfter(groups[last], body.slice(groups[last].end)).split(/[،.]/)[0];
 
-  const named = new Set(groups.flatMap((g) => g.keys.flatMap((k) => RAWIS_OF[k] ?? [])));
+  // «الباقون» are the rawis not named before it; what follows it is about other words or ways, kept
+  // only when it names no rawi already given a reading.
+  const restAt = groups.findIndex((g) => g.rest);
+  const named = new Set(groups.slice(0, restAt < 0 ? groups.length : restAt).flatMap((g) => g.keys.flatMap((k) => RAWIS_OF[k] ?? [])));
+  // «الباقون» in a sentence the split stopped before: its readings would be missing.
+  if (restAt < 0 && new RegExp(REST.source).test(text)) return null;
+  // «والباقون… إلا هشاما»: an exception the split does not follow.
+  if (restAt >= 0 && /(?:^|\s)إلا\s/.test(suffix[restAt])) return null;
   const out: Reading[] = [];
-  groups.forEach((g, i) => {
-    const reading = `${trim(prefix[i]).replace(OPENER, "")} ${trim(suffix[i].replace(REMARK, ""))}`.replace(/\s+/g, " ").trim();
-    if (g.khulf) notes[i] = "بخلف";
+  const given = new Set<string>();
+  for (const [i, g] of groups.entries()) {
+    if (g.aside) continue;
+    const own = suffix[i].split('"')[0]; // «… " يؤمنون " سبق نظيره»: the next word's remark
+    const reading = `${trim(prefix[i]).replace(OPENER, "")} ${trim(own.replace(REMARK, ""))}`.replace(/\s+/g, " ").trim();
     const rawis = g.rest ? RAWIS.filter((r) => !named.has(r)) : [...new Set(g.keys.flatMap((k) => RAWIS_OF[k] ?? []))];
-    if (rawis.length) out.push({ reading, rawis: RAWIS.filter((r) => rawis.includes(r)), note: notes[i] });
-  });
+    if (!rawis.length) continue;
+    if (rawis.some((r) => given.has(r))) {
+      if (restAt >= 0 && i > restAt) continue;
+      return null; // a rawi in two readings: not split right
+    }
+    rawis.forEach((r) => given.add(r));
+    out.push({ reading, rawis: RAWIS.filter((r) => rawis.includes(r)), note: g.note });
+  }
   if (!out.length || out.some((r) => !r.reading || r.reading.length > 160)) return null;
   return out;
 }

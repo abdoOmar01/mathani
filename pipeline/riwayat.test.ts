@@ -195,6 +195,8 @@ test("the real mushafs: every page with its lines, the divisions, and Qunbul on 
     pages.forEach((p, i) => assert.equal(p.length, linesOnPage(i + 1), `${key} page ${i + 1}`));
     const d = divisionsOf(m, hafs);
     assert.deepEqual([d.juz.length, d.hizb.length, d.part.length], [30, 60, 60 * d.parts], key);
+    // Each juz starts a hizb, and each hizb a quarter (or eighth): one mark on the page for each.
+    assert.ok(d.juz.every((p, i) => p === d.hizb[2 * i]) && d.hizb.every((p, i) => p === d.part[i * d.parts]), `${key} divisions`);
   }
   const qunbul = readMushaf("qunbul");
   assert.equal(qunbul.ayah_starts.length, 6220);

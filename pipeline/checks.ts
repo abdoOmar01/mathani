@@ -316,13 +316,16 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
     check(`riwayat: ${key}'s 114 surahs start in order`, starts.length === 114 && starts.every((p, i) => !i || p >= starts[i - 1]), starts.slice(0, 5).join(","));
     const w = one(
       `SELECT count(*) n, sum(page IS NULL) nopage, sum(kind = 'farsh') farsh, sum(kind = 'usul') usul, sum(division = 'juz') juz,
+              sum(division IN ('juz', 'hizb')) hizb, count(division) parts, (SELECT parts FROM riwayat WHERE key = ?) per,
               (SELECT max(page) FROM riwaya_pages WHERE riwaya = ?) pages FROM riwaya_words WHERE riwaya = ?`,
       key,
       key,
+      key,
     );
+    // Each juz on a hizb's first word and each hizb on a part's: one mark each on the page.
     check(
-      `riwayat: ${key}'s words are all on its pages, with its 30 juz, 300–1200 farsh and 100–8000 usul differences`,
-      Number(w.n) > 77000 && !w.nopage && w.juz === 30 && w.pages === 604 && Number(w.farsh) >= 300 && Number(w.farsh) <= 1200 && Number(w.usul) >= 100 && Number(w.usul) <= 8000,
+      `riwayat: ${key}'s words are all on its pages, with 30 juz, 60 hizb, their parts, 300–1200 farsh and 100–8000 usul differences`,
+      Number(w.n) > 77000 && !w.nopage && w.juz === 30 && w.hizb === 60 && w.parts === 60 * Number(w.per) && w.pages === 604 && Number(w.farsh) >= 300 && Number(w.farsh) <= 1200 && Number(w.usul) >= 100 && Number(w.usul) <= 8000,
       JSON.stringify(w),
     );
   }

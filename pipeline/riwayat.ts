@@ -450,13 +450,17 @@ export interface Divisions {
 }
 
 export function divisionsOf(m: Mushaf, hafs: Mushaf): Divisions {
+  // A juz is two hizbs: each starts where its first hizb does. In a few places a file's juz layer is a
+  // few ayahs off its own hizb and quarter (or eighth) marks, which the pages show (۞): juz 4 and 11 in
+  // Hafs's (its hizb marks are where Tanzil starts those juz), juz 20 and 22 in Qalun's, juz 11 and 26
+  // in al-Duri's and al-Susi's. Following the marks keeps a page's juz and its marks together.
+  const withJuz = (d: Omit<Divisions, "juz">): Divisions => ({ ...d, juz: d.hizb.filter((_, i) => i % 2 === 0) });
   if (m.juz_starts && m.hizb_starts && (m.thumn_starts || m.rubu_al_hizb_starts)) {
-    return {
-      juz: m.juz_starts,
+    return withJuz({
       hizb: m.hizb_starts,
       part: m.thumn_starts ?? m.rubu_al_hizb_starts!,
       parts: m.thumn_starts ? 8 : 4,
-    };
+    });
   }
   const own = divisionsOf(hafs, hafs);
   const hafsNumbers = numbersOf(hafs);
@@ -470,5 +474,5 @@ export function divisionsOf(m: Mushaf, hafs: Mushaf): Divisions {
       if (p === undefined) throw new Error(`${m.mushaf.key}: no word for Hafs's division at ${h}`);
       return p;
     });
-  return { juz: map(own.juz), hizb: map(own.hizb), part: map(own.part), parts: own.parts };
+  return withJuz({ hizb: map(own.hizb), part: map(own.part), parts: own.parts });
 }

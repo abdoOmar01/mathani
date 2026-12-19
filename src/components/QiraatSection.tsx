@@ -188,7 +188,7 @@ function Readings({ readings, meta, chosen }: { readings: QiraatReading[]; meta:
       {readings.map(([reading, rawis, note], i) => (
         <li key={i} className={mine.some((r) => rawis.includes(r)) ? "rounded bg-accent-soft px-1 text-accent" : ""}>
           <strong>{rawiNames(meta, rawis)}</strong>: {reading}
-          {note && <span className="text-muted"> ({note === "بخلف" ? "بخلف عنه" : note})</span>}
+          {note && <span className="text-muted"> ({note})</span>}
         </li>
       ))}
     </ul>
