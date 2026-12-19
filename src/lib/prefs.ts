@@ -23,14 +23,16 @@ export const QURAN_FONTS = [
 ] as const;
 export type QuranFont = (typeof QURAN_FONTS)[number]["id"];
 /**
- * The riwaya the reader's ayah view and the ayah page show the text in (html[data-riwaya]); the
- * mushaf pages are always Hafs's. The keys of pipeline/riwayat.ts RIWAYAT (a test keeps them equal).
+ * The riwaya the reader reads in (html[data-riwaya]): with one other than Hafs, the mushaf pages open
+ * that riwaya's own mushaf (/riwaya/, see RiwayaRedirect) and the ayah page shows its text too. The
+ * keys of pipeline/riwayat.ts RIWAYAT (a test keeps them equal).
  */
 export const RIWAYAT = [
   { id: "hafs", label: "حفص عن عاصم" },
   { id: "qalun", label: "قالون عن نافع" },
   { id: "warsh", label: "ورش عن نافع" },
   { id: "bazzi", label: "البزي عن ابن كثير" },
+  { id: "qunbul", label: "قنبل عن ابن كثير" },
   { id: "duri", label: "الدوري عن أبي عمرو" },
   { id: "susi", label: "السوسي عن أبي عمرو" },
   { id: "shubah", label: "شعبة عن عاصم" },

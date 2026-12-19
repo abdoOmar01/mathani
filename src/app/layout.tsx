@@ -33,10 +33,11 @@ const hafs = localFont({
 const qalun = localFont({ src: "../fonts/UthmanicQaloun-v-3.0.ttf", variable: "--font-qalun", weight: "400", display: "swap", preload: false });
 const warsh = localFont({ src: "../fonts/UthmanicWarsh-v-3.0.ttf", variable: "--font-warsh", weight: "400", display: "swap", preload: false });
 const bazzi = localFont({ src: "../fonts/UthmanicBazzi-v-3.0.ttf", variable: "--font-bazzi", weight: "400", display: "swap", preload: false });
+const qunbul = localFont({ src: "../fonts/qumbul.7.ttf", variable: "--font-qunbul", weight: "400", display: "swap", preload: false });
 const duri = localFont({ src: "../fonts/UthmanicDouri-V20.ttf", variable: "--font-duri", weight: "400", display: "swap", preload: false });
 const susi = localFont({ src: "../fonts/UthmanicSousi-v-3.0.ttf", variable: "--font-susi", weight: "400", display: "swap", preload: false });
 const shubah = localFont({ src: "../fonts/UthmanicShubah-v-3.0.ttf", variable: "--font-shubah", weight: "400", display: "swap", preload: false });
-const riwayaFonts = [qalun, warsh, bazzi, duri, susi, shubah].map((f) => f.variable).join(" ");
+const riwayaFonts = [qalun, warsh, bazzi, qunbul, duri, susi, shubah].map((f) => f.variable).join(" ");
 
 // Optional Quran font (reading settings), and the fallback for any mark the default font lacks.
 const amiriQuran = Amiri_Quran({

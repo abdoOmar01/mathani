@@ -14,7 +14,7 @@ import { ASSERAJ_FILE, placeEntry, type AsserajFile } from "./gharib.ts";
 import { SAHIH_MUSNAD_FILE, type SahihMusnadFile } from "./nuzul.ts";
 import { NAWASIKH_FILE, type NawasikhFile } from "./naskh.ts";
 import { BADUR_FILE, READERS, namesIn, readersIn, type BadurFile } from "./qiraat.ts";
-import { HAFS_FILE, RIWAYAT, RIWAYAT_COMMIT, RIWAYAT_REPO, alignRiwaya, readMushaf } from "./riwayat.ts";
+import { HAFS_FILE, QUNBUL_REPO, RIWAYAT, RIWAYAT_COMMIT, RIWAYAT_REPO, alignRiwaya, alignWords, divisionsOf, layoutOf, readMushaf } from "./riwayat.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
 
 // ---------- helpers ----------
@@ -318,17 +318,63 @@ db.exec(`
   );
   CREATE INDEX qiraat_quarters_by_ayah ON qiraat_quarters (from_ayah_id, to_ayah_id);
 
-  -- The text in other riwayat (pipeline/riwayat.ts): each Hafs ayah as the riwaya writes it. words is
-  -- a JSON list (with the waqf signs); ends: [word, ayah] where an ayah of the riwaya's own count ends;
-  -- diffs: [word, Hafs words] for the words read differently from Hafs.
+  -- The text in other riwayat (pipeline/riwayat.ts), each in its own printed mushaf. parts: 4 when
+  -- its hizbs are in quarters, 8 in eighths; basmala: its own way of writing it.
   CREATE TABLE riwayat (
     key TEXT PRIMARY KEY,
     rawi TEXT NOT NULL REFERENCES qiraat_readers(key),
     name TEXT NOT NULL,
     short TEXT NOT NULL,
     ayah_count INTEGER NOT NULL,
+    parts INTEGER NOT NULL CHECK (parts IN (4, 8)),
+    basmala TEXT NOT NULL,
     sort INTEGER NOT NULL
   );
+  -- Every word of each riwaya, in order (pos), with the page it is printed on and its own ayah
+  -- (0: al-Fatiha's unnumbered basmala; ayah_end: the number when the ayah ends on it). With where it
+  -- falls in Hafs: the ayah, and the words of it it covers (hafs_from–hafs_to, as ayah_words counts
+  -- them; NULL for a word Hafs does not have). hafs_form: the Hafs words in its place when it is read
+  -- differently (NULL when it is read as Hafs reads it), and kind: farsh when «البدور الزاهرة» lists a
+  -- difference on those words, else usul. division: a juz, hizb or part of a hizb starts on it.
+  CREATE TABLE riwaya_words (
+    riwaya TEXT NOT NULL REFERENCES riwayat(key),
+    pos INTEGER NOT NULL,
+    page INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    surah INTEGER NOT NULL,
+    ayah INTEGER NOT NULL,
+    ayah_end INTEGER,
+    hafs_ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
+    hafs_from INTEGER,
+    hafs_to INTEGER,
+    hafs_form TEXT,
+    kind TEXT CHECK (kind IN ('farsh', 'usul')),
+    division TEXT CHECK (division IN ('juz', 'hizb', 'part')),
+    PRIMARY KEY (riwaya, pos)
+  ) WITHOUT ROWID;
+  CREATE INDEX riwaya_words_by_hafs ON riwaya_words (riwaya, hafs_ayah_id);
+  -- The lines of each printed page: a surah's name, a basmala, or words (first_pos–last_pos).
+  CREATE TABLE riwaya_lines (
+    riwaya TEXT NOT NULL REFERENCES riwayat(key),
+    page INTEGER NOT NULL,
+    line INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('surah_name', 'basmala', 'text')),
+    surah INTEGER,
+    first_pos INTEGER,
+    last_pos INTEGER,
+    PRIMARY KEY (riwaya, page, line)
+  ) WITHOUT ROWID;
+  -- Where each page starts: its juz, and its part of a hizb counted from the start (hizb: part / parts).
+  CREATE TABLE riwaya_pages (
+    riwaya TEXT NOT NULL REFERENCES riwayat(key),
+    page INTEGER NOT NULL,
+    juz INTEGER NOT NULL,
+    part INTEGER NOT NULL,
+    PRIMARY KEY (riwaya, page)
+  ) WITHOUT ROWID;
+  -- Each Hafs ayah as the riwaya writes it, for the ayah page: words is a JSON list (with the waqf
+  -- signs); ends: [word, ayah] where an ayah of the riwaya's own count ends; diffs: [word, Hafs words,
+  -- kind] for the words read differently from Hafs.
   CREATE TABLE riwaya_ayahs (
     riwaya TEXT NOT NULL REFERENCES riwayat(key),
     ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
@@ -418,7 +464,7 @@ insSource.run(
 );
 insSource.run(
   "riwayat", "riwaya", "مصاحف الروايات الرقمية", "مجمع الملك فهد لطباعة المصحف الشريف", null,
-  `نصوص المجمع لروايات ${RIWAYAT.map((r) => r.short).join(" و")}، كما نشرها Quran.ws مرقّمةً كلمةً كلمة (quran-text، الإصدار ${RIWAYAT_COMMIT.slice(0, 7)})، مع خطوط المجمع لكل رواية دون تعديل`,
+  `نصوص المجمع لروايات ${RIWAYAT.filter((r) => !r.from).map((r) => r.short).join(" و")}، كما نشرها Quran.ws مرقّمةً كلمةً كلمة بصفحاتها وأسطرها (quran-text، الإصدار ${RIWAYAT_COMMIT.slice(0, 7)})، ونص رواية قنبل من بيانات المجمع (KFGQPC Qumbul Uthmanic Data، الإصدار ٠٫٧، عن ${QUNBUL_REPO.replace("https://", "")}) على صفحات مصحف البزي وأسطره، مع خطوط المجمع لكل رواية دون تعديل`,
   "بيانات Quran.ws بترخيص CC BY 4.0؛ النص والخطوط بشروط استخدام مجمع الملك فهد (مجانًا في المواقع والبرامج)",
   RIWAYAT_REPO, null, null,
 );
@@ -743,20 +789,68 @@ for (const t of TAFSIRS) {
 // ---------- other riwayat ----------
 {
   const hafs = readMushaf(HAFS_FILE.key);
-  const insRiwaya = db.prepare("INSERT INTO riwayat (key, rawi, name, short, ayah_count, sort) VALUES (?, ?, ?, ?, ?, ?)");
+  // Hafs's mushaf file splits the ayahs into the same words as ayah_words, but for one: it writes
+  // «لَّوۡمَا» (15:7) as one word, Tanzil as two.
+  const tanzilWords = (s: number, a: number, k: number): [number, number] =>
+    s === 15 && a === 7 ? (k === 0 ? [0, 1] : [k + 1, k + 1]) : [k, k];
+  const farsh = new Map<number, [number, number][]>(); // ayah id -> the words of its farsh items
+  for (const r of db.prepare("SELECT ayah_id, word_from, word_to FROM qiraat_entries WHERE kind = 'farsh'").all() as { ayah_id: number; word_from: number; word_to: number }[]) {
+    farsh.set(r.ayah_id, [...(farsh.get(r.ayah_id) ?? []), [r.word_from, r.word_to]]);
+  }
+  const insRiwaya = db.prepare("INSERT INTO riwayat (key, rawi, name, short, ayah_count, parts, basmala, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  const insWord = db.prepare(
+    `INSERT INTO riwaya_words (riwaya, pos, page, text, surah, ayah, ayah_end, hafs_ayah_id, hafs_from, hafs_to, hafs_form, kind, division)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const insLine = db.prepare("INSERT INTO riwaya_lines (riwaya, page, line, kind, surah, first_pos, last_pos) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  const insPage = db.prepare("INSERT INTO riwaya_pages (riwaya, page, juz, part) VALUES (?, ?, ?, ?)");
   const insRiwayaAyah = db.prepare("INSERT INTO riwaya_ayahs (riwaya, ayah_id, words, ends, diffs) VALUES (?, ?, ?, ?, ?)");
   const counts: string[] = [];
   RIWAYAT.forEach((r, i) => {
     const m = readMushaf(r.key);
-    insRiwaya.run(r.key, r.rawi, r.name, r.short, m.ayah_starts.length, i + 1);
-    let diffs = 0;
-    for (const a of alignRiwaya(hafs, m)) {
-      const id = idByKey.get(`${a.surah}:${a.ayah}`);
-      if (!id) throw new Error(`riwayat: ${r.key} has a word on ${a.surah}:${a.ayah}, not an ayah`);
-      insRiwayaAyah.run(r.key, id, JSON.stringify(a.words), JSON.stringify(a.ends), JSON.stringify(a.diffs));
-      diffs += a.diffs.length;
+    const words = alignWords(hafs, m);
+    const pages = layoutOf(m);
+    const div = divisionsOf(m, hafs);
+    const basmala = words.slice(0, 4).map((w) => w.text).join(" ");
+    insRiwaya.run(r.key, r.rawi, r.name, r.short, m.ayah_starts.length, div.parts, basmala, i + 1);
+    const divisionAt = new Map<number, string>();
+    for (const p of div.part) divisionAt.set(p, "part");
+    for (const p of div.hizb) divisionAt.set(p, "hizb");
+    for (const p of div.juz) divisionAt.set(p, "juz");
+    const kinds = { farsh: 0, usul: 0 };
+    const pageOf: number[] = [];
+    pages.forEach((lines, pi) => {
+      lines.forEach((l, li) => {
+        if (l.kind === "text") {
+          for (let p = l.first; p <= l.last; p++) pageOf[p] = pi + 1;
+          insLine.run(r.key, pi + 1, li + 1, l.kind, null, l.first, l.last);
+        } else insLine.run(r.key, pi + 1, li + 1, l.kind, l.surah, null, null);
+      });
+      const first = (lines.find((l) => l.kind === "text") as { first: number }).first;
+      const count = (starts: number[]) => starts.filter((p) => p <= first).length;
+      insPage.run(r.key, pi + 1, count(div.juz), count(div.part));
+    });
+    const diffKinds: (string | null)[] = [];
+    words.forEach((w, p) => {
+      const id = idByKey.get(`${w.surah}:${w.hafsAyah}`);
+      if (!id) throw new Error(`riwayat: ${r.key} has a word on ${w.surah}:${w.hafsAyah}, not an ayah`);
+      const [from, to] = w.hafsFrom < 0 ? [null, null] : [tanzilWords(w.surah, w.hafsAyah, w.hafsFrom)[0], tanzilWords(w.surah, w.hafsAyah, w.hafsTo)[1]];
+      let kind: "farsh" | "usul" | null = null;
+      if (w.hafs !== null) {
+        kind = from === null || (farsh.get(id) ?? []).some(([a, b]) => a <= to! && from <= b) ? "farsh" : "usul";
+        kinds[kind]++;
+      }
+      diffKinds.push(kind);
+      insWord.run(r.key, p, pageOf[p], w.text, w.surah, w.ayah, w.end || null, id, from, to, w.hafs, kind, divisionAt.get(p) ?? null);
+    });
+    let p = 0;
+    for (const a of alignRiwaya(hafs, m, words)) {
+      const id = idByKey.get(`${a.surah}:${a.ayah}`)!;
+      const diffs = a.diffs.map(([w, form]) => [w, form, diffKinds[p + w]]);
+      insRiwayaAyah.run(r.key, id, JSON.stringify(a.words), JSON.stringify(a.ends), JSON.stringify(diffs));
+      p += a.words.length;
     }
-    counts.push(`${r.key} ${m.ayah_starts.length} ayahs, ${diffs} words read differently`);
+    counts.push(`${r.key} ${m.ayah_starts.length} ayahs, ${kinds.farsh} farsh and ${kinds.usul} usul words`);
   });
   console.log(`riwayat: ${counts.join("; ")}`);
 }

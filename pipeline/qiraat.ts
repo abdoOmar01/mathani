@@ -161,8 +161,12 @@ const USUL =
 /** A ruling that opens with what is done to the word: «حذف حمزة ويعقوب الهاء», «شدد الشين المكي». */
 const FARSH_VERB = /^(?:معا\s+)?(?:حذف|أثبت|اثبت|فتح|ضم|كسر|أسكن|اسكن|شدد|خفف|نون|رفع|نصب|جر|خفض|زاد)\s/;
 
+/** The book stating a rule of usul at its first instance: «وكذا كل همزة ساكنة…», «وهذا مذهبه في كل…». */
+const RULE = /(?:وكذا|وكذلك)\s+(?:كل|جميع)\s|مذهبه في كل|كل همزة/;
+
 export function classify(text: string): Kind {
   if (!readersIn(text).length) return "general";
+  if (USUL.test(text) && RULE.test(text)) return "usul";
   if (FARSH.test(text) || FARSH_VERB.test(text)) return "farsh";
   return USUL.test(text) ? "usul" : "farsh";
 }

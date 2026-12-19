@@ -225,6 +225,7 @@ input:focus-visible {
 .riwaya-text[data-r="qalun"] { --riwaya-font: var(--font-qalun); }
 .riwaya-text[data-r="warsh"] { --riwaya-font: var(--font-warsh); }
 .riwaya-text[data-r="bazzi"] { --riwaya-font: var(--font-bazzi); }
+.riwaya-text[data-r="qunbul"] { --riwaya-font: var(--font-qunbul); }
 .riwaya-text[data-r="duri"] { --riwaya-font: var(--font-duri); }
 .riwaya-text[data-r="susi"] { --riwaya-font: var(--font-susi); }
 .riwaya-text[data-r="shubah"] { --riwaya-font: var(--font-shubah); }

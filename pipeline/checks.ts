@@ -274,9 +274,9 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
 // The text in other riwayat (pipeline/riwayat.ts): each riwaya on every Hafs ayah, ending as many
 // ayahs as its own count has.
 {
-  const COUNTS: Record<string, number> = { qalun: 6214, warsh: 6214, bazzi: 6220, duri: 6217, susi: 6218, shubah: 6236 };
+  const COUNTS: Record<string, number> = { qalun: 6214, warsh: 6214, bazzi: 6220, qunbul: 6220, duri: 6217, susi: 6218, shubah: 6236 };
   const rows = all(`SELECT key, ayah_count, (SELECT count(*) FROM riwaya_ayahs WHERE riwaya = key) ayahs FROM riwayat`);
-  check("riwayat: 6 riwayat", rows.length === 6, rows.map((r) => r.key).join(","));
+  check("riwayat: 7 riwayat", rows.length === 7, rows.map((r) => r.key).join(","));
   for (const r of rows) {
     const key = String(r.key);
     const ends = all("SELECT ends FROM riwaya_ayahs WHERE riwaya = ?", key).reduce((n, x) => n + (JSON.parse(String(x.ends)) as unknown[]).length, 0);
@@ -289,6 +289,32 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
   check("riwayat: Warsh reads «هُزُوࣰا» (2:67) differently", diffOn("warsh", 2, 67, "هُزُوࣰا"));
   check("riwayat: Qalun reads «مَٰلِكِ» (1:4) differently", diffOn("qalun", 1, 4, "مَٰلِكِ"));
   check("riwayat: Shu'ba reads «ٱلرَّحِيمِ» (1:1) as Hafs", !diffOn("shubah", 1, 1, "ٱلرَّحِيمِ"));
+
+  // Each riwaya's own mushaf: 604 pages of 15 lines (8 on the first two), its surahs starting in order,
+  // its words all on a page, and the differences sorted into farsh and usul in sensible numbers.
+  for (const r of rows) {
+    const key = String(r.key);
+    const lines = all("SELECT page, count(*) n FROM riwaya_lines WHERE riwaya = ? GROUP BY page", key);
+    const badPages = lines.filter((l) => Number(l.n) !== (Number(l.page) <= 2 ? 8 : 15)).map((l) => l.page);
+    check(`riwayat: ${key} has 604 pages of 15 lines`, lines.length === 604 && !badPages.length, badPages.join(","));
+    const starts = all("SELECT page FROM riwaya_lines WHERE riwaya = ? AND kind = 'surah_name' ORDER BY surah", key).map((x) => Number(x.page));
+    check(`riwayat: ${key}'s 114 surahs start in order`, starts.length === 114 && starts.every((p, i) => !i || p >= starts[i - 1]), starts.slice(0, 5).join(","));
+    const w = one(
+      `SELECT count(*) n, sum(page IS NULL) nopage, sum(kind = 'farsh') farsh, sum(kind = 'usul') usul, sum(division = 'juz') juz,
+              (SELECT max(page) FROM riwaya_pages WHERE riwaya = ?) pages FROM riwaya_words WHERE riwaya = ?`,
+      key,
+      key,
+    );
+    check(
+      `riwayat: ${key}'s words are all on its pages, with its 30 juz, 300–1200 farsh and 100–8000 usul differences`,
+      Number(w.n) > 77000 && !w.nopage && w.juz === 30 && w.pages === 604 && Number(w.farsh) >= 300 && Number(w.farsh) <= 1200 && Number(w.usul) >= 100 && Number(w.usul) <= 8000,
+      JSON.stringify(w),
+    );
+  }
+  const kindOn = (riwaya: string, s: number, a: number, text: string) =>
+    one(`SELECT w.kind FROM riwaya_words w JOIN ayahs a ON a.id = w.hafs_ayah_id WHERE riwaya = ? AND a.surah = ? AND a.ayah = ? AND hafs_form = ?`, riwaya, s, a, text)?.kind;
+  check("riwayat: Qalun's «مَلِكِ» (1:4) is farsh", kindOn("qalun", 1, 4, "مَٰلِكِ") === "farsh");
+  check("riwayat: Warsh's «يُومِنُونَ» (2:3) is usul", kindOn("warsh", 2, 3, "يُؤۡمِنُونَ") === "usul");
 }
 
 db.close();
