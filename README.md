@@ -243,15 +243,23 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   quarter lists. The book gives no ayah numbers: its items follow the surah's order, so each quoted headword
   is found among the surah's Tanzil words from the place of the one before (near ahead first, then just
   behind, then loosely or by the dotless skeleton, since a headword may be spelled as another reader reads
-  it; a far match must be confirmed by the next item). The 19 it can't place are set by hand in
-  `PLACES_BY_HAND`, and an item that is still unplaced stops the script. «معا» puts an item on the second
+  it; a far match must be confirmed by the next item). The 24 it can't place or places wrongly are set by
+  hand in `PLACES_BY_HAND` (and the other places of an item on more words than its headword, in
+  `ALSO_BY_HAND`), and an item that is still unplaced stops the script. «معا» puts an item on the second
   place too. Eleven of أبي خالد السلمي's corrections to the printed book are applied in
-  `CORRECTIONS_BY_HAND` (the others are already right on Shamela). Items are classed as farsh, usul or
-  general from the book's wording, and the readers named are found by their names and group names
-  (الأخوان, الأصحاب, الكوفيون…). `pipeline/qiraat-audit.ts` compares each split ruling with the printed
-  riwayat (a rawi should be printed as Hafs exactly when the ruling puts him with Hafs); about 850 rawi
-  places disagree, almost all differences the texts don't show (two hamzas across words) or a second
-  aspect of the same words, and `checks.ts` fails if that number rises.
+  `CORRECTIONS_BY_HAND` (the others are already right on Shamela) and marked «مُصحَّح»; eight of Shamela's
+  typing slips («نحذفها» for «بحذفها») are set right in `SPELLING_BY_HAND`; one name the book drops
+  («عاصم» in «ويحسبون» 43:37, where every other «يحسب» ruling has him) is added in `ADDED_BY_HAND` and
+  marked «مَزيد». Items are classed as farsh, usul or general from the book's wording, and the readers
+  named are found by their names and group names (الأخوان, الأصحاب, الكوفيون…).
+  `pipeline/qiraat-audit.ts` compares each split ruling with the printed riwayat: a rawi should be printed
+  as Hafs exactly when the ruling puts him with Hafs. Of 1805 items, 637 rawi places disagree, and every
+  one is explained: 521 differ from Hafs only in what the rawi's usul change (sila, ibdal, imala, naql,
+  tashil, idgham), 75 are readings in waqf only («وقف عليه بالهاء»), and 41 are explained one by one in
+  `EXPLAINED` (the vowel of a tanwin before hamzat al-wasl, which no mushaf writes; Qalun's font writing
+  «أنا» with a bare alef everywhere; another item's word inside the range; a reading the texts leave
+  unmarked). `checks.ts` fails on any unexplained mismatch, and on an explanation that no longer matches
+  one.
 - **Other riwayat:** the King Fahd Complex's digital mushafs of Qalun, Warsh, al-Bazzi, al-Duri, al-Susi
   and Shu'ba (each with its print's pages and lines), as [Quran.ws quran-text](https://github.com/quran-ws/quran-text) publishes them (data CC BY
   4.0, "Data from quran-text by Quran.ws"; the text and fonts under the Complex's own terms, which allow
@@ -262,10 +270,13 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   ayah ends kept. A word is marked as read differently when its letters, vowels, shadda or tanwin differ
   from Hafs's once each mushaf's own way of writing is set aside (`readingKey`: the sukun the North
   African mushafs leave out, the forms of hamzat al-wasl and of the alef carrying a hamza, the shadda of
-  a letter merged into from the word before, where tanwin sits; the opening letters are compared by
-  their letters; `pipeline/riwayat-audit.ts` lists the differences by pattern for review): Qalun 1.4k
-  words, Warsh 5.3k, al-Bazzi 8.3k, Qunbul 8.2k, al-Duri 2.7k, al-Susi 4.5k, Shu'ba 586, mostly usul
-  (sila of mim al-jam', ibdal, naql, imala). The Complex's font for each riwaya
+  a letter merged into from the word before (only after a letter that can merge: al-Bazzi's «وَلَا
+  تَّعَاوَنُواْ» is his own shadda), where tanwin sits; Hafs's sakt («مَرۡقَدِنَاۜ») and an alef read in waqf
+  only («أَنَا۠», against Warsh's «أَنَآ» read in wasl) count; a Hafs word a riwaya does not have («هُوَ»
+  in 57:24 for Qalun and Warsh) goes with its next word; the opening letters are compared by their
+  letters; `pipeline/riwayat-audit.ts` lists the differences by pattern for review): Qalun 2.2k words,
+  Warsh 7.9k, al-Bazzi 8.4k, Qunbul 8.4k, al-Duri 2.8k, al-Susi 5.0k, Shu'ba 610, mostly usul (sila of
+  mim al-jam', ibdal, naql, imala). The Complex's font for each riwaya
   (`src/fonts/Uthmanic*-v-3.0.ttf`, `UthmanicDouri-V20.ttf`) is copied unmodified from that repository.
   Each page's 15 lines are its text lines (`line_starts`) with a surah-name line and a basmala line before
   each surah, exactly 15 on every page of every file. al-Bazzi's file has no juz or hizb: they come from

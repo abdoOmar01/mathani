@@ -866,22 +866,25 @@ for (const t of TAFSIRS) {
   // them) with every riwaya that reads them as Hafs does, then each other reading (by readingKey, so
   // that two fonts' spellings of one reading are one group), in the first riwaya's spelling.
   const wordsOf = db.prepare(
-    `SELECT text, kind FROM riwaya_words WHERE riwaya = ? AND hafs_ayah_id = ? AND hafs_from <= ? AND hafs_to >= ? ORDER BY pos`,
+    `SELECT pos, text, kind FROM riwaya_words WHERE riwaya = ? AND hafs_ayah_id = ? AND hafs_from <= ? AND hafs_to >= ? ORDER BY pos`,
   );
+  const wordAt = db.prepare(`SELECT text FROM riwaya_words WHERE riwaya = ? AND pos = ?`);
   const setForms = db.prepare("UPDATE qiraat_entries SET forms = ? WHERE id = ?");
   let withForms = 0;
   for (const e of db.prepare("SELECT id, ayah_id, word_from, word_to FROM qiraat_entries WHERE kind = 'farsh'").all() as { id: number; ayah_id: number; word_from: number; word_to: number }[]) {
     const hafsText = ayahWords.get(e.ayah_id)!.slice(e.word_from, e.word_to + 1).join(" ");
     const groups: [text: string, riwayat: string[], key: string][] = [[hafsText, ["hafs"], ""]];
     for (const r of RIWAYAT) {
-      const ws = wordsOf.all(r.key, e.ayah_id, e.word_to, e.word_from) as { text: string; kind: string | null }[];
+      const ws = wordsOf.all(r.key, e.ayah_id, e.word_to, e.word_from) as { pos: number; text: string; kind: string | null }[];
       if (!ws.length) continue;
       if (ws.every((w) => w.kind === null)) {
         groups[0][1].push(r.key);
         continue;
       }
       const text = ws.map((w) => w.text).join(" ");
-      const key = ws.map((w) => readingKey(w.text)).join(" ");
+      // (With the word before each, as alignWords compares them: al-Bazzi's «أَن تَّوَلَّوۡهُمُۥ» is not Qunbul's.)
+      const before = (wordAt.get(r.key, ws[0].pos - 1) as { text: string } | undefined)?.text;
+      const key = ws.map((w, i) => readingKey(w.text, i ? ws[i - 1].text : before)).join(" ");
       const g = groups.find((x) => x[2] === key);
       if (g) g[1].push(r.key);
       else groups.push([text, [r.key], key]);

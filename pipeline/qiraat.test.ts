@@ -161,15 +161,34 @@ describe("parseRuling", () => {
     ]);
   });
 
-  test("gives «الباقون» every rawi not named before it, and drops what follows when it repeats one", () => {
-    // Ya'qub reads «وَهُوَ» as «الباقون» do; his stop «وَهُوَهْ» is another matter.
+  test("gives «الباقون» every rawi not named before it, and adds what a later part of the ruling gives some of them", () => {
+    // Ya'qub reads «وَهُوَ» as «الباقون» do, and stops on it with ha al-sakt.
     assert.deepEqual(short("معا أسكن الهاء قالون والبصري وعلي وأبو جعفر، وضمها الباقون ووقف عليه يعقوب بالهاء، وقد تقدم غير مرة."), [
       "معا أسكن الهاء|qalun+duri-abu-amr+susi+abul-harith+duri-kisai+ibn-wardan+ibn-jammaz|",
-      "ضمها|warsh+bazzi+qunbul+hisham+ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+ruways+rawh+ishaq+idris|",
+      "ضمها|warsh+bazzi+qunbul+hisham+ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+ishaq+idris|",
+      "ضمها، وقف عليه بالهاء|ruways+rawh|",
     ]);
-    assert.deepEqual(short("قرأ شعبة وحمزة بفتح الهمزة وألف بعدها وكسر الذال والباقون بإسكان الهمزة وفتح الذال، وأبدل ورش والسوسي وأبو جعفر الهمزة في الحالين، ولحمزة فيها وقفا التحقيق والتسهيل."), [
-      "بفتح الهمزة وألف بعدها وكسر الذال|shuba+khalaf-hamza+khallad|",
-      "بإسكان الهمزة وفتح الذال|qalun+warsh+bazzi+qunbul+duri-abu-amr+susi+hisham+ibn-dhakwan+hafs+abul-harith+duri-kisai+ibn-wardan+ibn-jammaz+ruways+rawh+ishaq+idris|",
+    // Two rulings on one word: each rawi reads what both give him.
+    assert.deepEqual(short("قرأ هشام بخلف عنه بياء الغيب والباقون بتاء الخطاب وهو الوجه الثاني لهشام وقرأ الشامي وعاصم وحمزة وأبو جعفر بفتح السين والباقون بكسرها."), [
+      "بياء الغيب، بفتح السين|hisham|بخلف عنه",
+      "بتاء الخطاب، بفتح السين|ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+ibn-wardan+ibn-jammaz|",
+      "بتاء الخطاب، بكسرها|qalun+warsh+bazzi+qunbul+duri-abu-amr+susi+abul-harith+duri-kisai+ruways+rawh+ishaq+idris|",
+    ]);
+  });
+
+  test("combines the rulings on the words of one item («لما آتيتكم»)", () => {
+    assert.deepEqual(short("قرأ حمزة بكسر اللام والباقون بفتحها، وقرأ المدنيان آتيناكم بالنون والألف. والباقون بتاء مضمومة."), [
+      "بكسر اللام، بتاء مضمومة|khalaf-hamza+khallad|",
+      "بفتحها، آتيناكم بالنون والألف|qalun+warsh+ibn-wardan+ibn-jammaz|",
+      "بفتحها، بتاء مضمومة|bazzi+qunbul+duri-abu-amr+susi+hisham+ibn-dhakwan+shuba+hafs+abul-harith+duri-kisai+ruways+rawh+ishaq+idris|",
+    ]);
+  });
+
+  test("keeps «وقف», notes a «بخلف عنه» after the reading, and gives «بلا خلاف» the reading before it", () => {
+    assert.deepEqual(short("وقف عليه البزي بهاء السكت بخلف عنه ويعقوب بلا خلاف، والباقون بسكون الميم من غير سكت."), [
+      "وقف عليه بهاء السكت|bazzi|بخلف عنه",
+      "وقف عليه بهاء السكت بلا خلاف|ruways+rawh|",
+      "بسكون الميم من غير سكت|qalun+warsh+qunbul+duri-abu-amr+susi+hisham+ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+abul-harith+duri-kisai+ibn-wardan+ibn-jammaz+ishaq+idris|",
     ]);
   });
 
@@ -199,14 +218,37 @@ describe("parseRuling", () => {
     );
   });
 
+  test("puts a remark on Warsh's usul that opens the ruling after his reading with the rest", () => {
+    assert.deepEqual(short("رقق ورش راء دائرة وله في السوء التوسط والمد وصلا ووقفا، وقرأ المكي والبصري بضم السين، والباقون بفتحها."), [
+      "بضم السين|bazzi+qunbul+duri-abu-amr+susi|",
+      "بفتحها|qalun+hisham+ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+abul-harith+duri-kisai+ibn-wardan+ibn-jammaz+ruways+rawh+ishaq+idris|",
+      "بفتحها، رقق راء دائرة وله في السوء التوسط والمد وصلا ووقفا|warsh|",
+    ]);
+  });
+
+  test("leaves «مثل شعبة», «بتمامه» and «من باقي العشرة» out of the names", () => {
+    assert.deepEqual(short("قرأ يعقوب بتمامه بكسر الهاء، والباقون بضمها."), [
+      "بكسر الهاء|ruways+rawh|",
+      "بضمها|qalun+warsh+bazzi+qunbul+duri-abu-amr+susi+hisham+ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+abul-harith+duri-kisai+ibn-wardan+ibn-jammaz+ishaq+idris|",
+    ]);
+    assert.equal(parseRuling("قرأ هشام بالمد مثل شعبة والباقون بالقصر.")![0].rawis.join("+"), "hisham");
+    assert.equal(parseRuling("قرأ البزي بالهمز كغيره من باقي العشرة وقال صاحب النشر: والحق أن هذه الرواية لم تثبت عن البزي."), null);
+  });
+
+  test("splits «شدد البزي التاء وصلا وخففها غيره» on its second verb", () => {
+    assert.deepEqual(short("شدد البزي التاء وصلا وخففها غيره."), [
+      "شدد التاء وصلا|bazzi|",
+      "خففها|qalun+warsh+qunbul+duri-abu-amr+susi+hisham+ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+abul-harith+duri-kisai+ibn-wardan+ibn-jammaz+ruways+rawh+ishaq+idris|",
+    ]);
+  });
+
   test("reads «غيرهما» as the rest", () => {
     assert.equal(parseRuling("فتح الياء ابن كثير وشعبة وكسرها غيرهما.")!.length, 2);
   });
 
-  test("gives null for a ruling with no names, two «الباقون», an exception, or a «الباقون» it did not reach", () => {
+  test("gives null for a ruling with no names, an exception, or a «الباقون» it did not reach", () => {
     assert.equal(parseRuling("قرأ نافع بحذف التنوين، والباقون بتنوينه إلا هشاما فقرأ كقراءة نافع."), null);
     assert.equal(parseRuling("قرأ البزي بخلف عنه بتقديم الهمزة. وتأخير الياء فيصير النطق بألف وقرأ الباقون بياء ساكنة."), null);
     assert.equal(parseRuling("فيه همزتان متفقتان من كلمتين، وقد اختلف فيهما مذاهب القراء، وإليك بيانها مفصلة."), null);
-    assert.equal(parseRuling("قرأ حمزة بكسر اللام والباقون بفتحها، وقرأ المدنيان آتيناكم بالنون والألف. والباقون بتاء مضمومة."), null);
   });
 });

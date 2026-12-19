@@ -26,6 +26,8 @@ import { arNum } from "@/lib/quran-text";
 export const QIRAAT_READER_KEY = "qiraat-reader";
 /** How pipeline/qiraat.ts marks a passage al-Sulami corrected. */
 const CORRECTED = "[صُحِّح]";
+const ADDED = "[زِيد]"; // a word the text dropped, put back (pipeline/qiraat.ts ADDED_BY_HAND)
+const MARK = /(\[صُحِّح\]|\[زِيد\])/;
 /** «والباقون بكذا»: the readers an item does not name. */
 const REST = /الباقون|الباقين|باقي القراء/;
 
@@ -87,16 +89,19 @@ function BookText({ text, names, meta, chosen }: { text: string; names: NameSpan
   const out: ReactNode[] = [];
   let at = 0;
   const plain = (s: string, k: string) =>
-    s.split(CORRECTED).map((part, i) => (
-      <Fragment key={`${k}-${i}`}>
-        {i > 0 && (
-          <span className="mx-0.5 rounded bg-gold/15 px-1 text-[0.7rem] text-gold" title="صُحّح من تصويبات الشيخ أبي خالد السلمي على الكتاب">
-            مُصحَّح
-          </span>
-        )}
-        {part}
-      </Fragment>
-    ));
+    s.split(MARK).map((part, i) =>
+      part === CORRECTED || part === ADDED ? (
+        <span
+          key={`${k}-${i}`}
+          className="mx-0.5 rounded bg-gold/15 px-1 text-[0.7rem] text-gold"
+          title={part === CORRECTED ? "صُحّح من تصويبات الشيخ أبي خالد السلمي على الكتاب" : "سقط من نص الكتاب هنا، وزيد من نظائره فيه"}
+        >
+          {part === CORRECTED ? "مُصحَّح" : "مَزيد"}
+        </span>
+      ) : (
+        <Fragment key={`${k}-${i}`}>{part}</Fragment>
+      ),
+    );
   names.forEach(([start, end, keys], i) => {
     if (start < at) return;
     out.push(plain(text.slice(at, start), `t${i}`));

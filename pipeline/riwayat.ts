@@ -250,6 +250,24 @@ export function withMarks(m: Mushaf): string[] {
 }
 
 /**
+ * The words as read, for comparing: a word with Hafs's sakt («مَّرۡقَدِنَاۜ», «مَنۡۜ رَاقٖ»), which his
+ * mushaf marks in the marks' layer (and Qunbul's on the word), ends with ۜ. Not before a word that starts
+ * with the letter it ends with («مَالِيَهۡۜ هَلَكَ»): there every rawi has sakt or idgham, and each mushaf
+ * prints one of the two.
+ */
+export function withSakt(m: Mushaf): string[] {
+  const t = m.mark_types.findIndex((x) => x.sign === "\u06DC");
+  const marked = new Set(m.marks.filter(([, k]) => k === t).map(([p]) => p));
+  const letters = (w: string) => w.normalize("NFD").replace(/[^\u0621-\u064A]/g, "");
+  return m.words.map((w, p) => {
+    const bare = w.replace(/(?<![\u0635][\u064B-\u0652]?)\u06DC/g, "");
+    const sakt = marked.has(p) || bare !== w;
+    const next = m.words[p + 1];
+    return sakt && !(next && letters(next)[0] === letters(bare).at(-1)) ? bare + "\u06DC" : bare;
+  });
+}
+
+/**
  * A word as it is read, for telling a reading from another riwaya's way of writing the same one: its
  * letters with their vowels, shadda and tanwin, but not the signs each riwaya's mushaf writes in its own
  * way (the sukun, which the North African mushafs leave out; the forms of hamzat al-wasl and of the alef
@@ -257,17 +275,38 @@ export function withMarks(m: Mushaf): string[] {
  * the article; where tanwin sits; the small madd, waqf and imala signs). What it keeps tells a vowel, a
  * letter, a hamza on waw or ya, a long vowel or a sila from another.
  */
-export function readingKey(word: string): string {
-  return word
+export function readingKey(word: string, before?: string): string {
+  const key = word
     .replace(/[\u08F0\u0657]/g, "\u064B") // open tanwin (Quran.ws's; and Qunbul's file, in the older code points),
     .replace(/[\u08F1\u065E]/g, "\u064C") // first, so that NFD puts it in its place among the marks
     .replace(/[\u08F2\u0656]/g, "\u064D")
+    // The alef, which each font writes in its own way; what a form stands for is read before NFD, which
+    // would reorder the marks. A hamza eased (tashil) or changed (ibdal) becomes ػ: Quran.ws's alef forms
+    // with a round dot; an alef with ۬ or ۪ right on it, or with ۟ at the start of a word or after a hamza,
+    // in al-Duri's and Qunbul's fonts («اَ۬لَا», «اِ۪لَىٰ», «ا۟لَ», «أَ۟نَّكُمُۥ», «أَٰ۟نَّكَ»).
+    .replace(/\u0623([\u064E-\u0650])(\u0670?)\u06DF/g, "\u0621$1$2\u063B")
+    .replace(/^((?:[وفبكل][\u064E\u0650]?)?)\u0627\u06DF[\u064E-\u0650]?/, "$1\u063B")
+    // Hamzat al-wasl: ٱ; Quran.ws's alef forms with ۬, ٜ or ࢈ (al-Susi's also bare, «وَࡱلَّذِينَ»; ࡸ with
+    // a vowel, «ࡸَذۡكُرُواْ»); al-Duri's alef with its vowel, then ۬, ۪ or ۟ («اَ۬لۡ», «اِ۟سۡجُدُواْ»).
+    .replace(/^((?:[وفبكل][\u064E\u0650]?)?)\u0627[\u064E-\u0650][\u06DF\u06EA\u06EC]/, "$1\u0671")
+    .replace(/[\u0870-\u0875\u0878][\u06EC\u065C\u0888]|[\u0871\u0872\u0875]|\u0878[\u064E-\u0650]/g, "\u0671")
+    .replace(/\u0627[\u06EA\u06EC]|[\u0876-\u087D\u0887]/g, "\u063B")
+    .replace(/\u0649[\u065C\u06EA]/g, "\u063B") // on a ya: «أَىٜمَّةَ», «أَٰى۪ذَا» (the second hamza eased)
+    // Warsh's and Qalun's hamza with its vowel on the alef: «ࡰنتَ», «ࡳوۡلَٰٓئِكَ», «ࡴلَىٰ» (after naql).
+    .replace(/\u0870/g, "\u0623\u064E")
+    .replace(/\u0873/g, "\u0623\u064F")
+    .replace(/\u0874/g, "\u0625\u0650")
+    .replace(/\u0627[\u0652\u06E1\u06DF]/g, "") // an alef never read: «قَالُوا۟», «قَالُواْ», Qunbul's «لَاْ أُقۡسِمُ»
+    .replace(/\u0635([\u064B-\u0652]?)\u06DC/g, "\u0633$1") // «صۜ»: a sad read as sin («وَيَبۡصُۜطُ», Qunbul's «صِۜرَٰطَ»)
+    .replace(/\u0640?\u06E8/g, "\u0646") // a small nun, a nun read: «نُـۨجِي» («نُنجِي»)
+    .replace(/\u08C9/g, "\u06E6") // Quran.ws's small ya: «ءَاتَيٰنِࣉَ» («ءَاتَىٰنِۦَ»)
+    .replace(/\u0626([\u064B-\u0650]?)\u06D2(?=[^\u0621-\u064A]*$)/, "\u0626$1") // Qalun's ya, the hamza's seat at the end: «ٱلسَّيِّئِے» («ٱلسَّيِّئِ»)
     .normalize("NFD")
     .replace(/([\u064E-\u0650])(\u0651?)[\u06E2\u06ED]/g, (_, v: string, sh: string) => String.fromCharCode(v.charCodeAt(0) - 3) + sh) // iqlab after tanwin: «رَجۡمَۢا», «غَمَّۢا»
     .replace(/^((?:[وفبكل][\u064E\u0650]?)?)ا\u0670/, "$1ء\u064Eا") // Warsh's «اٰمَنَ»: the hamza, left to the colours of print
     .replace(/ي\u0670/g, "ى\u0670") // Qalun's «فَسَوَّيٰهُنَّ»: the alef written on a ya
-    .replace(/\u0640([\u064B-\u0652]*)[\u0654\u0655]/g, "ء$1") // a hamza on a tatweel, with its vowel: «شَيۡـࣰٔا»
-    .replace(/ا([\u064B-\u0652]*)[\u0654\u0655]/g, "ا$1") // the hamza on an alef: written in many ways
+    .replace(/\u0640([\u064B-\u0652\u065C\u0670]*)[\u0654\u0655]/g, "ء$1") // a hamza on a tatweel, with its vowel: «شَيۡـࣰٔا» (an imala dot or an alef sorts before it: «وَنَـٜٔا», «خَطِيٓـَٰٔتِهِمۡ»)
+    .replace(/ا([\u064B-\u0652\u0670]*)[\u0654\u0655]/g, "ء$1") // the hamza on an alef (and the alef of idkhal after it, «أَٰئِذَا»): a hamza («يَأۡجُوجَ», not «يَاجُوجَ»), with its vowel («أَن», not «إِن»)
     .replace(/([\u064B-\u0652]*)[\u0654\u0655]/g, "ء$1") // on waw and ya: kept («يؤمنون», not «يومنون»), its vowel after it
     .replace(/\u06E5/g, "و") // small waw and ya: a long vowel
     .replace(/[\u06E6\u06E7]/g, "ي")
@@ -275,23 +314,54 @@ export function readingKey(word: string): string {
     .replace(/\u0670/g, "ا") // dagger alef
     .replace(/\u06D2/g, "ي")
     .replace(/ا[\u064E-\u0650]/g, "ا")
-    .replace(/[^\u0621-\u063A\u0641-\u064A\u064B-\u0651]/g, "") // letters, vowels, tanwin, shadda (no sukun)
-    .replace(/^(.[\u064B-\u0650]*)\u0651/, "$1") // a letter merged into from the word before («مِّن», «لِّلَّذِينَ»)
+    .replace(/\u063B[\u064B-\u0652]*/g, "\u063B") // the eased hamza, whatever vowel each font draws with it
+    .replace(/[^\u0621-\u063B\u0641-\u064A\u064B-\u0651\u06E0\u06DC]/g, "") // letters, vowels, tanwin, shadda (no sukun), sakt (see withSakt)
+    .replace(/(?<!ا)\u06E0/g, "") // and ۠ on an alef: read in waqf only («أَنَا۠»)
+    .replace(/^(.[\u064B-\u0650]*)\u0651/, (m, first: string) => (before !== undefined && !mergesInto(before, first[0]) ? m : first)) // a letter merged into from the word before («مِّن», «لِّلَّذِينَ»)
     .replace(/^((?:[وفبك][\u064E\u0650]?)?)(ال|لل)[\u064E-\u0651]*(.[\u064B-\u0650]*)\u0651/, "$1$2$3") // «ٱلشَّمۡسُ»: the shadda after the article
     .replace(/^((?:[وفبك][\u064E\u0650]?)?)(ال|لل)[\u064E-\u0651]+/, "$1$2") // «وَٱلَّذِينَ»
     .replace(/^((?:[وف]\u064E?)?)ل([\u064E\u0650])ل[\u064E\u0651]+/, "$1ل$2ل") // «لِلَّهِ», «لِلَّذِينَ», «لَلَّذِينَ»
     .replace(/([اى])\u064B/g, "\u064B$1") // tanwin before or after its alef
     .normalize("NFD");
+  return key;
+}
+
+/**
+ * Whether the end of `before` (a word) can merge into a word starting with `letter`, so that the
+ * shadda on that letter is the merging (idgham), not the word's own: a letter without a vowel or
+ * sukun mark (all of them, for al-Susi's idgham kabir), but a nun only into ي ر م ل و ن; a tanwin into
+ * those too. After a vowel, a long vowel or a sukun, nothing merges: al-Bazzi's «وَلَآ تَّعَاوَنُواْ»,
+ * «إِذۡ تَّلَقَّوۡنَهُۥ», «وَإِن تَّوَلَّوۡاْ» (a nun hidden, not merged).
+ */
+export function mergesInto(before: string, letter: string): boolean {
+  const end = before
+    .normalize("NFD")
+    .replace(/[\u0608\u0653\u06D6-\u06DC\u06DE\u06E9\u08CC\s]+$/u, "") // pause marks, the madd sign
+    .replace(/[\u0627\u0649\u0670][\u0652\u06DF\u06E1]?$/, ""); // a final alef: «وَلَا», «تَوَلَّوۡاْ», after a tanwin «هُدࣰى»
+  const marks = end.match(/[\u064B-\u0652\u0656\u0657\u065E\u06E1\u06E2\u06ED\u08F0-\u08F2]*$/)![0];
+  const last = end.slice(0, end.length - marks.length).at(-1) ?? "";
+  const tanwin = /[\u064B-\u064D\u0656\u0657\u065E\u08F0-\u08F2]/.test(marks);
+  // (The letter's own shadda goes with a tanwin: «عَدُوࣰّا لِّجِبۡرِيلَ».)
+  if (tanwin || last === "\u0646") return !marks.replace(/[\u064B-\u064D\u0656\u0657\u065E\u08F0-\u08F2\u06E2\u06ED]/g, "").replace(tanwin ? /\u0651/g : /$^/, "") && "يرملون".includes(letter);
+  return marks === "";
 }
 
 /**
  * Whether two forms are the same reading. The opening letters of a surah («الٓمٓ», «كٓهيعٓصٓ») are
  * written without vowels in Hafs's mushaf and with them in others: those are compared by letters.
  */
-export function sameReading(hafs: string, other: string): boolean {
-  const [a, b] = [readingKey(hafs), readingKey(other)];
+export function sameReading(hafs: string, other: string, hafsBefore?: string, otherBefore?: string): boolean {
+  const [a, b] = [readingKey(hafs, hafsBefore), readingKey(other, otherBefore)];
   if (a === b) return true;
-  const letters = (k: string) => k.replace(/[\u064B-\u0651]/g, "");
+  // An alef read in waqf only («أَنَا۠») against one written bare, which may be read so too: Qalun's font
+  // writes «أَنَا» so wherever it is. Against an alef with a madd sign, read in wasl too (Warsh's «أَنَآ
+  // أُحۡيِۦ»), it differs.
+  const waqfAlef = /ا\u06E0/g;
+  if ((waqfAlef.test(a) || waqfAlef.test(b)) && a.replace(waqfAlef, "ا") === b.replace(waqfAlef, "ا")) {
+    const bare = /\u06E0/.test(a) ? other : hafs;
+    return !/\u0627\u0653/.test(bare.normalize("NFC").replace(/\u0622/g, "\u0627\u0653"));
+  }
+  const letters = (k: string) => k.replace(/[\u064B-\u0651]/g, "").replace(/ء/g, "ا"); // «أَلَٓمِّٓ»: the alef, with its hamza
   return hafs !== "" && !/[\u064B-\u0650]/.test(a) && letters(a) === letters(b);
 }
 
@@ -331,6 +401,11 @@ export function alignWords(hafs: Mushaf, riwaya: Mushaf): RiwayaWord[] {
     hafsIndex.push(prev && prev[0] === s && prev[1] === a ? hafsIndex[p - 1] + 1 : 0);
   });
   const numbers = numbersOf(riwaya);
+  const [hafsWords, riwayaWords] = [withSakt(hafs), withSakt(riwaya)];
+  // The Hafs words the riwaya does not have (al-Madaniyyan's «فَإِنَّ ٱللَّهَ ٱلۡغَنِيُّ», 57:24): each
+  // goes with the riwaya's next word in its ayah, which is then read differently.
+  const covered = new Set<number>();
+  for (const [a, b] of numbers) for (let n = a; n <= b; n++) if (hafsAt.has(n)) covered.add(hafsAt.get(n)!);
   const own = ayahsOf(riwaya);
   const words = withMarks(riwaya);
   const out: RiwayaWord[] = [];
@@ -342,6 +417,12 @@ export function alignWords(hafs: Mushaf, riwaya: Mushaf): RiwayaWord[] {
       const h = hafsAt.get(n);
       if (h !== undefined && !hafsPositions.includes(h)) hafsPositions.push(h);
     }
+    while (hafsPositions.length && hafsPositions[0] > 0 && !covered.has(hafsPositions[0] - 1)) {
+      const h = hafsPositions[0] - 1;
+      if (hafsAyahs[h][0] !== hafsAyahs[h + 1][0] || hafsAyahs[h][1] !== hafsAyahs[h + 1][1]) break;
+      hafsPositions.unshift(h);
+      covered.add(h);
+    }
     const at = hafsPositions.length ? hafsPositions[0] : lastHafs;
     lastHafs = at;
     const [surah, ayah] = hafsAyahs[at];
@@ -351,7 +432,7 @@ export function alignWords(hafs: Mushaf, riwaya: Mushaf): RiwayaWord[] {
     }
     // The Hafs words it covers, in the same ayah (a word never spans two Hafs ayahs).
     const inAyah = hafsPositions.filter((h) => hafsAyahs[h][0] === surah && hafsAyahs[h][1] === ayah);
-    const hafsForm = hafsPositions.map((h) => hafs.words[h]).join(" ");
+    const hafsForm = hafsPositions.map((h) => hafsWords[h]).join(" ");
     const [oSurah, oAyah] = own[p];
     const next = own[p + 1];
     out.push({
@@ -362,7 +443,8 @@ export function alignWords(hafs: Mushaf, riwaya: Mushaf): RiwayaWord[] {
       hafsAyah: ayah,
       hafsFrom: inAyah.length ? hafsIndex[inAyah[0]] : -1,
       hafsTo: inAyah.length ? hafsIndex[inAyah.at(-1)!] : -1,
-      hafs: sameReading(hafsForm.replace(/ /g, ""), riwaya.words[p]) ? null : hafsForm,
+      // (With the word before each: a shadda that starts a word may be the merging into it.)
+      hafs: sameReading(hafsForm.replace(/ /g, ""), riwayaWords[p], hafsWords[hafsPositions[0] - 1], riwayaWords[p - 1]) ? null : hafsForm,
     });
     if (oSurah !== surah) throw new Error(`${riwaya.mushaf.key}: word ${p} is in surah ${oSurah}, its Hafs word in ${surah}`);
   }

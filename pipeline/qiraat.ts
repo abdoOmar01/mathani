@@ -56,7 +56,7 @@ const NAMES: [pattern: string, keys: string[]][] = [
   [`دوري الكسائ${Y}`, ["duri-kisai"]],
   [`دوري عل${Y}`, ["duri-kisai"]],
   [`خلف عن حمزة`, ["khalaf-hamza"]],
-  [`خلف في اختياره`, ["khalaf"]],
+  [`خلف في اختياره|خلف عن نفسه`, ["khalaf"]],
   [`خلف العاشر`, ["khalaf"]],
   [`${A}بو الحارث|${A}ب${Y} الحارث`, ["abul-harith"]],
   [`${A}بو عمرو|${A}ب${Y} عمرو|البصري`, ["abu-amr"]],
@@ -205,7 +205,7 @@ const LABEL =
  */
 const LIST_LABEL =
   /^(?:الأولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة|السابعة|الثامنة|الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|الصغير|الكبير)\s*[:.]?$/;
-const QUOTED_HEAD = /^((?:"[^"]*"\s*(?:،|,|و)?\s*)+)(.*)$/;
+const QUOTED_HEAD = /^((?:"[^"]*"\s*(?:،|,|و(?=\s*"))?\s*)+)(.*)$/; // «" فلم " وقف»: a و that starts a word is the word's
 const SURAH_HEADING = /^\[?\s*سورة\s+([^\]"]+?)\s*\]?$/;
 /** The list headings at the end of a quarter. */
 const QUARTER_TITLE = /^(الممال|المدغم)\s*[:.]?\s*(.*)$/;
@@ -347,7 +347,7 @@ export interface Correction {
   page: number;
   find: string;
   replace: string;
-  /** The correction's number in al-Sulami's list. */
+  /** The correction's number in al-Sulami's list ("" for a slip of Shamela's spelling: SPELLING_BY_HAND). */
   note: string;
 }
 
@@ -393,6 +393,35 @@ export const CORRECTIONS_BY_HAND: Correction[] = [
   { page: 137, find: "قرأ يعقوب بضم الميم، والباقون بفتحها.", replace: `قرأ يعقوب بضم الميم، والباقون بكسرها ${CORRECTED}.`, note: "١٣" },
 ];
 
+/**
+ * Slips of spelling and punctuation in Shamela's text that hide a name or a word from the parser, put
+ * right without a mark (they change no ruling): «قالوون», «على» for «علي» (al-Kisa'i, which the parser
+ * takes only with ي), «للبصري» for «البصري», «نوضمهما», «نحذفها», a «،» inside a sentence, and the
+ * headwords «إيى أراك» («إني أراك» 6:74) and «ءأسجدو» («ءأسجد» 17:61).
+ */
+export const SPELLING_BY_HAND: Correction[] = [
+  { page: 27, find: "قرأ قالوون وأبو جعفر والبصري وعلى بسكون الهاء", replace: "قرأ قالون وأبو جعفر والبصري وعلي بسكون الهاء", note: "" },
+  { page: 105, find: '" إيى أراك "', replace: '" إني أراك "', note: "" },
+  { page: 161, find: "والباقون نحذفها على الإفراد", replace: "والباقون بحذفها على الإفراد", note: "" },
+  { page: 187, find: "البصريان نوضمهما كذلك", replace: "البصريان وضمهما كذلك", note: "" },
+  { page: 187, find: '" ءأسجدو "', replace: '" ءأسجد "', note: "" },
+  { page: 217, find: "وغلظ، ورش اللام", replace: "وغلظ ورش اللام", note: "" },
+  { page: 278, find: "قرأ للبصري وروح", replace: "قرأ البصري وروح", note: "" },
+  { page: 342, find: 'مع ضم الحاء، في " تحضون " وأبو عمرو', replace: 'مع ضم الحاء في " تحضون "، وأبو عمرو', note: "" },
+];
+
+/** Marks a word the book's text dropped, put back from the book's own rulings on the same word (see ADDED_BY_HAND). */
+export const ADDED = "[زِيد]";
+
+/**
+ * Words the book's text dropped, put back where its own rulings on the same word, everywhere else,
+ * give them. Each is followed by «[زِيد]» so the ayah page can say so.
+ */
+export const ADDED_BY_HAND: Correction[] = [
+  // «عاصم» in «يحسب»: «فتح السين ابن عامر وعاصم وحمزة وأبو جعفر» at 2:273, 3:78, 18:18, 33:20, 75:3…
+  { page: 290, find: "فتح السين ابن عامر وأبو جعفر وحمزة", replace: `فتح السين ابن عامر وعاصم ${ADDED} وأبو جعفر وحمزة`, note: "" },
+];
+
 /** The pages with each correction made. Throws if a correction's text is not on its page. */
 export function applyCorrections(pages: Page[], corrections: Correction[]): Page[] {
   const out = pages.map((p) => ({ ...p, lines: [...p.lines] }));
@@ -432,6 +461,20 @@ export const PLACES_BY_HAND: Record<string, Place> = {
   "83:339:وتعرف في وجوههم نضرة": [24, 0, 3],
   "6:105:برئ": [78, 14, 14],
   "26:233:برئ": [216, 4, 4],
+  // Found ayahs before the word: «تعملون» is 27:93's (with the readers of «بغافل عما تعملون»), not
+  // 27:90's; «لما» 36:32's («لَّمَّا جَمِيعٌ»), not «أَلَمْ» 36:31; «أئنا» 37:36's, not «إِنَّا» 37:31;
+  // «أمن» 39:9's, not «مِنْ» 39:8; «اللذين» 41:29's («ٱلَّذَيْنِ أَضَلَّانَا»), not «ٱلَّذِينَ» 41:35.
+  "27:239:تعملون": [93, 10, 10],
+  "36:266:لما": [32, 2, 2],
+  "37:269:أئنا": [36, 1, 1],
+  "39:275:أمن": [9, 0, 0],
+  "41:283:اللذين": [29, 5, 5],
+};
+
+/** Items on more words than their headword: the other places, by the same key. */
+export const ALSO_BY_HAND: Record<string, Place[]> = {
+  // «تكرمون»: «ولا تحاضون، وتأكلون، وتحبون، قرأ… في الأفعال الأربعة»: 89:17–20.
+  "89:342:تكرمون": [[18, 1, 1], [19, 0, 0], [20, 0, 0]],
 };
 
 /**
@@ -661,6 +704,10 @@ export function placeItems(blocks: Block[], quran: QuranWords, byHand: Record<st
       const again = findHeadword(heads.at(-1)!, quran, surah, a0, t0 + 1);
       if (again && again[0] - a0 <= 15) places.push(again);
     }
+    if (places.length && ALSO_BY_HAND[key]) {
+      places.push(...ALSO_BY_HAND[key]);
+      used.add(`also ${key}`);
+    }
     const [first, ...also] = places.length ? places : [[ayah, -1, -1] as Place];
     items.push({ surah, ayah: first[0], from: first[1], to: first[2], headword: b.headwords.join(" — "), text: b.text, page: b.page, printed: b.printed, also });
     if (places.length) {
@@ -670,7 +717,7 @@ export function placeItems(blocks: Block[], quran: QuranWords, byHand: Record<st
     }
   }
   // A fix by hand whose item is gone (the parser or the book changed) must be looked at again.
-  for (const k of [...Object.keys(byHand), ...continuations]) if (!used.has(k)) unplaced.push(`${k} — a fix by hand that matched no item`);
+  for (const k of [...Object.keys(byHand), ...continuations, ...(byHand === PLACES_BY_HAND ? Object.keys(ALSO_BY_HAND).map((k) => `also ${k}`) : [])]) if (!used.has(k)) unplaced.push(`${k} — a fix by hand that matched no item`);
   return { items, quarters, unplaced, merged };
 }
 
@@ -691,7 +738,8 @@ export interface Reading {
 }
 
 // «الباقون», «غيرهم»: every rawi the ruling has not named.
-const REST = /(?<![\u0621-\u064A])(?:(?:و?ال)?باقون|(?:و?ال)?باقين|باقي القراء|باقي العشرة|و?غيرهما|و?غيرهم|و?غيره)(?![\u0621-\u064A])/g;
+// («كغيره من باقي العشرة»: like the others, not who reads what.)
+const REST = /(?<![\u0621-\u064A])(?<!من\s)(?:(?:و?ال)?باقون|(?:و?ال)?باقين|باقي القراء|باقي العشرة|و?غيرهما|و?غيرهم|و?غيره)(?![\u0621-\u064A])/g;
 const KHULF = /\s*(?:ب|من غير )?(?:خلف|خلاف)\s+عن(?:ه|هما|هم)(?![\u0621-\u064A])/;
 // Between two names of one group: «و», «،», «عن» (a rawi «عن» his reader), «بخلف عنه»…
 const JOIN = /^[\s،,و]*(?:(?:ب|من غير )?(?:خلف|خلاف)\s+عن(?:ه|هما|هم)[\s،,و]*)?$/;
@@ -699,13 +747,21 @@ const OPENER = /^(?:و?(?:قد\s+)?قرأ(?:ه|ها|هما|وا)?|و?قرءوا)
 // The book's remarks after a reading: «وهو آخر الربع», «وقد تقدم…».
 const REMARK = /\s+(?:و?لا [\u0621-\u064A]+ (?:فيه|فيها|لهما|لهم|له)(?![\u0621-\u064A])|و?لا خلاف|و?هو آخر|و?قد تقدم|كما تقدم|ولا يخفى|وهذا مذهب|وتقدم|وسبق).*$/;
 // Leading «و» is the book's «and» (one: «ووقف» is «and he stopped»).
-const trim = (s: string) => s.replace(/^[\s،,.؛]+(?:و(?!صلا|قفا)(?=[\u0621-\u064A]{2}))?|^و(?!صلا|قفا)(?=[\u0621-\u064A]{2})|[\s،,.؛]+$/g, "").replace(/\s+(?:[وف]?ل|[وف])$/, "").trim();
+// («وقف عليه» is «he stopped on it»: its و is the word's.) A reading's last words that open the next
+// sentence («… دون الوقف وقرأ», «… في الحالين واختلف عن») go too.
+const trim = (s: string) =>
+  s
+    .replace(/^[\s،,.؛]+(?:و(?!صلا|قفا|قف(?![\u0621-\u064A]))(?=[\u0621-\u064A]{2}))?|^و(?!صلا|قفا|قف(?![\u0621-\u064A]))(?=[\u0621-\u064A]{2})|[\s،,.؛]+$/g, "")
+    .replace(/^[وف](?![\u0621-\u064A])\s*/, "") // «و», «ف» alone, before a name the split took («وورش على أصله»، «فابن كثير»)
+    .replace(/\s+(?:و?قرأ|و?اختلف عن|[وف]?ل|[وف]|وهو)$/, "")
+    .trim();
 // The book's asides inside a ruling, up to the end of their clause: «وهو الوجه الثاني لأبي جعفر»,
 // «وذكر الشاطبي الخلاف لهشام…», «ولا يخفى ترقيق رائه لورش». They name rawis but are no reading.
-const ASIDE = /(?<=^|[\s،.])و?(?:ذكر|بهذا الوجه|هو الوجه|لا يخفى|لا خلاف|أجمعوا|اتفق|لا إبدال)(?![\u0621-\u064A])[^،.]*/g;
+// (Up to a «وقرأ» or «والباقون» too: «وهو الوجه الثاني لهشام وقرأ الشامي…».)
+const ASIDE = /(?<=^|[\s،.])و?(?:ذكر|بهذا الوجه|هو الوجه|لا يخفى|لا خلاف|أجمع(?:وا)?|اتفق(?:وا)?|لا إبدال|أما (?:عند|في) الوقف)(?![\u0621-\u064A])(?:(?!\sو?(?:قرأ|الباقون))[^،.])*/g;
 // «وأبدل», «وفتحها»: a verb that starts a reading, in a gap after another reading.
 const VERB_AT =
-  /\sو(?:أبدل|ابدل|فتح|ضم|كسر|أسكن|اسكن|حذف|أثبت|اثبت|شدد|خفف|سهل|أمال|قلل|رقق|فخم|غلظ|نقل|أدغم|أظهر|مد|قصر|زاد|نون)(?:ه|ها|هما|هن)?(?![\u0621-\u064A])/;
+  /\sو(?:أبدل|ابدل|فتح|ضم|كسر|أسكن|اسكن|حذف|أثبت|اثبت|شدد|خفف|سهل|أمال|قلل|رقق|فخم|غلظ|نقل|أدغم|أظهر|مد|قصر|زاد|نون|وقف|سكن|وافق)(?:ه|ها|هما|هم|هن)?(?![\u0621-\u064A])(?!\s+(?:مفتوحة|مضمومة|مكسورة|ساكنة|واحدة|مشددة|مخففة)(?![\u0621-\u064A]))/; // («ونون مفتوحة»: a noun)
 // A sentence that goes on with the ruling: «والباقون…», «وقرأ…», or one that opens with a name.
 // («والوجه الثاني للدوري…» too: it goes on to «والباقون».)
 const GOES_ON = /^[\s.،]*و?(?:قرأ|قرءوا|الباقون|الباقين|باقي|غيرهم|الوجه)/;
@@ -718,6 +774,15 @@ const GOES_ON = /^[\s.،]*و?(?:قرأ|قرءوا|الباقون|الباقين|
  * this way (no names, or a reading with no words): it is then shown as the book writes it only.
  */
 export function parseRuling(text: string): Reading[] | null {
+  text = text.replace(/\s*\[(?:صُحِّح|زِيد)\]/g, ""); // the marks of a correction (CORRECTED, ADDED)
+  // «رقق ورش راء دائرة…، وقرأ المكي والبصري بضم السين، والباقون بفتحها»: a remark on Warsh's usul before
+  // the ruling. He reads with the others, then that.
+  const lead = text.match(/^\s*(?:رقق|غلظ|فخم)\s+ورش\s[^،.]*?(?=\s*[،.]|\s+وقرأ\s)/);
+  if (lead) {
+    const rest = parseRuling(text.slice(lead[0].length).replace(/^[\s،.]+/, ""));
+    const remark = { reading: lead[0].trim().replace(/\s+ورش(?=\s)/, ""), rawis: ["warsh"], note: "" };
+    if (rest) return rest.some((r) => r.rawis.includes("warsh")) ? combineReadings(rest, [remark]) : [remark, ...rest];
+  }
   // The ruling's sentences, while they go on with it; what follows is commentary.
   const sentences = text.split(/(?<=[.\n])/);
   let body = sentences[0];
@@ -727,10 +792,12 @@ export function parseRuling(text: string): Reading[] | null {
       continue;
     }
     const name = namesIn(next)[0];
-    if (!GOES_ON.test(next) && !(name && name[0] <= next.search(/\S/) + 2)) break;
+    // (Not «فأبو جعفر يوافق غيره…»: a «ف» draws the conclusion of what came before.)
+    if (!GOES_ON.test(next) && !(name && name[0] <= next.search(/\S/) + 2 && !/^\s*ف/.test(next))) break;
     body += next;
   }
-  body = body.replace(/\n/g, " ").replace(ASIDE, "");
+  // («يعقوب بتمامه»: both his rawis, not what he reads.)
+  body = body.replace(/\n/g, " ").replace(ASIDE, "").replace(/\s(?:بتمامه|بكماله)(?![\u0621-\u064A])/g, "");
   type Name = { start: number; end: number };
   type Group = Name & { keys: string[]; rest: boolean; names: Name[]; note: string; aside: boolean };
   // «لحمزة», «وللدوري»: «for Hamza», a remark about him, not who reads what.
@@ -738,7 +805,10 @@ export function parseRuling(text: string): Reading[] | null {
   const forName = (start: number) =>
     /(?:^|[^\u0621-\u064A])[وف]?ل$/.test(body.slice(Math.max(0, start - 3), start)) || body.startsWith("لل", start);
   const spans: Group[] = [
-    ...namesIn(body).map(([start, end, keys]) => ({ start, end, keys, rest: false, names: [{ start, end }], note: "", aside: forName(start) })),
+    // («مثل شعبة»: a reading likened to his, not his.)
+    ...namesIn(body)
+      .filter(([start]) => !/مثل\s+$/.test(body.slice(Math.max(0, start - 5), start)))
+      .map(([start, end, keys]) => ({ start, end, keys, rest: false, names: [{ start, end }], note: "", aside: forName(start) })),
     ...[...body.matchAll(REST)].map((m) => ({ start: m.index, end: m.index + m[0].length, keys: [], rest: true, names: [], note: "", aside: false })),
   ].sort((a, b) => a.start - b.start);
   const nameText = (n: Name) => body.slice(n.start, n.end);
@@ -764,7 +834,8 @@ export function parseRuling(text: string): Reading[] | null {
       last.names.push(...s.names);
     } else groups.push({ ...s, keys: [...s.keys], names: [...s.names] });
   }
-  if (!groups.length || groups.filter((g) => g.rest).length > 1) return null;
+  // Two «الباقون» in a row, with no names between: not a ruling this splits.
+  if (!groups.length || groups.some((g, i) => g.rest && groups[i - 1]?.rest)) return null;
 
   // The text between groups: what the group before reads (when it starts «ب…»), up to the last «،»
   // or «.»; the rest, what the group after does.
@@ -782,17 +853,35 @@ export function parseRuling(text: string): Reading[] | null {
     if (i) {
       gap = khulfAfter(groups[i - 1], gap);
       const cut = Math.max(gap.lastIndexOf("،"), gap.lastIndexOf("."), gap.lastIndexOf("؛"));
-      // A verb-first reading («وأبدل همزه ورش…») after one that reads «بكذا»: the verb starts it.
-      const verb = /^\s*ب/.test(body.slice(g.end)) ? -1 : gap.search(VERB_AT);
+      // A verb-first reading («وأبدل همزه ورش…», «ورقق ورش راءه») after one that reads «بكذا», or after
+      // one whose verb came before its names («شدد البزي التاء وصلا وخففها غيره», «ويعقوب في الحالين
+      // وحذفها غيرهما»): the last verb starts it. (Unless the gap opens with a verb: «… البصريان وكسر
+      // الهاء وضم الميم الباقون» is all theirs.)
+      const verbs = /^\s*ب/.test(body.slice(g.end)) ? [] : [...gap.matchAll(new RegExp(VERB_AT.source, "g"))];
+      const verb = verbs.length ? verbs.at(-1)!.index : -1;
+      const verbFirst = gap.search(VERB_AT) !== 0;
       if (groups[i - 1].aside) {
         if (cut >= 0) prefix[i] = gap.slice(cut + 1); // what follows «لفلان كذا» to the next «،» is about him
       } else if (cut >= 0) {
         suffix[i - 1] = gap.slice(0, cut);
         prefix[i] = gap.slice(cut + 1);
-      } else if (/^\s*ب/.test(gap) && verb > 0) {
+      } else if (verbFirst && verb > 0) {
         suffix[i - 1] = gap.slice(0, verb);
         prefix[i] = gap.slice(verb);
-      } else if (/^\s*ب/.test(gap)) suffix[i - 1] = gap;
+      } else if (/^\s*ب/.test(gap)) {
+        // («… وبعدها اللام المضمومة وكذلك حمزة»: «وكذلك» is the next group's.)
+        const at = gap.search(/\sوكذلك\s*$/);
+        suffix[i - 1] = at < 0 ? gap : gap.slice(0, at);
+        if (at >= 0) prefix[i] = gap.slice(at);
+      }
+      // No verb, and the gap goes on from the names before it rather than opening with «و»: what the
+      // group before reads, up to the «و» (or «وكذلك») before the next names («أثبت ورش الياء وصلا فقط
+      // ويعقوب…», «وابن عامر ويعقوب كذلك ولكن مع نصب الفاء وعاصم…», «… مطلقا وكذلك حمزة»).
+      else if (!VERB_AT.test(gap) && !g.aside && !/^\s*و/.test(gap) && /\sو(?:كذلك)?\s*$/.test(gap)) {
+        const at = gap.search(/\sو(?:كذلك)?\s*$/);
+        suffix[i - 1] = gap.slice(0, at);
+        prefix[i] = gap.slice(at);
+      }
       else prefix[i] = gap;
     } else prefix[i] = gap.slice(Math.max(gap.lastIndexOf("،"), gap.lastIndexOf(".")) + 1);
   });
@@ -807,12 +896,31 @@ export function parseRuling(text: string): Reading[] | null {
   if (restAt < 0 && new RegExp(REST.source).test(text)) return null;
   // «والباقون… إلا هشاما»: an exception the split does not follow.
   if (restAt >= 0 && /(?:^|\s)إلا\s/.test(suffix[restAt])) return null;
+  // What follows «الباقون» and names rawis again is another part of the ruling («… والباقون بالضم، ووقف
+  // عليه يعقوب بهاء السكت», «… وقرأ الشامي وعاصم وحمزة وأبو جعفر بفتح السين والباقون بكسرها»): it is
+  // split on its own, and each rawi reads what the two parts give him.
+  const next = restAt >= 0 && groups.slice(restAt + 1).some((g) => !g.aside) ? restAt + 1 : -1;
   const out: Reading[] = [];
   const given = new Set<string>();
   for (const [i, g] of groups.entries()) {
+    if (next >= 0 && i >= next) break;
     if (g.aside) continue;
     const own = suffix[i].split('"')[0]; // «… " يؤمنون " سبق نظيره»: the next word's remark
-    const reading = `${trim(prefix[i]).replace(OPENER, "")} ${trim(own.replace(REMARK, ""))}`.replace(/\s+/g, " ").trim();
+    let reading = `${trim(prefix[i]).replace(OPENER, "")} ${trim(own.replace(REMARK, ""))}`
+      .replace(/\s+/g, " ")
+      .replace(/^أما(?:\s+[^\s،]+)*?\s+(?:فقد|ف(?:قد\s+)?(?:قرأ(?:ه|ها|هما|وا)?|قرءوا))\s+/, "") // «وأما لفظ الأوليان فقرأه…»
+      .trim();
+    let note = g.note;
+    // «وقف عليه البزي بهاء السكت بخلف عنه»: the khulf after what he reads.
+    const k = reading.match(new RegExp(`\\s*${KHULF.source.replace(/^\\s\*/, "")}$`));
+    if (k && !note) {
+      note = /عنه$/.test(k[0]) && g.names.length > 1 ? `بخلف عن ${nameText(g.names.at(-1)!)}` : k[0].trim();
+      reading = reading.slice(0, k.index).trim();
+    }
+    // «واختلف عن قالون فروى عنه…»: his rawis, or his two ways, disagree.
+    if (!note && /اختلف\s+عن\s*$/.test(body.slice(Math.max(0, g.start - 12), g.start))) note = "بخلف عنه";
+    // «ويعقوب بلا خلاف»: what the reading before reads, without its khulf.
+    if (/^(?:ب|من غير )(?:لا )?(?:خلف|خلاف)$/.test(reading) && out.length) reading = `${out.at(-1)!.reading} ${reading}`;
     const rawis = g.rest ? RAWIS.filter((r) => !named.has(r)) : [...new Set(g.keys.flatMap((k) => RAWIS_OF[k] ?? []))];
     if (!rawis.length) continue;
     if (rawis.some((r) => given.has(r))) {
@@ -820,8 +928,25 @@ export function parseRuling(text: string): Reading[] | null {
       return null; // a rawi in two readings: not split right
     }
     rawis.forEach((r) => given.add(r));
-    out.push({ reading, rawis: RAWIS.filter((r) => rawis.includes(r)), note: g.note });
+    out.push({ reading, rawis: RAWIS.filter((r) => rawis.includes(r)), note });
   }
-  if (!out.length || out.some((r) => !r.reading || r.reading.length > 160)) return null;
+  // «وأما قنبل فإذا وصل…»: a reading by cases, which the split does not follow.
+  if (!out.length || out.some((r) => !r.reading || r.reading.length > 160 || /^(?:أما|فإن|فإذا|إذا)(?![\u0621-\u064A])/.test(r.reading))) return null;
+  if (next < 0) return out;
+  const more = parseRuling(body.slice(groups[next].start - prefix[next].length));
+  return more ? combineReadings(out, more) : null;
+}
+
+/** Two parts of one ruling: each rawi reads what the first gives him, then what the second does (if anything). */
+export function combineReadings(first: Reading[], second: Reading[]): Reading[] {
+  const out: Reading[] = [];
+  for (const a of first) {
+    const alone = a.rawis.filter((r) => !second.some((b) => b.rawis.includes(r)));
+    if (alone.length) out.push({ ...a, rawis: alone });
+    for (const b of second) {
+      const both = a.rawis.filter((r) => b.rawis.includes(r));
+      if (both.length) out.push({ reading: `${a.reading}، ${b.reading}`, rawis: both, note: [a.note, b.note].filter(Boolean).join("، ") });
+    }
+  }
   return out;
 }

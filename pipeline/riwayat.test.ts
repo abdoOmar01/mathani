@@ -12,12 +12,14 @@ import {
   divisionsOf,
   layoutOf,
   linesOnPage,
+  mergesInto,
   numbersOf,
   qunbulMushaf,
   readMushaf,
   readingKey,
   riwayaPath,
   sameReading,
+  withSakt,
   type Mushaf,
 } from "./riwayat.ts";
 
@@ -60,6 +62,58 @@ test("readingKey: a riwaya's way of writing is not a reading", () => {
   differ("ٱشۡتَرَىٰهُ", "ࡴٜشْتَرٜيٰهُ"); // taqlil
   differ("وَهُوَ", "وَهْوَ");
   differ("وَبِٱلۡأٓخِرَةِ", "وَبِالَاخِرَةِ"); // naql
+  differ("أَلَآ", "ࡶَلَآ"); // the second hamza eased or changed: a dot on the alef
+  differ("أَوۡ", "\u0627\u06EC\u064E\u0648\u06E1"); // al-Duri's and Qunbul's fonts: the dot right on the alef, «اَ۬وۡ»
+  differ("إِلَىٰ", "\u0627\u06EA\u0650\u0644\u064E\u0649\u0670"); // under it, «اِ۪لَىٰ»
+  same("ࡶَلَا", "\u0627\u06EC\u064E\u0644\u064E\u0627"); // the same eased hamza in two fonts
+  same("ࡹِلَىٰ", "\u0627\u06EA\u0650\u0644\u064E\u0649\u0670");
+  same("ٱلسُّفَهَآءُ", "\u0627\u064F\u06EC\u0644\u0633\u0651\u064F\u0641\u064E\u0647\u064E\u0627\u0653\u0621\u064F"); // al-Duri's hamzat al-wasl: its vowel before the dot
+  differ("وَيَبۡصُۜطُ", "وَيَبۡصُطُ"); // the small sin: read with sin
+  same("وَيَبۡصُۜطُ", "وَيَبۡسُطُ");
+  differ("صِرَٰطَ", "صِۜرَٰطَ");
+  differ("أَن", "إِن"); // the hamza's vowel
+  differ("دَأَبࣰا", "دَأۡبࣰا");
+  differ("يَأۡجُوجَ", "يَاجُوجَ"); // a hamza on an alef, and its ibdal
+  same("ٱذۡكُرُواْ", "\u0878\u064Eذۡكُرُواْ"); // Quran.ws's hamzat al-wasl forms, «ࡸَذۡكُرُواْ»
+  same("وَٱلَّذِينَ", "وَ\u0871لَّذِينَ"); // al-Susi's, bare
+  same("ٱسۡجُدُواْ", "\u0627\u0650\u06DFسۡجُدُواْ"); // al-Duri's, «اِ۟سۡجُدُواْ»
+  same("أَنتَ", "\u0870نتَ"); // Warsh's hamza after naql, «ࡰنتَ»
+  same("أَءِنَّكَ".replace("ءِ", "\u0887"), "\u0623\u064E\u06DFنَّكَ"); // Qunbul's eased second hamza, «أَ۟نَّكَ»
+  same("قَالُوا۟", "قَالُواْ"); // an alef never read, as each mushaf marks it
+  differ("لَآ", "لَاْ"); // Qunbul's «لَاْ أُقۡسِمُ»: «لَأُقۡسِمُ»
+  same("نُـۨجِي", "نُنجِي"); // a small nun, read
+  same("ءَاتَىٰنِۦَ", "ءَاتَيٰنِ\u08C9َ"); // Quran.ws's small ya
+  same("ٱلسَّيِّيِٕ", "ࡰ۬لسَّيِّئِےۖ"); // Qalun's ya, the hamza's seat at the end
+  differ("ٱلَّٰٓـِٔي", "ࡲ۬لَّٰٓئِے"); // there, Qalun's «ٱلَّٰٓءِ» without the ya
+  differ("أَئِمَّةَ", "أَىٜمَّةَ"); // the second hamza eased, on a ya
+  same("أَىٜمَّةَ", "أَى۪مَّةَ"); // in two fonts
+  differ("خَطِيٓـَٔـٰتِهِمۡ", "خَطِيٓـَٔتِهِمۡ"); // the alef after a hamza on a tatweel…
+  same("خَطِيٓـَٔـٰتِهِمۡ", "خَطِيٓـَٰٔتِهِمۡ"); // …or before it, in the marks' order
+  differ("مَّرۡقَدِنَاۜ", "مَّرۡقَدِنَا"); // Hafs's sakt
+});
+
+test("readingKey with the word before: a shadda that starts a word is a merging only after a letter that merges", () => {
+  assert.ok(mergesInto("إِذ", "ت")); // al-Susi's «إِذ تَّلَقَّوۡنَهُۥ»: a bare letter, merged
+  assert.ok(!mergesInto("وَلَآ", "ت")); // al-Bazzi's «وَلَا تَّعَاوَنُواْ»: after a vowel, his own shadda
+  assert.ok(!mergesInto("أَن", "ت")); // «أَن تَّوَلَّوۡهُمۡ»: a nun hidden, not merged
+  assert.ok(mergesInto("مِن", "ر"));
+  assert.ok(mergesInto("هُدࣰى", "ل")); // a tanwin, with its alef
+  assert.ok(mergesInto("عَدُوࣰّا", "ل")); // and with its letter's own shadda
+  assert.ok(!mergesInto("ثُمَّ", "ل"));
+  assert.ok(!sameReading("تَعَاوَنُواْ", "تَّعَاوَنُواْ", "وَلَا", "وَلَآ"));
+  assert.ok(sameReading("تَلَقَّوۡنَهُۥ", "تَّلَقَّوۡنَهُۥ", "إِذۡ", "إِذ"));
+});
+
+test("sameReading: an alef read in waqf only, against a bare one (either) and one with a madd sign (read in wasl)", () => {
+  assert.ok(sameReading("أَنَا۠", "أَنَا")); // Qalun's font writes it bare everywhere
+  assert.ok(!sameReading("أَنَا۠", "أَنَآ")); // Warsh's «أَنَآ أُحۡيِۦ»
+  assert.ok(!sameReading("ٱلظُّنُونَا۠", "ٱلظُّنُونَ"));
+});
+
+test("withSakt: Hafs's sakt from the marks, but not before the letter it ends with", () => {
+  const m = mushaf("hafs", ["مَّرۡقَدِنَا", "هَٰذَا", "مَالِيَهۡ", "هَلَكَ"], [0], { total: 4 }, [[0, 1], [2, 1]]);
+  m.mark_types = [{ kind: "waqf", side: "after", sign: "ۖ" }, { kind: "waqf", side: "after", sign: "ۜ" }];
+  assert.deepEqual(withSakt(m), ["مَّرۡقَدِنَاۜ", "هَٰذَا", "مَالِيَهۡ", "هَلَكَ"]);
 });
 
 test("sameReading: the opening letters, written without vowels in Hafs, by their letters", () => {
@@ -134,6 +188,19 @@ test("alignWords: each word's own ayah, its Hafs words, and a word Hafs does not
     ],
   );
   assert.deepEqual(alignRiwaya(hafs, other, words)[1].diffs, [[2, ""]]);
+});
+
+test("alignWords: a Hafs word the riwaya does not have goes with its next word («فَإِنَّ ٱللَّهَ ٱلۡغَنِيُّ»)", () => {
+  const hafs = mushaf("hafs", ["فَإِنَّ", "ٱللَّهَ", "هُوَ", "ٱلۡغَنِيُّ"], [0], { total: 4 });
+  const other = mushaf("other", ["فَإِنَّ", "ٱللَّهَ", "ٱلۡغَنِيُّ"], [0], { total: 4, missing: [3] });
+  assert.deepEqual(
+    alignWords(hafs, other).map((w) => [w.hafsFrom, w.hafsTo, w.hafs]),
+    [
+      [0, 0, null],
+      [1, 1, null],
+      [2, 3, "هُوَ ٱلۡغَنِيُّ"],
+    ],
+  );
 });
 
 test("qunbulMushaf: Qunbul's words on al-Bazzi's numbers, pages and lines", () => {

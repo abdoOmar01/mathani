@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { DB_PATH, TAFSIRS, TAJWEED_RULES } from "./common.ts";
 
 import { isWordToken } from "./common.ts";
-import { auditQiraat } from "./qiraat-audit.ts";
+import { auditQiraat, staleExplanations } from "./qiraat-audit.ts";
 
 const db = new DatabaseSync(DB_PATH, { readOnly: true });
 const one = (sql: string, ...p: (string | number)[]) =>
@@ -277,11 +277,23 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
     !!malik && JSON.parse(String(malik)).some(([t, rs]: [string, string[]]) => t.startsWith("بإثبات") && rs.includes("hafs") && !rs.includes("warsh")),
     String(malik),
   );
-  // The book against the printed riwayat (pipeline/qiraat-audit.ts). Most mismatches are differences
-  // the texts do not show (two hamzas across words) or a second aspect of the same words; a rise
-  // means items were misplaced or rulings misread.
+  // «ويحسبون» 43:37: «عاصم», dropped from the book's text there, added back and marked (ADDED_BY_HAND).
+  const yahsab = one(
+    `SELECT e.text t, e.readings r FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id WHERE a.surah = 43 AND a.ayah = 37 AND e.headword = 'ويحسبون'`,
+  );
+  check(
+    "qiraat: «ويحسبون» 43:37 is read with fatha by Hafs and Shu'ba, the added name marked",
+    String(yahsab.t).includes("وعاصم [زِيد]") && JSON.parse(String(yahsab.r)).some(([t, rs]: [string, string[]]) => t.startsWith("فتح") && rs.includes("hafs") && rs.includes("shuba")),
+    String(yahsab.r),
+  );
+  // The book against the printed riwayat (pipeline/qiraat-audit.ts): every rawi whose printed text
+  // and the book disagree is explained, by his usul, a reading in waqf only, or by hand (EXPLAINED).
+  // One unexplained is a misplaced item, a ruling misread, or a difference the comparison misses.
   const audit = auditQiraat(db);
-  check("qiraat: under 900 rawis disagree with the printed riwayat", audit.mismatches.length < 900, `${audit.mismatches.length} of ${audit.checked} items`);
+  const open = audit.mismatches.filter((m) => !m.why);
+  check("qiraat: no rawi disagrees with the printed riwayat unexplained", !open.length, `${audit.mismatches.length} explained of ${audit.checked} items; open: ${open.slice(0, 5).map((m) => `${m.at} «${m.headword}» ${m.rawi}`).join("; ")}`);
+  const stale = staleExplanations(audit.mismatches);
+  check("qiraat: every explanation by hand still explains a mismatch", !stale.length, stale.join("; "));
   const quarters = one(`SELECT count(*) n, sum(to_ayah_id < from_ayah_id) bad FROM qiraat_quarters`);
   check("qiraat: 400–600 quarter notes, none backwards", Number(quarters.n) >= 400 && Number(quarters.n) <= 600 && !quarters.bad, JSON.stringify(quarters));
 }

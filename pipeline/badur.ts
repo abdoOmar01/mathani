@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { surahByName } from "./nuzul.ts";
 import {
-  BADUR_BOOK, BADUR_FILE, BADUR_PAGES, CONTINUATIONS, CORRECTIONS_BY_HAND, PLACES_BY_HAND, applyCorrections, classify, parseBadur, placeItems,
+  BADUR_BOOK, BADUR_FILE, BADUR_PAGES, CONTINUATIONS, ADDED_BY_HAND, CORRECTIONS_BY_HAND, PLACES_BY_HAND, SPELLING_BY_HAND, applyCorrections, classify, parseBadur, placeItems,
   type BadurFile, type Page,
 } from "./qiraat.ts";
 import { quranWords, surahNames } from "./quote.ts";
@@ -20,7 +20,7 @@ for (let id = BADUR_PAGES.from; id <= BADUR_PAGES.to; id++) {
   pages.push({ id, printed: printedPage(html, id), lines: pageParts(html).lines });
 }
 const names = surahNames();
-const blocks = parseBadur(applyCorrections(pages, CORRECTIONS_BY_HAND), (name) => surahByName(name, names));
+const blocks = parseBadur(applyCorrections(pages, [...CORRECTIONS_BY_HAND, ...SPELLING_BY_HAND, ...ADDED_BY_HAND]), (name) => surahByName(name, names));
 const { items, quarters, unplaced, merged } = placeItems(blocks, quranWords(), PLACES_BY_HAND, CONTINUATIONS);
 
 const file: BadurFile = {
