@@ -7,10 +7,15 @@ import {
   nuzulOn,
   qiraatFile,
   riwayaFile,
+  riwayaIndexFile,
+  riwayaNavFile,
+  riwayaPageFile,
   surahFile,
   tafsirFile,
   type AyahData,
   type DataManifest,
+  type DiffKind,
+  type DivisionMark,
   type DataMeta,
   type NaskhClaim,
   type NuzulBook,
@@ -22,10 +27,17 @@ import {
   type Riwaya,
   type RiwayaAyah,
   type RiwayaData,
+  type RiwayaIndex,
+  type RiwayaLine,
+  type RiwayaNav,
+  type RiwayaPage,
+  type RiwayaPageWord,
   type Sabab,
   type SurahData,
   type TafsirChunk,
 } from "@/lib/ayah-data";
+import { gharibKey } from "@/lib/gharib";
+import { tokenize } from "@/lib/quran-text";
 
 // Read-only access to data/quran.db (built by `npm run data`). Used at build time to prerender pages.
 
@@ -324,11 +336,11 @@ export function getNuzulData(surah: number): NuzulData {
 /** The qira'at of a surah (/data/qiraat/<n>.json): its items, and the quarter notes that touch it. */
 export function getQiraatData(surah: number): QiraatData {
   const json = <T>(s: string) => JSON.parse(s) as T;
-  const items = rows<{ ayah: number; word_from: number; word_to: number; headword: string; text: string; kind: QiraatItem[5]; readers: string; names: string; page: number; source_page: number; repeat: 0 | 1 }>(
-    `SELECT a.ayah, e.word_from, e.word_to, e.headword, e.text, e.kind, e.readers, e.names, e.page, e.source_page, e.repeat
+  const items = rows<{ ayah: number; word_from: number; word_to: number; headword: string; text: string; kind: QiraatItem[5]; readers: string; names: string; page: number; source_page: number; repeat: 0 | 1; readings: string | null; forms: string | null }>(
+    `SELECT a.ayah, e.word_from, e.word_to, e.headword, e.text, e.kind, e.readers, e.names, e.page, e.source_page, e.repeat, e.readings, e.forms
      FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id WHERE a.surah = ? ORDER BY e.seq, e.ayah_id`,
     surah,
-  ).map((r): QiraatItem => [r.ayah, r.word_from, r.word_to, r.headword, r.text, r.kind, r.readers ? r.readers.split(" ") : [], json(r.names), r.page, r.source_page, r.repeat]);
+  ).map((r): QiraatItem => [r.ayah, r.word_from, r.word_to, r.headword, r.text, r.kind, r.readers ? r.readers.split(" ") : [], json(r.names), r.page, r.source_page, r.repeat, r.readings ? json(r.readings) : null, r.forms ? json(r.forms) : null]);
   const quarters = rows<{ fs: number; fa: number; ts: number; ta: number; title: string; lines: string; names: string; page: number; source_page: number }>(
     `SELECT f.surah fs, f.ayah fa, t.surah ts, t.ayah ta, q.title, q.lines, q.names, q.page, q.source_page
      FROM qiraat_quarters q JOIN ayahs f ON f.id = q.from_ayah_id JOIN ayahs t ON t.id = q.to_ayah_id
@@ -342,6 +354,141 @@ export function getQiraatData(surah: number): QiraatData {
 /** The riwayat other than Hafs (pipeline/riwayat.ts), in order. */
 export function getRiwayat(): Riwaya[] {
   return rows<Riwaya>("SELECT key, rawi, name, short, ayah_count ayahs FROM riwayat ORDER BY sort");
+}
+
+/** A page of a riwaya's own printed mushaf, for the riwaya reader (see RiwayaPage). */
+export function getRiwayaPage(riwaya: string, page: number): RiwayaPage {
+  const r = row<{ parts: 4 | 8; basmala: string }>("SELECT parts, basmala FROM riwayat WHERE key = ?", riwaya)!;
+  const at = row<{ juz: number; part: number }>("SELECT juz, part FROM riwaya_pages WHERE riwaya = ? AND page = ?", riwaya, page)!;
+  const words = rows<{
+    pos: number;
+    text: string;
+    surah: number;
+    ayah: number;
+    ayah_end: number | null;
+    hafs_ayah_id: number;
+    hafs_ayah: number;
+    hafs_from: number | null;
+    hafs_to: number | null;
+    kind: string | null;
+    hafs_form: string | null;
+    division: string | null;
+  }>(
+    `SELECT w.pos, w.text, w.surah, w.ayah, w.ayah_end, w.hafs_ayah_id, a.ayah hafs_ayah, w.hafs_from, w.hafs_to, w.kind, w.hafs_form, w.division
+     FROM riwaya_words w JOIN ayahs a ON a.id = w.hafs_ayah_id WHERE w.riwaya = ? AND w.page = ? ORDER BY w.pos`,
+    riwaya,
+    page,
+  );
+  const first = words[0].pos;
+  const [fromId, toId] = [words[0].hafs_ayah_id, words.at(-1)!.hafs_ayah_id];
+  // The غريب entries of the page's Hafs ayahs, on the riwaya's words that cover their words.
+  const gharib: RiwayaPage["gharib"] = {};
+  const entries = new Map<number, { key: string; from: number; to: number }[]>();
+  for (const g of rows<{ ayah_id: number; surah: number; ayah: number; seq: number; meaning: string; word_from: number; word_to: number }>(
+    `SELECT e.ayah_id, a.surah, a.ayah, e.seq, e.meaning, e.word_from, e.word_to
+     FROM gharib_entries e JOIN ayahs a ON a.id = e.ayah_id
+     WHERE e.source_id = 'asseraj' AND e.ayah_id BETWEEN ? AND ? AND e.word_from IS NOT NULL ORDER BY e.ayah_id, e.seq`,
+    fromId,
+    toId,
+  )) {
+    const key = gharibKey(g.surah, g.ayah, g.seq);
+    gharib[key] = [(ayahWordsOf(g.ayah_id).slice(g.word_from, g.word_to + 1)).join(" "), g.meaning];
+    entries.set(g.ayah_id, [...(entries.get(g.ayah_id) ?? []), { key, from: g.word_from, to: g.word_to }]);
+  }
+  const gharibOf = (w: (typeof words)[number]) => {
+    if (w.hafs_from === null) return "";
+    const keys = (entries.get(w.hafs_ayah_id) ?? []).filter((e) => e.from <= w.hafs_to! && w.hafs_from! <= e.to).map((e) => e.key);
+    return keys.join(" ");
+  };
+  const hafs: RiwayaPage["hafs"] = {};
+  for (const a of rows<{ id: number; page: number; asbab: number; naskh: number; farsh: number }>(
+    `SELECT a.id, a.page,
+       (SELECT count(*) FROM asbab_nuzul e WHERE e.surah = a.surah AND a.ayah BETWEEN e.ayah_from AND e.ayah_to) asbab,
+       (SELECT count(*) FROM naskh_entries e WHERE e.surah = a.surah AND a.ayah BETWEEN e.ayah_from AND e.ayah_to) naskh,
+       (SELECT count(*) FROM qiraat_entries e WHERE e.ayah_id = a.id AND e.kind = 'farsh') farsh
+     FROM ayahs a WHERE a.id BETWEEN ? AND ?`,
+    fromId,
+    toId,
+  )) {
+    hafs[a.id] = [a.page, a.asbab, a.naskh, a.farsh];
+  }
+  const lines = rows<{ kind: string; surah: number | null; first_pos: number | null; last_pos: number | null }>(
+    "SELECT kind, surah, first_pos, last_pos FROM riwaya_lines WHERE riwaya = ? AND page = ? ORDER BY line",
+    riwaya,
+    page,
+  ).map((l): RiwayaLine =>
+    l.kind === "text" ? ["text", l.first_pos! - first, l.last_pos! - first] : [l.kind === "basmala" ? "basmala" : "name", l.surah!],
+  );
+  const KIND: Record<string, DiffKind> = { farsh: 1, usul: 2 };
+  const DIV: Record<string, DivisionMark> = { part: 1, hizb: 2, juz: 3 };
+  return {
+    riwaya,
+    page,
+    juz: at.juz,
+    part: at.part,
+    parts: r.parts,
+    basmala: r.basmala,
+    lines,
+    words: words.map((w): RiwayaPageWord => [
+      w.text,
+      w.surah,
+      w.ayah,
+      w.ayah_end ?? 0,
+      w.hafs_ayah_id,
+      w.hafs_ayah,
+      w.hafs_from ?? -1,
+      w.hafs_to ?? -1,
+      w.kind ? KIND[w.kind] : 0,
+      w.hafs_form ?? "",
+      w.division ? DIV[w.division] : 0,
+      gharibOf(w),
+    ]),
+    hafs,
+    gharib,
+  };
+}
+
+/** The words of an ayah as ayah_words counts them (Tanzil's text, without the basmala it prefixes). */
+const ayahWordsOf = (id: number) =>
+  tokenize(row<{ text_uthmani: string }>("SELECT text_uthmani FROM ayahs WHERE id = ?", id)!.text_uthmani).flatMap((t) =>
+    t.kind === "word" ? [t.text] : [],
+  );
+
+/** Where a riwaya's surahs and divisions start (see RiwayaNav). */
+export function getRiwayaNav(riwaya: string): RiwayaNav {
+  const { parts } = row<{ parts: 4 | 8 }>("SELECT parts FROM riwayat WHERE key = ?", riwaya)!;
+  const pagesOf = (division: string) =>
+    rows<{ page: number }>(
+      `SELECT page FROM riwaya_words WHERE riwaya = ? AND division IN (${division}) ORDER BY pos`,
+      riwaya,
+    ).map((x) => x.page);
+  return {
+    riwaya,
+    parts,
+    ayahs: rows<{ n: number }>("SELECT max(ayah) n FROM riwaya_words WHERE riwaya = ? GROUP BY surah ORDER BY surah", riwaya).map((x) => x.n),
+    surahs: rows<{ page: number }>("SELECT page FROM riwaya_lines WHERE riwaya = ? AND kind = 'surah_name' ORDER BY surah", riwaya).map((x) => x.page),
+    juz: pagesOf("'juz'"),
+    hizb: pagesOf("'juz', 'hizb'"),
+    part: pagesOf("'juz', 'hizb', 'part'"),
+  };
+}
+
+/** Where each Hafs ayah is in a riwaya (see RiwayaIndex). */
+export function getRiwayaIndex(riwaya: string): RiwayaIndex {
+  // The first word of each Hafs ayah, in one pass over the riwaya's words in order.
+  const index: RiwayaIndex = { pages: [], ayahs: [] };
+  let last = 0;
+  for (const w of rows<{ id: number; page: number; ayah: number }>(
+    "SELECT hafs_ayah_id id, page, ayah FROM riwaya_words WHERE riwaya = ? ORDER BY pos",
+    riwaya,
+  )) {
+    if (w.id <= last) continue;
+    if (w.id !== last + 1) throw new Error(`${riwaya}: no word on Hafs ayah ${last + 1}`);
+    index.pages.push(w.page);
+    index.ayahs.push(w.ayah);
+    last = w.id;
+  }
+  return index;
 }
 
 /** A surah in another riwaya, Hafs ayah by Hafs ayah. */
@@ -447,8 +594,34 @@ export const getTafsirChunk = (id: string, surah: number, chunk: number): Tafsir
 };
 
 /** Every data file, for the offline download (/offline). Sizes are of the JSON as served. */
+const size = (x: unknown) => Buffer.byteLength(JSON.stringify(x));
+
+/** Each tafsir's files (/data/tafsir/<book>/<surah>-<chunk>.json) and their size. */
+export function getTafsirFiles(): DataManifest["tafsirs"] {
+  const surahs = Array.from({ length: 114 }, (_, i) => i + 1);
+  return getTafsirSources().map((t) => {
+    const files: string[] = [];
+    let bytes = 0;
+    for (const s of surahs) {
+      tafsirChunksOf(s)
+        .get(t.id)!
+        .chunks.forEach((c, i) => {
+          files.push(tafsirFile(t.id, s, i));
+          bytes += size({ passages: c });
+        });
+    }
+    return { id: t.id, title: t.title, files, bytes };
+  });
+}
+
+let manifest: DataManifest | undefined;
 export function getDataManifest(): DataManifest {
-  const size = (x: unknown) => Buffer.byteLength(JSON.stringify(x));
+  // Sizing every file means building it: once per build worker.
+  manifest ??= buildDataManifest();
+  return manifest;
+}
+
+function buildDataManifest(): DataManifest {
   const surahs = Array.from({ length: 114 }, (_, i) => i + 1);
   const nuzul = getNuzulSurahs();
   const core = ["/data/meta.json", ...surahs.map(surahFile), ...nuzul.map(nuzulFile), ...surahs.map(qiraatFile), "/nav-index.json", "/search-index.json"];
@@ -462,24 +635,21 @@ export function getDataManifest(): DataManifest {
   return {
     core,
     coreBytes,
-    tafsirs: getTafsirSources().map((t) => {
-      const files: string[] = [];
-      let bytes = 0;
-      for (const s of surahs) {
-        tafsirChunksOf(s)
-          .get(t.id)!
-          .chunks.forEach((c, i) => {
-            files.push(tafsirFile(t.id, s, i));
-            bytes += size({ passages: c });
-          });
-      }
-      return { id: t.id, title: t.title, files, bytes };
+    tafsirs: getTafsirFiles(),
+    // A riwaya's own mushaf (its pages, where its surahs start, where each Hafs ayah is in it, and the
+    // reader's page) and its text ayah by ayah for the ayah page.
+    riwayat: getRiwayat().map((r) => {
+      const pages = Array.from({ length: 604 }, (_, i) => i + 1);
+      return {
+        id: r.key,
+        title: `مصحف ${r.name}`,
+        files: ["/riwaya/", riwayaNavFile(r.key), riwayaIndexFile(r.key), ...pages.map((p) => riwayaPageFile(r.key, p)), ...surahs.map((s) => riwayaFile(r.key, s))],
+        bytes:
+          size(getRiwayaNav(r.key)) +
+          size(getRiwayaIndex(r.key)) +
+          pages.reduce((n, p) => n + size(getRiwayaPage(r.key, p)), 0) +
+          surahs.reduce((n, s) => n + size(getRiwayaData(r.key, s)), 0),
+      };
     }),
-    riwayat: getRiwayat().map((r) => ({
-      id: r.key,
-      title: `برواية ${r.name}`,
-      files: surahs.map((s) => riwayaFile(r.key, s)),
-      bytes: surahs.reduce((n, s) => n + size(getRiwayaData(r.key, s)), 0),
-    })),
   };
 }

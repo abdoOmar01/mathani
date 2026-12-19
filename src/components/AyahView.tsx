@@ -316,7 +316,7 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
         </AyahSection>
 
         <AyahSection id="qiraat" title="القراءات">
-          <QiraatSection surah={s} ayah={a} words={words} meta={meta.qiraat} target="ayah-text" />
+          <QiraatSection surah={s} ayah={a} words={words} meta={meta.qiraat} target="ayah-text" riwayat={meta.riwayat} />
         </AyahSection>
 
         <AyahSection id="gharib" title="غريب الكلمات">

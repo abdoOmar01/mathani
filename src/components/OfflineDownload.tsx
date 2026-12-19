@@ -40,10 +40,11 @@ function itemsOf(m: DataManifest): Item[] {
     })),
     ...(m.riwayat ?? []).map((r) => ({
       id: `riwaya-${r.id}`,
-      title: `نص المصحف ${r.title}`,
-      description: "لقراءة الآيات بهذه الرواية في عرض الآيات (الإعدادات ← الرواية).",
+      title: r.title,
+      description: "صفحات مصحف الرواية الـ٦٠٤، ونصّها في صفحة كل آية (الإعدادات ← الرواية).",
       urls: r.files,
       bytes: r.bytes,
+      assetsFrom: ["/riwaya/"],
     })),
   ];
 }

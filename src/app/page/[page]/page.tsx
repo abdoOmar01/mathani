@@ -12,7 +12,6 @@ import { PageTurn } from "@/components/PageTurn";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { SurahBanner } from "@/components/SurahBanner";
 import { TrackReading, TrackVisibleAyahs } from "@/components/ReadingProgress";
-import { RiwayaPageNote } from "@/components/RiwayaText";
 import { ViewToggle } from "@/components/ViewToggle";
 import {
   getAyahsOfPage,
@@ -179,7 +178,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
   );
 
   return (
-    <article className="space-y-3">
+    <article className="hafs-reader space-y-3">
       <MushafFit page={page} />
       <PageTurn prev={prev} next={next} />
       <ScrollToHash />
@@ -217,7 +216,6 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
         <p className="reader-tip text-center text-xs text-muted">
           اضغط على الصفحة لإخفاء الأدوات أو إظهارها · اسحب يمينًا أو يسارًا لتقليب الصفحات
         </p>
-        <RiwayaPageNote />
 
         {pager("top")}
       </div>

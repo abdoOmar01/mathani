@@ -137,7 +137,7 @@ export function SettingsMenu() {
         </div>
         <div>
           <p className="text-sm font-bold mb-1">الرواية</p>
-          <p className="text-xs text-muted mb-2">نص الآيات في عرض الآيات وصفحة الآية؛ صفحات المصحف برواية حفص.</p>
+          <p className="text-xs text-muted mb-2">تفتح صفحات المصحف في مصحف الرواية، ويظهر نصها في صفحة الآية.</p>
           <select
             value={settings.riwaya}
             onChange={(e) => update({ riwaya: e.target.value as RiwayaKey })}
@@ -150,6 +150,16 @@ export function SettingsMenu() {
               </option>
             ))}
           </select>
+          {settings.riwaya !== "hafs" && (
+            <div className="mt-2">
+              <Toggle
+                label="تمييز الأصول"
+                hint="خط منقَّط تحت ما تخالف فيه الرواية حفصًا من الأصول (المد والإمالة والهمز والإدغام…)، مع الفرش"
+                on={settings.usul}
+                onChange={(usul) => update({ usul })}
+              />
+            </div>
+          )}
         </div>
         <div>
           <p className="text-sm font-bold mb-2">المظهر</p>
@@ -170,7 +180,7 @@ export function SettingsMenu() {
         <div className="space-y-2">
           <Toggle
             label="تلوين أحكام التجويد"
-            hint="في نص المصحف، بألوان أحكام صفحة الآية"
+            hint={settings.riwaya === "hafs" ? "في نص المصحف، بألوان أحكام صفحة الآية" : "على رواية حفص وحدها: لا تُلوَّن مصاحف الروايات الأخرى"}
             on={settings.tajweed}
             onChange={(tajweed) => update({ tajweed })}
           />

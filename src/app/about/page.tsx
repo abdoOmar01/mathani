@@ -96,8 +96,15 @@ export default function AboutPage() {
           <a href="https://github.com/quran-ws/quran-text" className="underline">
             مشروع Quran.ws
           </a>{" "}
-          (Data from quran-text by Quran.ws, licensed under CC BY 4.0). وأما الكلمات المميَّزة بأنها تخالف حفصًا فحسابها
-          من هذا التطبيق، وهو يتجاوز فروق الرسم بين المصاحف (كترك السكون) ولا يتجاوز فروق القراءة.
+          (Data from quran-text by Quran.ws, licensed under CC BY 4.0)، ومنه صفحات كل مصحف وأسطرها كما طُبع. ونص رواية
+          قنبل وخطها من مصاحف المجمع كذلك، كما نشرهما مستودع{" "}
+          <a href="https://github.com/thetruetruth/quran-data-kfgqpc" className="underline">
+            quran-data-kfgqpc
+          </a>
+          ، ورُتّبت كلماته على صفحات مصحف البزي وأسطره لاتفاقهما فيها. وأما الكلمات المميَّزة بأنها تخالف حفصًا فحسابها
+          من هذا التطبيق، وهو يتجاوز فروق الرسم بين المصاحف (كترك السكون) ولا يتجاوز فروق القراءة، والتفريق بين الفرش
+          والأصول فيها بحسب ما ذكره «البدور الزاهرة» على تلك الكلمات. وبقية الرواة العشرين ليس لرواياتهم نص رقمي، فتُذكر
+          قراءاتهم في قسم «القراءات» وحده.
         </p>
       </section>
 

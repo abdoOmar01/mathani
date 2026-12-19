@@ -6,7 +6,8 @@ export const BOOKMARKS_KEY = "bookmarks";
 export const NOTES_KEY = "ayah-notes";
 
 /**
- * A saved place. `key` is "2:255" for an ayah or "p50" for a mushaf page; `href` opens it in the
+ * A saved place. `key` is "2:255" for an ayah or "p50" for a mushaf page (prefixed by the riwaya,
+ * "warsh:2:66", for one in another riwaya's mushaf); `href` opens it in the
  * reader; `at` is when it was saved (ms).
  */
 export interface Bookmark {
@@ -34,7 +35,8 @@ const isPlace = (x: unknown): x is { href: string; label: string; at: number } =
     typeof o.at === "number"
   );
 };
-const KEY = /^(\d{1,3}:\d{1,3}|p\d{1,3})$/;
+// An ayah or a page, in Hafs's mushaf or another riwaya's («warsh:2:66», its own ayah number; «warsh:p50»).
+const KEY = /^(?:[a-z]{3,8}:)?(\d{1,3}:\d{1,3}|p\d{1,3})$/;
 
 export function parseBookmarks(raw: string | null): Bookmark[] {
   try {

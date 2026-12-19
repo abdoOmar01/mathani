@@ -219,16 +219,18 @@ input:focus-visible {
   line-height: 1;
 }
 
-/* ---------- The text in another riwaya (a reading setting, html[data-riwaya]; see RiwayaText) ----------
+/* ---------- The text in another riwaya (RiwayaText on the ayah page; RiwayaReader, /riwaya/) ----------
    In its own King Fahd font, which no other setting changes. A word read differently from Hafs is
-   underlined; a tap shows the Hafs words. */
-.riwaya-text[data-r="qalun"] { --riwaya-font: var(--font-qalun); }
-.riwaya-text[data-r="warsh"] { --riwaya-font: var(--font-warsh); }
-.riwaya-text[data-r="bazzi"] { --riwaya-font: var(--font-bazzi); }
-.riwaya-text[data-r="qunbul"] { --riwaya-font: var(--font-qunbul); }
-.riwaya-text[data-r="duri"] { --riwaya-font: var(--font-duri); }
-.riwaya-text[data-r="susi"] { --riwaya-font: var(--font-susi); }
-.riwaya-text[data-r="shubah"] { --riwaya-font: var(--font-shubah); }
+   underlined: solid for farsh (a word's own reading), dotted for usul (a riwaya's general rules: madd,
+   imala, hamz, idgham…), which the reader can hide (Settings.usul, html[data-nousul]). A tap shows the
+   Hafs words. */
+[data-r="qalun"] { --riwaya-font: var(--font-qalun); }
+[data-r="warsh"] { --riwaya-font: var(--font-warsh); }
+[data-r="bazzi"] { --riwaya-font: var(--font-bazzi); }
+[data-r="qunbul"] { --riwaya-font: var(--font-qunbul); }
+[data-r="duri"] { --riwaya-font: var(--font-duri); }
+[data-r="susi"] { --riwaya-font: var(--font-susi); }
+[data-r="shubah"] { --riwaya-font: var(--font-shubah); }
 .riwaya-text {
   font-family: var(--riwaya-font), var(--font-hafs), serif;
   line-height: 2.6;
@@ -238,10 +240,19 @@ input:focus-visible {
   font-size: 1em;
 }
 .rw-diff {
-  text-decoration: underline 0.06em color-mix(in srgb, var(--gold) 75%, transparent);
-  text-underline-offset: 0.5em;
+  text-decoration: underline 0.06em color-mix(in srgb, var(--gold) 80%, transparent);
+  text-underline-offset: 0.45em;
   cursor: pointer;
   border-radius: 0.3rem;
+}
+.rw-diff[data-kind="usul"] {
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, var(--gold) 60%, transparent);
+}
+:root[data-nousul] .rw-diff[data-kind="usul"] {
+  text-decoration: none;
+  cursor: auto;
+  pointer-events: none;
 }
 .rw-diff:hover,
 .rw-diff:focus-visible,
@@ -249,11 +260,18 @@ input:focus-visible {
   background: color-mix(in srgb, var(--gold) 16%, transparent);
   outline: none;
 }
-:root[data-view="ayahs"] .riwaya-page-note {
-  display: none;
+/* A riwaya's own mushaf (/riwaya/): its lines in its font. --mushaf-k as for Hafs's fonts (the top of
+   this file): 17 puts the median line's fit near 1 for each riwaya's font over nine sample pages, but
+   for the two of Nafi' (0.97) and Shu'ba's (1.02). */
+.riwaya-mushaf .mushaf-line {
+  font-family: var(--riwaya-font), var(--font-hafs), serif;
 }
-/* The reader's ayah view: the row shows the riwaya's text in place of Hafs's once it has loaded. */
-:root[data-riwaya] .ayah-row:has(.riwaya-slot > .riwaya-text) .q-row:not(.riwaya-slot) {
+.riwaya-mushaf[data-r] { --mushaf-k: 17; }
+.riwaya-mushaf[data-r="qalun"],
+.riwaya-mushaf[data-r="warsh"] { --mushaf-k: 17.5; }
+.riwaya-mushaf[data-r="shubah"] { --mushaf-k: 16.6; }
+/* With another riwaya chosen, a Hafs mushaf page opens in its mushaf (RiwayaRedirect): hidden meanwhile. */
+:root[data-riwaya] .hafs-reader {
   display: none;
 }
 

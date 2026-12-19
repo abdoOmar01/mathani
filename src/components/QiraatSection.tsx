@@ -13,11 +13,16 @@ import {
   type QiraatData,
   type QiraatItem,
   type QiraatQuarter,
+  type QiraatReading,
+  type Riwaya,
 } from "@/lib/ayah-data";
 import { readPref, subscribePrefs, writePref } from "@/lib/prefs";
 import { arNum } from "@/lib/quran-text";
 
-/** The reader the section shows only the items of (a key of DataMeta qiraat.readers), saved on the device. */
+/**
+ * The reader or rawi the section shows only the items of (a key of DataMeta qiraat.readers), saved on
+ * the device.
+ */
 export const QIRAAT_READER_KEY = "qiraat-reader";
 /** How pipeline/qiraat.ts marks a passage al-Sulami corrected. */
 const CORRECTED = "[صُحِّح]";
@@ -53,6 +58,26 @@ function useQiraat(surah: number): State & { retry: () => void } {
 
 type Meta = DataMeta["qiraat"];
 
+/** The rawis a choice stands for: a reader's two, or the rawi chosen. */
+const rawisOf = (meta: Meta, chosen: string) => {
+  const own = meta.readers.filter((r) => r.reader === chosen && r.key !== chosen).map((r) => r.key);
+  return own.length ? own : [chosen];
+};
+/** The reader of a key: itself for a reader, a rawi's reader. */
+const readerOf = (meta: Meta, key: string) => meta.readers.find((r) => r.key === key)?.reader ?? key;
+
+/** «عاصم، الكسائي، روح»: the rawis of a reading, a reader's name when both his rawis read it. */
+function rawiNames(meta: Meta, rawis: string[]) {
+  const out: string[] = [];
+  for (const r of meta.readers.filter((x) => x.reader === x.key)) {
+    const own = meta.readers.filter((x) => x.reader === r.key && x.key !== r.key);
+    const mine = own.filter((x) => rawis.includes(x.key));
+    if (mine.length === own.length) out.push(r.name);
+    else out.push(...mine.map((x) => x.name));
+  }
+  return out.join("، ");
+}
+
 /**
  * The book's text with the readers it names set apart (each name's title is the reader or rawi in
  * full), the chosen reader's names highlighted, and al-Sulami's corrections marked.
@@ -77,7 +102,7 @@ function BookText({ text, names, meta, chosen }: { text: string; names: NameSpan
     out.push(plain(text.slice(at, start), `t${i}`));
     const readers = keys.map((k) => byKey.get(k)).filter(Boolean);
     const full = readers.map((r) => (r!.reader === r!.key ? r!.name : `${r!.name} عن ${byKey.get(r!.reader)?.name}`)).join("، ");
-    const mine = chosen && readers.some((r) => r!.reader === chosen);
+    const mine = chosen && readers.some((r) => r!.key === chosen || r!.reader === chosen || r!.key === readerOf(meta, chosen));
     out.push(
       <span key={`n${i}`} title={full} className={`font-bold ${mine ? "rounded bg-accent-soft px-0.5 text-accent" : ""}`}>
         {text.slice(start, end)}
@@ -121,8 +146,11 @@ function Credit({ meta, page, sourcePage }: { meta: Meta; page: number; sourcePa
   );
 }
 
+/** The ten readers, then the two rawis of the one chosen (or of the chosen rawi's reader). */
 function ReaderFilter({ meta, chosen }: { meta: Meta; chosen: string }) {
   const readers = meta.readers.filter((r) => r.reader === r.key);
+  const reader = chosen && readerOf(meta, chosen);
+  const rawis = reader ? meta.readers.filter((r) => r.reader === reader && r.key !== reader) : [];
   const chip = (key: string, label: string) => (
     <button
       key={key || "all"}
@@ -137,9 +165,54 @@ function ReaderFilter({ meta, chosen }: { meta: Meta; chosen: string }) {
     </button>
   );
   return (
-    <div role="group" aria-label="اختر قارئًا" className="mb-3 flex flex-wrap gap-1.5">
-      {chip("", "كل القراء")}
-      {readers.map((r) => chip(r.key, r.name))}
+    <div className="mb-3 space-y-1.5">
+      <div role="group" aria-label="اختر قارئًا" className="flex flex-wrap gap-1.5">
+        {chip("", "كل القراء")}
+        {readers.map((r) => chip(r.key, r.name))}
+      </div>
+      {rawis.length > 0 && (
+        <div role="group" aria-label="أو أحد راوييه" className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-muted">راوياه:</span>
+          {rawis.map((r) => chip(r.key, r.name))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The readings of a ruling, rawi by rawi, the chosen one's set apart. */
+function Readings({ readings, meta, chosen }: { readings: QiraatReading[]; meta: Meta; chosen: string }) {
+  const mine = chosen ? rawisOf(meta, chosen) : [];
+  return (
+    <ul className="mt-2 space-y-0.5 border-t border-border pt-2 text-[0.8rem] leading-6">
+      {readings.map(([reading, rawis, note], i) => (
+        <li key={i} className={mine.some((r) => rawis.includes(r)) ? "rounded bg-accent-soft px-1 text-accent" : ""}>
+          <strong>{rawiNames(meta, rawis)}</strong>: {reading}
+          {note && <span className="text-muted"> ({note === "بخلف" ? "بخلف عنه" : note})</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How the printed mushafs write the words: Hafs's text, then each other reading in its riwaya's font. */
+function Forms({ forms, riwayat }: { forms: [string, string[]][]; riwayat: Riwaya[] }) {
+  const name = (k: string) => (k === "hafs" ? "حفص" : (riwayat.find((r) => r.key === k)?.short ?? k));
+  return (
+    <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted">
+      <span>في المصاحف:</span>
+      {forms.map(([text, keys], i) => (
+        <span key={i} className="inline-flex items-baseline gap-1.5">
+          {keys[0] === "hafs" ? (
+            <span className="quran text-base text-foreground">{text}</span>
+          ) : (
+            <span className="riwaya-text text-base text-foreground" data-r={keys[0]} lang="ar">
+              {text}
+            </span>
+          )}
+          <span>({keys.map(name).join("، ")})</span>
+        </span>
+      ))}
     </div>
   );
 }
@@ -153,6 +226,8 @@ interface Props {
   meta: Meta;
   /** id of the AyahText (rendered with wordSpans) whose words a row highlights */
   target: string;
+  /** the riwayat whose printed text the rows compare */
+  riwayat: Riwaya[];
 }
 
 /**
@@ -164,7 +239,7 @@ interface Props {
  * keeps only the items that name him (directly or through a rawi or group) or give the reading of
  * «الباقون», and those true for all.
  */
-export function QiraatSection({ surah, ayah, words, meta, target }: Props) {
+export function QiraatSection({ surah, ayah, words, meta, target, riwayat }: Props) {
   const state = useQiraat(surah);
   const chosen = useSyncExternalStore(subscribePrefs, () => readPref(QIRAAT_READER_KEY) ?? "", () => "");
 
@@ -182,16 +257,21 @@ export function QiraatSection({ surah, ayah, words, meta, target }: Props) {
   }
 
   const all = state.data.items.filter((i) => i[0] === ayah);
-  // A reader the item does not name reads it as «الباقون» do, when it has them.
-  const rest = (i: QiraatItem) => !i[6].includes(chosen) && REST.test(i[4]);
-  const shown = chosen ? all.filter((i) => i[6].includes(chosen) || i[5] === "general" || rest(i)) : all;
+  // An item split into readings is the chosen's when one of them is his (by name or as «الباقون»);
+  // otherwise, when it names his reader, or he reads it as «الباقون» do.
+  const mine = chosen ? rawisOf(meta, chosen) : [];
+  const reader = chosen && readerOf(meta, chosen);
+  const isMine = (i: QiraatItem) => (i[11] ? i[11].some(([, rs]) => rs.some((r) => mine.includes(r))) : i[6].includes(reader) || REST.test(i[4]));
+  // Not named, but one of «الباقين».
+  const restOf = (i: QiraatItem) => isMine(i) && !i[6].includes(reader);
+  const shown = chosen ? all.filter((i) => i[5] === "general" || isMine(i)) : all;
   const farsh = shown.filter((i) => i[5] === "farsh");
   const other = shown.filter((i) => i[5] !== "farsh");
   const quarters = quartersOn(state.data.quarters, surah, ayah);
   const readerName = meta.readers.find((r) => r.key === chosen)?.name;
 
   const row = (item: QiraatItem, k: number) => {
-    const [, from, to, headword, text, , , names, page, sourcePage, repeat] = item;
+    const [, from, to, headword, text, , , names, page, sourcePage, repeat, readings, forms] = item;
     return (
       <li
         key={k}
@@ -210,7 +290,7 @@ export function QiraatSection({ surah, ayah, words, meta, target }: Props) {
             ))}
           </span>
           <span className="flex items-center gap-2">
-            {chosen && rest(item) && <span className="text-xs text-muted">{readerName} من «الباقين»</span>}
+            {chosen && restOf(item) && <span className="text-xs text-muted">{readerName} من «الباقين»</span>}
             {repeat === 1 && <span className="text-xs text-muted">ذُكرت في موضع قبله</span>}
             <Credit meta={meta} page={page} sourcePage={sourcePage} />
           </span>
@@ -223,6 +303,8 @@ export function QiraatSection({ surah, ayah, words, meta, target }: Props) {
         <div className="mt-1">
           <ItemText text={text} names={names} meta={meta} chosen={chosen} />
         </div>
+        {readings && <Readings readings={readings} meta={meta} chosen={chosen} />}
+        {forms && forms.length > 1 && <Forms forms={forms} riwayat={riwayat} />}
       </li>
     );
   };
@@ -284,7 +366,8 @@ export function QiraatSection({ surah, ayah, words, meta, target }: Props) {
         <Link href="/about" className="underline hover:text-accent">
           «{meta.book.title.replace(/ من طريقي.*$/, "")}»
         </Link>{" "}
-        ل{meta.book.author}. مرّر على الموضع أو اضغط عليه لتمييز كلماته في الآية ·{" "}
+        ل{meta.book.author}. الخلاصة تحت كل موضع مستخرجة آليًّا من نص الكتاب، والمعتمد نصه. مرّر على الموضع أو اضغط عليه
+        لتمييز كلماته في الآية ·{" "}
         <Link href="/qiraat" className="underline hover:text-accent">
           القراء العشرة ورواتهم
         </Link>

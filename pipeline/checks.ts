@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { DB_PATH, TAFSIRS, TAJWEED_RULES } from "./common.ts";
 
 import { isWordToken } from "./common.ts";
+import { auditQiraat } from "./qiraat-audit.ts";
 
 const db = new DatabaseSync(DB_PATH, { readOnly: true });
 const one = (sql: string, ...p: (string | number)[]) =>
@@ -247,8 +248,7 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
 {
   check("qiraat: 10 readers and 20 rawis", one("SELECT count(*) n FROM qiraat_readers").n === 30);
   const q = one(`SELECT count(DISTINCT e.seq) n, count(DISTINCT a.surah) surahs FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id`);
-  // Every surah but التين, where the book has only «رددناه، أجر غير، جلي».
-  check("qiraat: 3k–5k items in 113 surahs", Number(q.n) > 3000 && Number(q.n) < 5000 && q.surahs === 113, JSON.stringify(q));
+  check("qiraat: 3k–5k items in all 114 surahs", Number(q.n) > 3000 && Number(q.n) < 5000 && q.surahs === 114, JSON.stringify(q));
   const words = new Map(all("SELECT id, text_uthmani FROM ayahs").map((a) => [a.id, String(a.text_uthmani).split(" ").filter((t) => t && isWordToken(t)).length]));
   const bad = all("SELECT ayah_id, word_from, word_to FROM qiraat_entries").filter(
     (r) => !(Number(r.word_from) >= 0 && Number(r.word_from) <= Number(r.word_to) && Number(r.word_to) < words.get(r.ayah_id)!),
@@ -267,6 +267,21 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
   check("qiraat: «مالك يوم الدين» is on 1:4", farshOn(1, 4, "مالك يوم الدين") === 1);
   check("qiraat: «يكذبون» is on 2:10", farshOn(2, 10, "يكذبون") === 1);
   check("qiraat: «هزوا» is on 2:67", farshOn(2, 67, "هزوا") === 1);
+  const split = one(`SELECT count(*) n, count(readings) split FROM qiraat_entries WHERE kind = 'farsh'`);
+  check("qiraat: 90% of farsh rulings split into readings", Number(split.split) >= 0.9 * Number(split.n), JSON.stringify(split));
+  const malik = one(
+    `SELECT e.readings r FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id WHERE a.surah = 1 AND a.ayah = 4 AND e.kind = 'farsh'`,
+  ).r;
+  check(
+    "qiraat: «مالك» is read with the alef by Hafs, without it by Warsh",
+    !!malik && JSON.parse(String(malik)).some(([t, rs]: [string, string[]]) => t.startsWith("بإثبات") && rs.includes("hafs") && !rs.includes("warsh")),
+    String(malik),
+  );
+  // The book against the printed riwayat (pipeline/qiraat-audit.ts). Most mismatches are differences
+  // the texts do not show (two hamzas across words) or a second aspect of the same words; a rise
+  // means items were misplaced or rulings misread.
+  const audit = auditQiraat(db);
+  check("qiraat: under 900 rawis disagree with the printed riwayat", audit.mismatches.length < 900, `${audit.mismatches.length} of ${audit.checked} items`);
   const quarters = one(`SELECT count(*) n, sum(to_ayah_id < from_ayah_id) bad FROM qiraat_quarters`);
   check("qiraat: 400–600 quarter notes, none backwards", Number(quarters.n) >= 400 && Number(quarters.n) <= 600 && !quarters.bad, JSON.stringify(quarters));
 }

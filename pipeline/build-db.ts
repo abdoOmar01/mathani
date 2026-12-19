@@ -13,8 +13,8 @@ import { loadTajweed } from "./tajweed.ts";
 import { ASSERAJ_FILE, placeEntry, type AsserajFile } from "./gharib.ts";
 import { SAHIH_MUSNAD_FILE, type SahihMusnadFile } from "./nuzul.ts";
 import { NAWASIKH_FILE, type NawasikhFile } from "./naskh.ts";
-import { BADUR_FILE, READERS, namesIn, readersIn, type BadurFile } from "./qiraat.ts";
-import { HAFS_FILE, QUNBUL_REPO, RIWAYAT, RIWAYAT_COMMIT, RIWAYAT_REPO, alignRiwaya, alignWords, divisionsOf, layoutOf, readMushaf } from "./riwayat.ts";
+import { BADUR_FILE, READERS, namesIn, parseRuling, readersIn, type BadurFile } from "./qiraat.ts";
+import { HAFS_FILE, QUNBUL_REPO, RIWAYAT, RIWAYAT_COMMIT, RIWAYAT_REPO, alignRiwaya, alignWords, divisionsOf, layoutOf, readMushaf, readingKey } from "./riwayat.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
 
 // ---------- helpers ----------
@@ -295,6 +295,8 @@ db.exec(`
     kind TEXT NOT NULL,              -- farsh | usul | general (pipeline/qiraat.ts classify)
     readers TEXT NOT NULL,           -- the readers it names, "nafi hamza" (pipeline/qiraat.ts READERS)
     names TEXT NOT NULL,             -- JSON [start, end, keys][]: where the text names them
+    readings TEXT,                   -- JSON [reading, rawis[], note][] (parseRuling); NULL: not split
+    forms TEXT,                      -- JSON [text, riwayat[]][]: how each riwaya's text writes the words
     repeat INTEGER NOT NULL,
     source_id TEXT NOT NULL REFERENCES sources(id),
     page INTEGER NOT NULL,           -- printed page
@@ -353,6 +355,7 @@ db.exec(`
     PRIMARY KEY (riwaya, pos)
   ) WITHOUT ROWID;
   CREATE INDEX riwaya_words_by_hafs ON riwaya_words (riwaya, hafs_ayah_id);
+  CREATE INDEX riwaya_words_by_page ON riwaya_words (riwaya, page);
   -- The lines of each printed page: a surah's name, a basmala, or words (first_pos–last_pos).
   CREATE TABLE riwaya_lines (
     riwaya TEXT NOT NULL REFERENCES riwayat(key),
@@ -751,8 +754,8 @@ for (const t of TAFSIRS) {
     for (const [key, name] of r.rawis) insReader.run(key, name, r.key, ++sort);
   }
   const ins = db.prepare(
-    `INSERT INTO qiraat_entries (ayah_id, seq, word_from, word_to, headword, text, kind, readers, names, repeat, source_id, page, source_page)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'badur', ?, ?)`,
+    `INSERT INTO qiraat_entries (ayah_id, seq, word_from, word_to, headword, text, kind, readers, names, readings, repeat, source_id, page, source_page)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'badur', ?, ?)`,
   );
   const idOf = (s: number, a: number) => {
     const id = idByKey.get(`${s}:${a}`);
@@ -760,14 +763,19 @@ for (const t of TAFSIRS) {
     return id;
   };
   const kinds: Record<string, number> = {};
+  let split = 0;
   badur.items.forEach(([surah, ayah, from, to, headword, text, kind, page, printed, also], i) => {
     const readers = readersIn(text).join(" ");
     const names = JSON.stringify(namesIn(text));
+    // Only a word read differently splits into readings; a reader's rule (usul) is shown as written.
+    const parsed = kind === "farsh" ? parseRuling(text) : null;
+    if (parsed) split++;
+    const readings = parsed && JSON.stringify(parsed.map((r) => [r.reading, r.rawis, r.note]));
     for (const [r, [a, f, t]] of [[0, [ayah, from, to]] as const, ...also.map((p) => [1, p] as const)]) {
       const id = idOf(surah, a);
       const n = ayahWords.get(id)!.length;
       if (f < 0 || t < f || t >= n) throw new Error(`badur: words ${f}-${t} not in ${surah}:${a} («${headword}»)`);
-      ins.run(id, i + 1, f, t, headword, text, kind, readers, names, r, printed, page);
+      ins.run(id, i + 1, f, t, headword, text, kind, readers, names, readings, r, printed, page);
     }
     kinds[kind] = (kinds[kind] ?? 0) + 1;
   });
@@ -782,7 +790,7 @@ for (const t of TAFSIRS) {
   });
   const surahs = new Set(badur.items.map((x) => x[0])).size;
   console.log(
-    `qiraat badur: ${badur.items.length} items (${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(", ")}) in ${surahs} surahs, ${badur.quarters.length} quarter notes`,
+    `qiraat badur: ${badur.items.length} items (${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(", ")}) in ${surahs} surahs, ${badur.quarters.length} quarter notes; ${split} of ${kinds.farsh} farsh rulings split into readings`,
   );
 }
 
@@ -853,6 +861,35 @@ for (const t of TAFSIRS) {
     counts.push(`${r.key} ${m.ayah_starts.length} ayahs, ${kinds.farsh} farsh and ${kinds.usul} usul words`);
   });
   console.log(`riwayat: ${counts.join("; ")}`);
+
+  // How each riwaya's text writes the words of a farsh item, grouped: Hafs (as ayah_words writes
+  // them) with every riwaya that reads them as Hafs does, then each other reading (by readingKey, so
+  // that two fonts' spellings of one reading are one group), in the first riwaya's spelling.
+  const wordsOf = db.prepare(
+    `SELECT text, kind FROM riwaya_words WHERE riwaya = ? AND hafs_ayah_id = ? AND hafs_from <= ? AND hafs_to >= ? ORDER BY pos`,
+  );
+  const setForms = db.prepare("UPDATE qiraat_entries SET forms = ? WHERE id = ?");
+  let withForms = 0;
+  for (const e of db.prepare("SELECT id, ayah_id, word_from, word_to FROM qiraat_entries WHERE kind = 'farsh'").all() as { id: number; ayah_id: number; word_from: number; word_to: number }[]) {
+    const hafsText = ayahWords.get(e.ayah_id)!.slice(e.word_from, e.word_to + 1).join(" ");
+    const groups: [text: string, riwayat: string[], key: string][] = [[hafsText, ["hafs"], ""]];
+    for (const r of RIWAYAT) {
+      const ws = wordsOf.all(r.key, e.ayah_id, e.word_to, e.word_from) as { text: string; kind: string | null }[];
+      if (!ws.length) continue;
+      if (ws.every((w) => w.kind === null)) {
+        groups[0][1].push(r.key);
+        continue;
+      }
+      const text = ws.map((w) => w.text).join(" ");
+      const key = ws.map((w) => readingKey(w.text)).join(" ");
+      const g = groups.find((x) => x[2] === key);
+      if (g) g[1].push(r.key);
+      else groups.push([text, [r.key], key]);
+    }
+    if (groups.length > 1) withForms++;
+    setForms.run(JSON.stringify(groups.map(([t, rs]) => [t, rs])), e.id);
+  }
+  console.log(`qiraat forms: ${withForms} farsh items read differently in some riwaya text`);
 }
 
 db.exec("COMMIT");

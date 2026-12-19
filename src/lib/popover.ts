@@ -12,3 +12,11 @@ export function placePopover(el: HTMLElement, anchor: DOMRect) {
   el.style.left = `${Math.min(Math.max(anchor.left + anchor.width / 2 - width / 2, MARGIN), vw - width - MARGIN)}px`;
   el.style.top = `${below + height <= vh - MARGIN ? below : Math.max(anchor.top - GAP - height, MARGIN)}px`;
 }
+
+// When a riwaya word's popup (RiwayaReader) last closed: the tap that closed it is not also a tap on
+// the page (ReaderChrome would show or hide the bars).
+let wordPopupClosedAt = -Infinity;
+export const markWordPopupClosed = () => {
+  wordPopupClosedAt = performance.now();
+};
+export const wordPopupJustClosed = () => performance.now() - wordPopupClosedAt < 500;

@@ -1,11 +1,11 @@
-import { getDataManifest, getTafsirChunk } from "@/lib/db";
+import { getTafsirChunk, getTafsirFiles } from "@/lib/db";
 
 export const dynamic = "force-static";
 export const dynamicParams = false;
 
 // out/data/tafsir/<book>/<surah>-<chunk>.json: each passage of a tafsir once (see src/lib/ayah-data.ts).
 export function generateStaticParams() {
-  return getDataManifest().tafsirs.flatMap((t) =>
+  return getTafsirFiles().flatMap((t) =>
     t.files.map((f) => ({ source: t.id, file: f.slice(f.lastIndexOf("/") + 1) })),
   );
 }

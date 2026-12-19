@@ -70,9 +70,11 @@ export function AyahActionsHandler() {
       const el = target ? document.getElementById(target) : null;
       if (!el || !ref || !href) return;
 
-      // In another riwaya (a reading setting), the ayah's text in it, when it is shown (RiwayaText).
-      const riwaya =
-        document.documentElement.dataset.riwaya && target
+      // An ayah of another riwaya's mushaf (RiwayaReader), or, on the ayah page, the ayah's text in the
+      // riwaya chosen in the settings when it is shown (RiwayaAyahBox): copied naming the riwaya.
+      const riwaya = el.matches(".riwaya-text")
+        ? el
+        : document.documentElement.dataset.riwaya && target
           ? document.querySelector<HTMLElement>(`.riwaya-text[data-riwaya-of="${CSS.escape(target)}"]`)
           : null;
       const clone = (riwaya ?? el).cloneNode(true) as HTMLElement;

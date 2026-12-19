@@ -1,7 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  applyCorrections, classify, leadingQuotes, namesIn, parseBadur, placeItems, rasm, readersIn, splitHeadwords, type Page,
+  applyCorrections, classify, leadingQuotes, namesIn, parseBadur, parseRuling, placeItems, RAWIS, rasm, readersIn, splitHeadwords,
+  type Page,
 } from "./qiraat.ts";
 import type { QuranWords } from "./quote.ts";
 
@@ -137,5 +138,49 @@ describe("parseBadur / placeItems", () => {
     const fixed = applyCorrections(pages, [{ page: 15, find: "بالنون.", replace: "بالنون [صُحِّح].", note: "١" }]);
     assert.ok(fixed[0].lines.at(-1)!.endsWith("[صُحِّح]."));
     assert.throws(() => applyCorrections(pages, [{ page: 15, find: "ليس هنا", replace: "", note: "٢" }]));
+  });
+});
+
+describe("parseRuling", () => {
+  const short = (text: string) => parseRuling(text)?.map((r) => `${r.reading}|${r.rawis.join("+")}|${r.note}`);
+
+  test("splits «قرأ X بكذا والباقون بكذا», the rest being every rawi not named", () => {
+    const r = parseRuling("قرأ عاصم والكسائي ويعقوب وخلف في اختياره بإثبات ألف بعد الميم لفظا والباقون بحذفها.")!;
+    assert.equal(r.length, 2);
+    assert.equal(r[0].reading, "بإثبات ألف بعد الميم لفظا");
+    assert.deepEqual(r[0].rawis, ["shuba", "hafs", "abul-harith", "duri-kisai", "ruways", "rawh", "ishaq", "idris"]);
+    assert.equal(r[1].reading, "بحذفها");
+    assert.equal(r[0].rawis.length + r[1].rawis.length, RAWIS.length);
+    assert.ok(!r[1].rawis.some((k) => r[0].rawis.includes(k)));
+  });
+
+  test("reads the verb before the names, and «غيرهم»", () => {
+    assert.deepEqual(short("فتح الباء فيهما المدنيان والمكي والبصري وأسكنها غيرهم."), [
+      "فتح الباء فيهما|qalun+warsh+bazzi+qunbul+duri-abu-amr+susi+ibn-wardan+ibn-jammaz|",
+      "أسكنها|hisham+ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+abul-harith+duri-kisai+ruways+rawh+ishaq+idris|",
+    ]);
+  });
+
+  test("takes three readings from sentences that go on, and «ووقف» keeps its verb", () => {
+    assert.deepEqual(short("معا أسكن الهاء قالون والبصري وعلي وأبو جعفر، وضمها الباقون ووقف عليه يعقوب بالهاء، وقد تقدم غير مرة."), [
+      "معا أسكن الهاء|qalun+duri-abu-amr+susi+abul-harith+duri-kisai+ibn-wardan+ibn-jammaz|",
+      "ضمها|warsh+bazzi+qunbul+hisham+ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+ishaq+idris|",
+      "وقف عليه بالهاء|ruways+rawh|",
+    ]);
+  });
+
+  test("notes «بخلف عنه», and leaves out the book's asides", () => {
+    assert.deepEqual(
+      short("قرأ أبو جعفر بخلف عنه بإبدال الهمزة ياء خالصة وصلا ووقفا، وبهذا الوجه وقف حمزة، والباقون بالهمزة المحققة، وهو الوجه الثاني لأبي جعفر."),
+      [
+        "بإبدال الهمزة ياء خالصة وصلا ووقفا|ibn-wardan+ibn-jammaz|بخلف",
+        "بالهمزة المحققة|qalun+warsh+bazzi+qunbul+duri-abu-amr+susi+hisham+ibn-dhakwan+shuba+hafs+khalaf-hamza+khallad+abul-harith+duri-kisai+ruways+rawh+ishaq+idris|",
+      ],
+    );
+  });
+
+  test("gives null for a ruling with no names, or two «الباقون»", () => {
+    assert.equal(parseRuling("فيه همزتان متفقتان من كلمتين، وقد اختلف فيهما مذاهب القراء، وإليك بيانها مفصلة."), null);
+    assert.equal(parseRuling("قرأ حمزة بكسر اللام والباقون بفتحها، وقرأ المدنيان آتيناكم بالنون والألف. والباقون بتاء مضمومة."), null);
   });
 });

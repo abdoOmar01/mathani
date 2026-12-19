@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
 import { AyahText } from "@/components/AyahText";
-import { RiwayaLayer } from "@/components/RiwayaText";
 import type { Ayah, WaqfType } from "@/lib/db";
 import { arNum, ayahAnchor, ayahInfoHref, type TajweedRun } from "@/lib/quran-text";
 
@@ -46,7 +45,6 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, nuzul,
             <p className="q-row">
               <AyahText id={`t${a.id}`} text={a.text_uthmani} number={a.ayah} waqfTypes={waqfTypes} tajweed={tajweed?.get(a.id)} gharib={gharib?.get(a.id)} />
             </p>
-            <div className="riwaya-slot q-row" id={`rw${a.id}`} />
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted">
               <Link
                 href={ayahInfoHref(a.surah, a.ayah)}
@@ -84,7 +82,6 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, nuzul,
           </li>
         );
       })}
-      <RiwayaLayer ayahs={ayahs.map((a) => [a.id, a.surah, a.ayah])} />
     </ol>
   );
 }
