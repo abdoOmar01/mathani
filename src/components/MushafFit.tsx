@@ -16,6 +16,8 @@ function fontReady(line: HTMLElement) {
 
 /** How much larger than the page's size a full line may be drawn to fill its width. */
 const MAX_GROW = 1.1;
+/** A surah's last line narrower than this share of the width is centred (riwaya pages). */
+const SHORT = 0.8;
 
 /**
  * Sizes each mushaf line to the page width, line by line. The page's font size makes a typical
@@ -31,9 +33,15 @@ const MAX_GROW = 1.1;
  * straight away while the font is still loading, and on a fresh load by a boot script. They are
  * measured again when a font loads, the reader picks another font, or switches from the ayahs
  * view to the page.
+ *
+ * In another riwaya's mushaf (RiwayaReader) the font is the riwaya's own (`font`, remembered apart
+ * from Hafs's), and a surah's last line, which its data does not mark, is centred when it is short
+ * (data-last-of-surah, under SHORT of the width), as printed.
  */
-export function MushafFit({ page }: { page: number }) {
+
+export function MushafFit({ page, font: fixedFont }: { page: number; font?: string }) {
   useLayoutEffect(() => {
+    const fontOf = () => fixedFont ?? currentFont();
     let measured = ""; // the font the lines were last measured in
     let gone = false;
     const fit = () => {
@@ -44,7 +52,7 @@ export function MushafFit({ page }: { page: number }) {
       const children = [...box.children] as HTMLElement[];
       const lines = children.filter((c) => c.classList.contains("mushaf-line"));
       if (!lines.length) return;
-      const font = currentFont();
+      const font = fontOf();
       if (!fontReady(lines[0])) {
         // Measuring the fallback font would be wrong: use the remembered factors until it loads.
         apply(children, readFits(font, page) ?? {});
@@ -60,6 +68,7 @@ export function MushafFit({ page }: { page: number }) {
       const fits: PageFits = {};
       const opening = box.classList.contains("mushaf-opening");
       lines.forEach((l, i) => {
+        if (l.dataset.lastOfSurah !== undefined) l.classList.toggle("mushaf-centered", natural[i] < l.clientWidth * SHORT);
         // Full lines grow to the width too (a little), so their words are not set far apart;
         // centred lines (and the opening pages, all centred) keep the page's size.
         const grow = opening || l.classList.contains("mushaf-centered") ? 1 : MAX_GROW;
@@ -75,7 +84,7 @@ export function MushafFit({ page }: { page: number }) {
     // Again when a font loads, the reader picks another one, or comes back from the ayahs view
     // to a page that was hidden when it loaded.
     const refit = () => {
-      if (measured !== currentFont()) fit();
+      if (measured !== fontOf()) fit();
     };
     const fonts = document.fonts;
     fonts.addEventListener("loadingdone", refit);
@@ -86,7 +95,7 @@ export function MushafFit({ page }: { page: number }) {
       fonts.removeEventListener("loadingdone", refit);
       unsubscribe();
     };
-  }, [page]);
+  }, [page, fixedFont]);
   return null;
 }
 

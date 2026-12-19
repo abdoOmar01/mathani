@@ -6,8 +6,8 @@ const b = (key: string, at: number) => ({ key, href: `/page/1#${key}`, label: ke
 
 describe("parsing what is stored", () => {
   test("keeps only well-formed bookmarks", () => {
-    const raw = JSON.stringify([b("2:255", 1), b("p50", 2), { key: "x", href: "/", label: "", at: 1 }, { key: "1:1", href: "https://evil", label: "", at: 1 }, null]);
-    assert.deepEqual(parseBookmarks(raw).map((x) => x.key), ["2:255", "p50"]);
+    const raw = JSON.stringify([b("2:255", 1), b("p50", 2), b("warsh:2:66", 3), b("qunbul:p4", 4), b("Warsh:2:1", 5), { key: "x", href: "/", label: "", at: 1 }, { key: "1:1", href: "https://evil", label: "", at: 1 }, null]);
+    assert.deepEqual(parseBookmarks(raw).map((x) => x.key), ["2:255", "p50", "warsh:2:66", "qunbul:p4"]);
   });
   test("tolerates broken or foreign values", () => {
     assert.deepEqual(parseBookmarks("{oops"), []);

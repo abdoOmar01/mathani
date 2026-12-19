@@ -13,11 +13,12 @@ let closedAt = -Infinity;
 export const ayahMenuJustClosed = () => performance.now() - closedAt < 500;
 
 interface Open {
-  id: number; // ayahs.id: the ayahs view's copy of the text is #t{id}
-  surah: number;
+  surah: number; // the Hafs ayah (its tafsir page)
   ayah: number;
-  name: string;
-  page: number;
+  label: string;
+  target: string; // the id of the text the copy and share buttons copy
+  refLabel: string;
+  bookmark: { key: string; label: string; href: string };
   anchor: DOMRect;
   keyboard: boolean;
 }
@@ -43,12 +44,23 @@ export function AyahMenu() {
       const page = Number(link.closest<HTMLElement>("[data-page]")?.dataset.page);
       if (!at || !page) return;
       e.preventDefault();
+      // In another riwaya's mushaf (RiwayaReader) the sign says which Hafs ayah it is (data-hafs), and
+      // what to copy and save; in Hafs's, all follows from its place.
+      const d = link.dataset;
+      const [surah, ayah] = d.hafs ? d.hafs.split(":").map(Number) : [Number(at[1]), Number(at[2])];
+      const name = d.name ?? "";
+      const label = d.menuLabel ?? `سورة ${name} · الآية ${arNum(ayah)}`;
       setOpen({
-        id: Number(link.dataset.ayahMenu),
-        surah: Number(at[1]),
-        ayah: Number(at[2]),
-        name: link.dataset.name ?? "",
-        page,
+        surah,
+        ayah,
+        label,
+        target: d.target ?? `t${d.ayahMenu}`,
+        refLabel: d.ref ?? `${name}: ${arNum(ayah)}`,
+        bookmark: {
+          key: d.bmKey ?? `${surah}:${ayah}`,
+          label,
+          href: d.bmHref ?? `/page/${page}#${ayahAnchor(surah, ayah)}`,
+        },
         anchor: link.getBoundingClientRect(),
         keyboard: e.detail === 0, // Enter on the focused link
       });
@@ -76,8 +88,7 @@ export function AyahMenu() {
   }, [open]);
 
   if (!open) return null;
-  const { surah, ayah, name } = open;
-  const label = `سورة ${name} · الآية ${arNum(ayah)}`;
+  const { surah, ayah, label } = open;
   const tafsir = ayahInfoHref(surah, ayah);
   const hide = () => box.current?.hidePopover();
 
@@ -105,12 +116,7 @@ export function AyahMenu() {
           التفسير وعلوم الآية
         </Link>
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted">
-          <AyahActionButtons
-            target={`t${open.id}`}
-            refLabel={`${name}: ${arNum(ayah)}`}
-            href={tafsir}
-            bookmark={{ key: `${surah}:${ayah}`, label, href: `/page/${open.page}#${ayahAnchor(surah, ayah)}` }}
-          />
+          <AyahActionButtons target={open.target} refLabel={open.refLabel} href={tafsir} bookmark={open.bookmark} />
         </div>
       </div>
     </div>

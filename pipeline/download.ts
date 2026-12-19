@@ -1,11 +1,13 @@
 // Downloads the Tanzil Quran text and metadata, the Madinah mushaf line layout
-// (pipeline/layout.ts) and the tajweed rules (pipeline/tajweed.ts) into data/raw/. Safe to re-run: existing files are skipped.
+// (pipeline/layout.ts), the tajweed rules (pipeline/tajweed.ts) and the text in other riwayat
+// (pipeline/riwayat.ts) into data/raw/. Safe to re-run: existing files are skipped.
 // (Tafsirs come from Quran Foundation Content Sync instead: pipeline/qf-sync.ts.)
 // Usage: node pipeline/download.ts [--force]
 import { mkdir, writeFile, access } from "node:fs/promises";
 import { join } from "node:path";
 import { LAYOUT_FILE, RAW_DIR } from "./common.ts";
 import { downloadLayout, saveLayout } from "./layout.ts";
+import { QUNBUL_COMMIT, RIWAYAT_COMMIT, downloadRiwayat } from "./riwayat.ts";
 import { downloadTajweed, saveTajweed, tajweedOutdated } from "./tajweed.ts";
 
 const force = process.argv.includes("--force");
@@ -71,3 +73,7 @@ if (force || tajweedOutdated()) {
 } else {
   console.log("cached     tajweed.json");
 }
+
+// Pinned to a commit and checked against SHA-256, so a file is fetched again only if it changed.
+const riwayat = await downloadRiwayat(force);
+console.log(`${riwayat.length ? "downloaded" : "cached    "} riwayat/ (quran-ws/quran-text ${RIWAYAT_COMMIT.slice(0, 7)}, Qunbul: thetruetruth/quran-data-kfgqpc ${QUNBUL_COMMIT.slice(0, 7)})${riwayat.length ? `: ${riwayat.join(", ")}` : ""}`);

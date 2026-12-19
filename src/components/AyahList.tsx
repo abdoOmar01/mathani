@@ -14,14 +14,16 @@ interface Props {
   tajweed?: Map<number, Record<number, TajweedRun[]>>; // by ayah id (see AyahText)
   gharib?: Map<number, Record<number, string>>; // by ayah id (see AyahText)
   nuzul?: Map<number, [asbab: number, naskh: number]>; // by ayah id (getNuzulMarksOfPage)
+  qiraat?: Map<number, [farsh: number, other: number]>; // by ayah id (getQiraatMarksOfPage)
 }
 
 /**
  * The ayahs of a mushaf page, one per row, each with a link to its sciences page (and to its asbab
- * al-nuzul and naskh sections when it has some). Rows are
+ * al-nuzul and naskh sections when it has some, and to its qira'at when a word of it is read
+ * differently). Rows are
  * anchored as #s2a255 and record the reading position (see TrackVisibleAyahs).
  */
-export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, nuzul }: Props) {
+export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, nuzul, qiraat }: Props) {
   return (
     <ol className="divide-y divide-border rounded-2xl border border-border bg-surface">
       {ayahs.map((a) => {
@@ -30,6 +32,7 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, nuzul 
         const label = `سورة ${name} · الآية ${arNum(a.ayah)}`;
         const readHref = `/page/${a.page}#${anchor}`;
         const [asbab, naskh] = nuzul?.get(a.id) ?? [0, 0];
+        const [farsh] = qiraat?.get(a.id) ?? [0, 0];
         return (
           <li
             key={a.id}
@@ -63,6 +66,15 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, nuzul 
               {naskh > 0 && (
                 <Link href={`${ayahInfoHref(a.surah, a.ayah)}#naskh`} className={MARK}>
                   الناسخ والمنسوخ
+                </Link>
+              )}
+              {farsh > 0 && (
+                <Link
+                  href={`${ayahInfoHref(a.surah, a.ayah)}#qiraat`}
+                  className="rounded-full border border-gold/40 px-2.5 py-0.5 text-gold hover:bg-gold/10"
+                  title="في هذه الآية كلمات قرأها القراء العشرة بأكثر من وجه"
+                >
+                  القراءات
                 </Link>
               )}
               {a.sajda && <span className="text-gold">۩ سجدة تلاوة</span>}

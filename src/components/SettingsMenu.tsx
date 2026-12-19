@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { arNum } from "@/lib/quran-text";
 import {
   QURAN_FONTS,
+  RIWAYAT,
   SCALE_MAX,
   SCALE_MIN,
   SETTINGS_KEY,
@@ -13,6 +14,7 @@ import {
   readPref,
   subscribePrefs,
   writePref,
+  type RiwayaKey,
   type Settings,
   type Theme,
 } from "@/lib/prefs";
@@ -134,6 +136,32 @@ export function SettingsMenu() {
           </div>
         </div>
         <div>
+          <p className="text-sm font-bold mb-1">الرواية</p>
+          <p className="text-xs text-muted mb-2">تفتح صفحات المصحف في مصحف الرواية، ويظهر نصها في صفحة الآية.</p>
+          <select
+            value={settings.riwaya}
+            onChange={(e) => update({ riwaya: e.target.value as RiwayaKey })}
+            aria-label="الرواية"
+            className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          >
+            {RIWAYAT.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+          {settings.riwaya !== "hafs" && (
+            <div className="mt-2">
+              <Toggle
+                label="تمييز الأصول"
+                hint="خط منقَّط تحت ما تخالف فيه الرواية حفصًا من الأصول (المد والإمالة والهمز والإدغام…)، مع الفرش"
+                on={settings.usul}
+                onChange={(usul) => update({ usul })}
+              />
+            </div>
+          )}
+        </div>
+        <div>
           <p className="text-sm font-bold mb-2">المظهر</p>
           <div className="grid grid-cols-4 gap-1 rounded-xl bg-background p-1" role="radiogroup" aria-label="المظهر">
             {THEMES.map(([value, label]) => (
@@ -152,7 +180,7 @@ export function SettingsMenu() {
         <div className="space-y-2">
           <Toggle
             label="تلوين أحكام التجويد"
-            hint="في نص المصحف، بألوان أحكام صفحة الآية"
+            hint={settings.riwaya === "hafs" ? "في نص المصحف، بألوان أحكام صفحة الآية" : "على رواية حفص وحدها: لا تُلوَّن مصاحف الروايات الأخرى"}
             on={settings.tajweed}
             onChange={(tajweed) => update({ tajweed })}
           />

@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { DB_PATH, TAFSIRS, TAJWEED_RULES } from "./common.ts";
 
 import { isWordToken } from "./common.ts";
+import { auditQiraat, staleExplanations } from "./qiraat-audit.ts";
 
 const db = new DatabaseSync(DB_PATH, { readOnly: true });
 const one = (sql: string, ...p: (string | number)[]) =>
@@ -241,6 +242,109 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
   const badRefs = refs.filter((r) => !known.has(r));
   check(`naskh: the ${refs.length} abrogating ayahs cited are real ayahs`, refs.length > 50 && badRefs.length === 0, badRefs.slice(0, 5).join(" "));
   check("naskh: 9:5 is cited as abrogating", refs.includes("9:5"));
+}
+
+// القراءات («البدور الزاهرة», pipeline/qiraat.ts).
+{
+  check("qiraat: 10 readers and 20 rawis", one("SELECT count(*) n FROM qiraat_readers").n === 30);
+  const q = one(`SELECT count(DISTINCT e.seq) n, count(DISTINCT a.surah) surahs FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id`);
+  check("qiraat: 3k–5k items in all 114 surahs", Number(q.n) > 3000 && Number(q.n) < 5000 && q.surahs === 114, JSON.stringify(q));
+  const words = new Map(all("SELECT id, text_uthmani FROM ayahs").map((a) => [a.id, String(a.text_uthmani).split(" ").filter((t) => t && isWordToken(t)).length]));
+  const bad = all("SELECT ayah_id, word_from, word_to FROM qiraat_entries").filter(
+    (r) => !(Number(r.word_from) >= 0 && Number(r.word_from) <= Number(r.word_to) && Number(r.word_to) < words.get(r.ayah_id)!),
+  );
+  check("qiraat: word positions are valid", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+  const kinds = all("SELECT DISTINCT kind FROM qiraat_entries").map((r) => r.kind);
+  check("qiraat: every kind is known", kinds.every((k) => ["farsh", "usul", "general"].includes(String(k))), kinds.join(","));
+  const named = all("SELECT readers FROM qiraat_entries WHERE kind != 'general'").filter((r) => !r.readers);
+  check("qiraat: every farsh or usul item names a reader", named.length === 0, String(named.length));
+  const farshOn = (s: number, a: number, word: string) =>
+    one(
+      `SELECT count(*) n FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id
+       WHERE a.surah = ? AND a.ayah = ? AND e.kind = 'farsh' AND e.headword = ?`,
+      s, a, word,
+    ).n;
+  check("qiraat: «مالك يوم الدين» is on 1:4", farshOn(1, 4, "مالك يوم الدين") === 1);
+  check("qiraat: «يكذبون» is on 2:10", farshOn(2, 10, "يكذبون") === 1);
+  check("qiraat: «هزوا» is on 2:67", farshOn(2, 67, "هزوا") === 1);
+  const split = one(`SELECT count(*) n, count(readings) split FROM qiraat_entries WHERE kind = 'farsh'`);
+  check("qiraat: 90% of farsh rulings split into readings", Number(split.split) >= 0.9 * Number(split.n), JSON.stringify(split));
+  const malik = one(
+    `SELECT e.readings r FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id WHERE a.surah = 1 AND a.ayah = 4 AND e.kind = 'farsh'`,
+  ).r;
+  check(
+    "qiraat: «مالك» is read with the alef by Hafs, without it by Warsh",
+    !!malik && JSON.parse(String(malik)).some(([t, rs]: [string, string[]]) => t.startsWith("بإثبات") && rs.includes("hafs") && !rs.includes("warsh")),
+    String(malik),
+  );
+  // «ويحسبون» 43:37: «عاصم», dropped from the book's text there, added back and marked (ADDED_BY_HAND).
+  const yahsab = one(
+    `SELECT e.text t, e.readings r FROM qiraat_entries e JOIN ayahs a ON a.id = e.ayah_id WHERE a.surah = 43 AND a.ayah = 37 AND e.headword = 'ويحسبون'`,
+  );
+  check(
+    "qiraat: «ويحسبون» 43:37 is read with fatha by Hafs and Shu'ba, the added name marked",
+    String(yahsab.t).includes("وعاصم [زِيد]") && JSON.parse(String(yahsab.r)).some(([t, rs]: [string, string[]]) => t.startsWith("فتح") && rs.includes("hafs") && rs.includes("shuba")),
+    String(yahsab.r),
+  );
+  // The book against the printed riwayat (pipeline/qiraat-audit.ts): every rawi whose printed text
+  // and the book disagree is explained, by his usul, a reading in waqf only, or by hand (EXPLAINED).
+  // One unexplained is a misplaced item, a ruling misread, or a difference the comparison misses.
+  const audit = auditQiraat(db);
+  const open = audit.mismatches.filter((m) => !m.why);
+  check("qiraat: no rawi disagrees with the printed riwayat unexplained", !open.length, `${audit.mismatches.length} explained of ${audit.checked} items; open: ${open.slice(0, 5).map((m) => `${m.at} «${m.headword}» ${m.rawi}`).join("; ")}`);
+  const stale = staleExplanations(audit.mismatches);
+  check("qiraat: every explanation by hand still explains a mismatch", !stale.length, stale.join("; "));
+  const quarters = one(`SELECT count(*) n, sum(to_ayah_id < from_ayah_id) bad FROM qiraat_quarters`);
+  check("qiraat: 400–600 quarter notes, none backwards", Number(quarters.n) >= 400 && Number(quarters.n) <= 600 && !quarters.bad, JSON.stringify(quarters));
+}
+
+// The text in other riwayat (pipeline/riwayat.ts): each riwaya on every Hafs ayah, ending as many
+// ayahs as its own count has.
+{
+  const COUNTS: Record<string, number> = { qalun: 6214, warsh: 6214, bazzi: 6220, qunbul: 6220, duri: 6217, susi: 6218, shubah: 6236 };
+  const rows = all(`SELECT key, ayah_count, (SELECT count(*) FROM riwaya_ayahs WHERE riwaya = key) ayahs FROM riwayat`);
+  check("riwayat: 7 riwayat", rows.length === 7, rows.map((r) => r.key).join(","));
+  for (const r of rows) {
+    const key = String(r.key);
+    const ends = all("SELECT ends FROM riwaya_ayahs WHERE riwaya = ?", key).reduce((n, x) => n + (JSON.parse(String(x.ends)) as unknown[]).length, 0);
+    check(`riwayat: ${key} covers the 6236 Hafs ayahs and ends its ${COUNTS[key]}`, r.ayahs === 6236 && r.ayah_count === COUNTS[key] && ends === COUNTS[key], JSON.stringify({ ...r, ends }));
+  }
+  const diffOn = (riwaya: string, s: number, a: number, hafs: string) =>
+    (JSON.parse(String(one(`SELECT diffs FROM riwaya_ayahs r JOIN ayahs a ON a.id = r.ayah_id WHERE riwaya = ? AND a.surah = ? AND a.ayah = ?`, riwaya, s, a).diffs)) as [number, string][]).some(
+      ([, h]) => h === hafs,
+    );
+  check("riwayat: Warsh reads «هُزُوࣰا» (2:67) differently", diffOn("warsh", 2, 67, "هُزُوࣰا"));
+  check("riwayat: Qalun reads «مَٰلِكِ» (1:4) differently", diffOn("qalun", 1, 4, "مَٰلِكِ"));
+  check("riwayat: Shu'ba reads «ٱلرَّحِيمِ» (1:1) as Hafs", !diffOn("shubah", 1, 1, "ٱلرَّحِيمِ"));
+
+  // Each riwaya's own mushaf: 604 pages of 15 lines (8 on the first two), its surahs starting in order,
+  // its words all on a page, and the differences sorted into farsh and usul in sensible numbers.
+  for (const r of rows) {
+    const key = String(r.key);
+    const lines = all("SELECT page, count(*) n FROM riwaya_lines WHERE riwaya = ? GROUP BY page", key);
+    const badPages = lines.filter((l) => Number(l.n) !== (Number(l.page) <= 2 ? 8 : 15)).map((l) => l.page);
+    check(`riwayat: ${key} has 604 pages of 15 lines`, lines.length === 604 && !badPages.length, badPages.join(","));
+    const starts = all("SELECT page FROM riwaya_lines WHERE riwaya = ? AND kind = 'surah_name' ORDER BY surah", key).map((x) => Number(x.page));
+    check(`riwayat: ${key}'s 114 surahs start in order`, starts.length === 114 && starts.every((p, i) => !i || p >= starts[i - 1]), starts.slice(0, 5).join(","));
+    const w = one(
+      `SELECT count(*) n, sum(page IS NULL) nopage, sum(kind = 'farsh') farsh, sum(kind = 'usul') usul, sum(division = 'juz') juz,
+              sum(division IN ('juz', 'hizb')) hizb, count(division) parts, (SELECT parts FROM riwayat WHERE key = ?) per,
+              (SELECT max(page) FROM riwaya_pages WHERE riwaya = ?) pages FROM riwaya_words WHERE riwaya = ?`,
+      key,
+      key,
+      key,
+    );
+    // Each juz on a hizb's first word and each hizb on a part's: one mark each on the page.
+    check(
+      `riwayat: ${key}'s words are all on its pages, with 30 juz, 60 hizb, their parts, 300–1200 farsh and 100–8000 usul differences`,
+      Number(w.n) > 77000 && !w.nopage && w.juz === 30 && w.hizb === 60 && w.parts === 60 * Number(w.per) && w.pages === 604 && Number(w.farsh) >= 300 && Number(w.farsh) <= 1200 && Number(w.usul) >= 100 && Number(w.usul) <= 8000,
+      JSON.stringify(w),
+    );
+  }
+  const kindOn = (riwaya: string, s: number, a: number, text: string) =>
+    one(`SELECT w.kind FROM riwaya_words w JOIN ayahs a ON a.id = w.hafs_ayah_id WHERE riwaya = ? AND a.surah = ? AND a.ayah = ? AND hafs_form = ?`, riwaya, s, a, text)?.kind;
+  check("riwayat: Qalun's «مَلِكِ» (1:4) is farsh", kindOn("qalun", 1, 4, "مَٰلِكِ") === "farsh");
+  check("riwayat: Warsh's «يُومِنُونَ» (2:3) is usul", kindOn("warsh", 2, 3, "يُؤۡمِنُونَ") === "usul");
 }
 
 db.close();

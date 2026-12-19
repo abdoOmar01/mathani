@@ -70,10 +70,17 @@ export function AyahActionsHandler() {
       const el = target ? document.getElementById(target) : null;
       if (!el || !ref || !href) return;
 
-      const clone = el.cloneNode(true) as HTMLElement;
-      clone.querySelectorAll(".ayah-end, .qf-hafs").forEach((n) => n.remove()); // Tanzil's text only
+      // An ayah of another riwaya's mushaf (RiwayaReader), or, on the ayah page, the ayah's text in the
+      // riwaya chosen in the settings when it is shown (RiwayaAyahBox): copied naming the riwaya.
+      const riwaya = el.matches(".riwaya-text")
+        ? el
+        : document.documentElement.dataset.riwaya && target
+          ? document.querySelector<HTMLElement>(`.riwaya-text[data-riwaya-of="${CSS.escape(target)}"]`)
+          : null;
+      const clone = (riwaya ?? el).cloneNode(true) as HTMLElement;
+      clone.querySelectorAll(".ayah-end, .qf-hafs, .rw-note").forEach((n) => n.remove()); // the text only
       const ayahText = (clone.textContent ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
-      const text = `${ayahText} ﴿${ref}﴾`;
+      const text = `${ayahText} ﴿${ref}﴾${riwaya ? ` برواية ${riwaya.dataset.name}` : ""}`;
       const url = new URL(withBase(href), location.origin).toString();
 
       try {

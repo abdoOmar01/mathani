@@ -38,6 +38,14 @@ function itemsOf(m: DataManifest): Item[] {
       urls: t.files,
       bytes: t.bytes,
     })),
+    ...(m.riwayat ?? []).map((r) => ({
+      id: `riwaya-${r.id}`,
+      title: r.title,
+      description: "صفحات مصحف الرواية الـ٦٠٤، ونصّها في صفحة كل آية (الإعدادات ← الرواية).",
+      urls: r.files,
+      bytes: r.bytes,
+      assetsFrom: ["/riwaya/"],
+    })),
   ];
 }
 

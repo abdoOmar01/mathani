@@ -5,7 +5,13 @@
 // - /data/tafsir/<book>/<n>-<chunk>.json: a tafsir's passages for part of a surah, each once
 //   (a passage explaining ayahs 1–5 is no longer repeated on five pages);
 // - /data/nuzul/<n>.json: the surah's أسباب النزول and الناسخ والمنسوخ entries, only for surahs that
-//   have any (an ayah's `nuzul` counts say whether to load it).
+//   have any (an ayah's `nuzul` counts say whether to load it);
+// - /data/riwaya/<riwaya>/<n>.json: the surah in another riwaya, Hafs ayah by Hafs ayah (RiwayaData);
+//   /data/riwaya/<riwaya>/page/<n>.json: a page of that riwaya's own printed mushaf (RiwayaPage), read
+//   by the riwaya reader (/riwaya/?r=warsh&p=50); /data/riwaya/<riwaya>/nav.json: where its surahs and
+//   divisions start (RiwayaNav); /data/riwaya/<riwaya>/index.json: where each Hafs ayah is in it.
+// - /data/qiraat/<n>.json: the surah's qira'at («البدور الزاهرة»): its items word by word, and the
+//   lists and remarks the book gives at the end of each quarter that touches the surah.
 // Written at build time by route handlers (src/app/data/**) from data/quran.db; this module holds
 // their shapes, the pure helpers both sides share, and the loaders the browser uses.
 import { withBase } from "./base-path.ts";
@@ -27,6 +33,105 @@ export interface DataMeta {
   tajweedRules: { key: string; name: string; description: string; minor: 0 | 1 }[];
   /** The books of /data/nuzul/ files, for their credit lines. */
   nuzulBooks: { asbab: NuzulBook; naskh: NuzulBook };
+  /** The qira'at book (/data/qiraat/), and the ten readers with their rawis, in order. */
+  qiraat: { book: NuzulBook; readers: QiraatReader[] };
+  /** The riwayat other than Hafs whose text the reader can show (/data/riwaya/). */
+  riwayat: Riwaya[];
+}
+
+/** A riwaya of /data/riwaya/<key>/ (pipeline/riwayat.ts). */
+export interface Riwaya {
+  key: string;
+  rawi: string; // its rawi in qiraat.readers
+  name: string; // «ورش عن نافع»
+  short: string; // «ورش»
+  ayahs: number; // in its own count
+}
+
+/**
+ * One Hafs ayah as a riwaya writes it: its words (with their waqf signs), where an ayah of the
+ * riwaya's own count ends among them ([word, ayah number]), and the words read differently from Hafs
+ * ([word, the Hafs words in its place]).
+ */
+export type RiwayaAyah = [
+  ayah: number,
+  words: string[],
+  ends: [word: number, ayah: number][],
+  diffs: [word: number, hafs: string, kind: "farsh" | "usul"][],
+];
+export interface RiwayaData {
+  riwaya: string;
+  surah: number;
+  ayahs: RiwayaAyah[]; // every Hafs ayah of the surah, in order
+}
+
+/** How a riwaya's word differs from Hafs: 0 read as Hafs, 1 farsh, 2 usul (see riwaya_words.kind). */
+export type DiffKind = 0 | 1 | 2;
+/** A division starting on a word: 0 none, 1 a part of a hizb (quarter or eighth), 2 a hizb, 3 a juz. */
+export type DivisionMark = 0 | 1 | 2 | 3;
+
+/**
+ * A word of a riwaya's page: its text (with its waqf sign); its surah and own ayah (0: al-Fatiha's
+ * unnumbered basmala) and, when that ayah ends on it, the number (`end`); the Hafs ayah it falls in
+ * (id and number) and the Hafs words of it it covers (from–to, as ayah_words counts them; -1 for a word
+ * Hafs does not have); how it differs from Hafs and the Hafs words in its place; a division starting
+ * on it; and the غريب entries it is in (space-separated keys of RiwayaPage.gharib, or "").
+ */
+export type RiwayaPageWord = [
+  text: string,
+  surah: number,
+  ayah: number,
+  end: number,
+  hafsId: number,
+  hafsAyah: number,
+  from: number,
+  to: number,
+  kind: DiffKind,
+  hafs: string,
+  division: DivisionMark,
+  gharib: string,
+];
+
+/** A line of a page: a surah's name, a basmala, or words (indexes first–last in RiwayaPage.words). */
+export type RiwayaLine = ["name", surah: number] | ["basmala", surah: number] | ["text", first: number, last: number];
+
+export interface RiwayaPage {
+  riwaya: string;
+  page: number;
+  /** Where the page starts: its juz, and its part of a hizb counted from the start (hizb: part / parts). */
+  juz: number;
+  part: number;
+  parts: 4 | 8;
+  basmala: string; // as the riwaya writes it
+  lines: RiwayaLine[];
+  words: RiwayaPageWord[];
+  /** For each Hafs ayah on the page (by id): its Hafs page, and its marks as in the Hafs reader. */
+  hafs: Record<number, [page: number, asbab: number, naskh: number, farsh: number]>;
+  gharib: Record<string, [words: string, meaning: string]>;
+}
+
+/** Where a riwaya's surahs and divisions start, by page, and its ayah count of each surah. */
+export interface RiwayaNav {
+  riwaya: string;
+  parts: 4 | 8;
+  ayahs: number[]; // index = surah - 1
+  surahs: number[]; // the page each surah starts on
+  juz: number[];
+  hizb: number[];
+  part: number[]; // every part of a hizb (quarter or eighth), from the first
+}
+
+/** Where each Hafs ayah (index = id - 1) is in a riwaya: the page of its first word, and its own ayah. */
+export interface RiwayaIndex {
+  pages: number[];
+  ayahs: number[];
+}
+
+/** A reader (reader === key) or one of his rawis. */
+export interface QiraatReader {
+  key: string;
+  name: string;
+  reader: string;
 }
 
 export interface NuzulBook {
@@ -48,6 +153,8 @@ export interface AyahData {
   gharib: [headword: string, meaning: string, from: number, to: number][];
   /** How many أسباب النزول and الناسخ والمنسوخ entries are on the ayah; absent when none. */
   nuzul?: [asbab: number, naskh: number];
+  /** How many qira'at items are on the ayah: farsh (a word read differently), and the others; absent when none. */
+  qiraat?: [farsh: number, other: number];
 }
 
 /** A chunk of one tafsir's passages in a surah: the ayahs its passages cover, and its file number. */
@@ -91,10 +198,51 @@ export interface NuzulData {
   naskh: NaskhClaim[];
 }
 
+/** Where the book names a reader or rawi in a text: [start, end, keys] (QiraatReader.key). */
+export type NameSpan = [start: number, end: number, keys: string[]];
+
+/**
+ * What a qira'at item is about: `farsh`, a word read differently; `usul`, a reader's general rule at
+ * this word (madd, ibdal, imala…); `general`, something true of all the readers.
+ */
+export type QiraatKind = "farsh" | "usul" | "general";
+
+/** One reading of a ruling, split from the book's text (pipeline/qiraat.ts parseRuling). */
+export type QiraatReading = [reading: string, rawis: string[], note: string];
+
+/** How the printed mushafs write an item's words: the text, and the riwayat ("hafs", Riwaya.key). */
+export type QiraatForm = [text: string, riwayat: string[]];
+
+/**
+ * An item of «البدور الزاهرة» on an ayah: the words it is about, the book's headword and text, its
+ * kind, the readers it names and where, and its page (printed, and Shamela's id for the link).
+ * `repeat`: the item was given at an earlier place too («في الموضعين»). A farsh item also has its
+ * readings, rawi by rawi (null when the text does not split), and how each riwaya's text writes it.
+ */
+export type QiraatItem = [
+  ayah: number, from: number, to: number, headword: string, text: string, kind: QiraatKind, readers: string[], names: NameSpan[], page: number, sourcePage: number, repeat: 0 | 1,
+  readings: QiraatReading[] | null, forms: QiraatForm[] | null,
+];
+
+/**
+ * A quarter's lists (الممال, المدغم) or remarks (فوائد), on the ayahs of that quarter (from
+ * surah:ayah to surah:ayah, which may start in an earlier surah), with the names in each line.
+ */
+export type QiraatQuarter = [
+  fromSurah: number, fromAyah: number, toSurah: number, toAyah: number, title: string, lines: string[], names: NameSpan[][], page: number, sourcePage: number,
+];
+
+export interface QiraatData {
+  items: QiraatItem[];
+  quarters: QiraatQuarter[];
+}
+
 /** Everything a full offline copy needs besides the mushaf pages (/data/manifest.json). */
 export interface DataManifest {
   core: string[]; // paths under /data/, plus the indexes the app loads
   tafsirs: { id: string; title: string; files: string[]; bytes: number }[];
+  /** The text in each other riwaya (/data/riwaya/), downloaded on its own as a tafsir is. */
+  riwayat: { id: string; title: string; files: string[]; bytes: number }[];
   coreBytes: number;
   /** Added after the build (pipeline/ayah-redirects.ts): the size of the 604 mushaf pages. */
   pagesBytes?: number;
@@ -103,6 +251,28 @@ export interface DataManifest {
 export const surahFile = (surah: number) => `/data/surah/${surah}.json`;
 export const tafsirFile = (id: string, surah: number, chunk: number) => `/data/tafsir/${id}/${surah}-${chunk}.json`;
 export const nuzulFile = (surah: number) => `/data/nuzul/${surah}.json`;
+export const qiraatFile = (surah: number) => `/data/qiraat/${surah}.json`;
+export const riwayaFile = (riwaya: string, surah: number) => `/data/riwaya/${riwaya}/${surah}.json`;
+export const riwayaPageFile = (riwaya: string, page: number) => `/data/riwaya/${riwaya}/page/${page}.json`;
+export const riwayaNavFile = (riwaya: string) => `/data/riwaya/${riwaya}/nav.json`;
+export const riwayaIndexFile = (riwaya: string) => `/data/riwaya/${riwaya}/index.json`;
+/** The riwaya reader's page: /riwaya/?r=warsh&p=50 (#s2a66: an ayah, in the riwaya's own count). */
+export const riwayaHref = (riwaya: string, page: number, anchor?: string) => `/riwaya/?r=${riwaya}&p=${page}${anchor ? `#${anchor}` : ""}`;
+
+/** A riwaya's name for a part of a hizb: «ربع الحزب ٣», «ثلاثة أثمان الحزب ٣». */
+export function partLabel(part: number, parts: 4 | 8, ar: (n: number) => string) {
+  const hizb = Math.ceil(part / parts);
+  const k = (part - 1) % parts;
+  const name =
+    parts === 4
+      ? ["", "ربع ", "نصف ", "ثلاثة أرباع "][k]
+      : ["", "ثمن ", "ربع ", "ثلاثة أثمان ", "نصف ", "خمسة أثمان ", "ثلاثة أرباع ", "سبعة أثمان "][k];
+  return `${name}الحزب ${ar(hizb)}`;
+}
+
+/** The quarter notes that cover an ayah. */
+export const quartersOn = (quarters: QiraatQuarter[], surah: number, ayah: number) =>
+  quarters.filter(([fs, fa, ts, ta]) => (fs < surah || (fs === surah && fa <= ayah)) && (ts > surah || (ts === surah && ayah <= ta)));
 
 /** The entries of a surah's nuzul file that are on an ayah (an entry on ayahs 5–7 is on each). */
 export const nuzulOn = <T extends [number, number, ...unknown[]]>(entries: T[], ayah: number) =>

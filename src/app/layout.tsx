@@ -26,6 +26,19 @@ const hafs = localFont({
   display: "swap",
 });
 
+// The King Fahd Complex's fonts of the other riwayat (pipeline/riwayat.ts), unmodified: each draws
+// the signs only its riwaya's text uses. Not preloaded: a browser downloads one only when the text
+// of its riwaya is shown (html[data-riwaya], .riwaya-text in globals.css). next/font takes only
+// literal options, so each is written out.
+const qalun = localFont({ src: "../fonts/UthmanicQaloun-v-3.0.ttf", variable: "--font-qalun", weight: "400", display: "swap", preload: false });
+const warsh = localFont({ src: "../fonts/UthmanicWarsh-v-3.0.ttf", variable: "--font-warsh", weight: "400", display: "swap", preload: false });
+const bazzi = localFont({ src: "../fonts/UthmanicBazzi-v-3.0.ttf", variable: "--font-bazzi", weight: "400", display: "swap", preload: false });
+const qunbul = localFont({ src: "../fonts/qumbul.7.ttf", variable: "--font-qunbul", weight: "400", display: "swap", preload: false });
+const duri = localFont({ src: "../fonts/UthmanicDouri-V20.ttf", variable: "--font-duri", weight: "400", display: "swap", preload: false });
+const susi = localFont({ src: "../fonts/UthmanicSousi-v-3.0.ttf", variable: "--font-susi", weight: "400", display: "swap", preload: false });
+const shubah = localFont({ src: "../fonts/UthmanicShubah-v-3.0.ttf", variable: "--font-shubah", weight: "400", display: "swap", preload: false });
+const riwayaFonts = [qalun, warsh, bazzi, qunbul, duri, susi, shubah].map((f) => f.variable).join(" ");
+
 // Optional Quran font (reading settings), and the fallback for any mark the default font lacks.
 const amiriQuran = Amiri_Quran({
   weight: "400",
@@ -84,7 +97,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="ar"
       dir="rtl"
-      className={`${hafs.variable} ${amiriQuran.variable} ${naskh.variable} ${scheherazade.variable} ${amiri.variable} h-full antialiased`}
+      className={`${hafs.variable} ${amiriQuran.variable} ${naskh.variable} ${scheherazade.variable} ${amiri.variable} ${riwayaFonts} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

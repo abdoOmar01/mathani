@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useRiwaya } from "@/components/RiwayaRedirect";
 import type { NavIndex } from "@/lib/db";
+import { load as loadData, partLabel, riwayaHref, riwayaNavFile, type RiwayaNav } from "@/lib/ayah-data";
 import { withBase } from "@/lib/base-path";
-import { arNum, ayahHref, hizbLabel, surahHref } from "@/lib/quran-text";
+import { arNum, ayahHref, hizbLabel, surahAnchor, surahHref } from "@/lib/quran-text";
 import { normalizeQuery, surahMatcher } from "@/lib/search";
 
 const PAGES = 604;
@@ -49,7 +51,8 @@ const Chevron = () => (
  * The navigation sidebar: a menu button in the site header opens a panel from the side (a
  * popover, so a tap outside or Escape closes it) to go straight to any page number, surah, juz or
  * hizb quarter. Its data (nav-index.json, a few KB) is fetched when the button is first pointed
- * at or opened, not carried by every page.
+ * at or opened, not carried by every page. With another riwaya chosen in the settings, it is that
+ * riwaya's mushaf: its page numbers, its ayah counts and its divisions (/data/riwaya/<r>/nav.json).
  */
 export function NavDrawer() {
   const router = useRouter();
@@ -63,7 +66,13 @@ export function NavDrawer() {
   // The contents are rendered once the drawer is first opened: every exported page carries only
   // the button and an empty panel.
   const [opened, setOpened] = useState(false);
-  const place = usePlace(index);
+  const hafsPlace = usePlace(index);
+  const riwaya = useRiwaya();
+  const [rnav, setRnav] = useState<RiwayaNav | null>(null);
+  const nav = riwaya !== "hafs" && rnav?.riwaya === riwaya ? rnav : null;
+  // On a riwaya's page (/riwaya/?r=…&p=…), read when the drawer opens.
+  const [riwayaPage, setRiwayaPage] = useState<{ riwaya: string; page: number } | null>(null);
+  const place = nav ? riwayaPlace(nav, riwayaPage?.riwaya === riwaya ? riwayaPage.page : undefined) : hafsPlace;
 
   const load = () => {
     loadIndex().then(
@@ -85,11 +94,23 @@ export function NavDrawer() {
       if ((e as ToggleEvent).newState !== "open") return;
       setOpened(true);
       loadIndex().then(setIndex, () => setFailed(true));
+      const q = new URLSearchParams(location.search);
+      setRiwayaPage(/\/riwaya\/?$/.test(location.pathname) && q.get("r") ? { riwaya: q.get("r")!, page: Number(q.get("p") ?? 1) } : null);
       requestAnimationFrame(() => el.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" }));
     };
     el.addEventListener("toggle", onToggle);
     return () => el.removeEventListener("toggle", onToggle);
   }, []);
+  // The chosen riwaya's own mushaf.
+  useEffect(() => {
+    if (!opened || riwaya === "hafs") return;
+    let live = true;
+    loadData<RiwayaNav>(riwayaNavFile(riwaya)).then((r) => live && r.ok && setRnav(r.data));
+    return () => {
+      live = false;
+    };
+  }, [opened, riwaya]);
+
   // The index arrived while open: scroll to the current place then.
   useEffect(() => {
     if (opened && index && drawer.current?.matches(":popover-open")) {
@@ -107,17 +128,18 @@ export function NavDrawer() {
     setPageError(false);
     setPageInput("");
     close();
-    router.push(`/page/${n}`);
+    router.push(nav ? riwayaHref(nav.riwaya, n) : `/page/${n}`);
   };
 
   // Surahs matching the filter: by number, or by name (letter variants and «ال» ignored).
   const matches = surahMatcher(filter);
   const surahs = (index?.surahs ?? [])
-    .map((s, i) => ({ id: i + 1, name: s[0], ayahs: s[1], meccan: s[2] === 1, page: s[3] }))
+    .map((s, i) => ({ id: i + 1, name: s[0], ayahs: nav ? nav.ayahs[i] : s[1], meccan: s[2] === 1, page: nav ? nav.surahs[i] : s[3] }))
     .filter((s) => matches(s.id, s.name));
 
   const surahName = (id: number) => index?.surahs[id - 1][0] ?? "";
-  const currentJuz = place.quarter ? Math.ceil(place.quarter / 8) : undefined;
+  const perJuz = nav ? nav.parts * 2 : 8; // parts of a hizb in a juz
+  const currentJuz = place.quarter ? Math.ceil(place.quarter / perJuz) : undefined;
 
   const tabBtn = (id: typeof tab, label: string) => (
     <button
@@ -243,7 +265,7 @@ export function NavDrawer() {
                     {surahs.map((s) => (
                       <li key={s.id}>
                         <Link
-                          href={surahHref(s.id, s.page)}
+                          href={nav ? riwayaHref(nav.riwaya, s.page, surahAnchor(s.id)) : surahHref(s.id, s.page)}
                           aria-current={place.surah === s.id}
                           className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent-soft aria-[current=true]:bg-accent-soft"
                         >
@@ -264,7 +286,8 @@ export function NavDrawer() {
                 </div>
               ) : (
                 <div id="nav-juz" role="tabpanel">
-                  {Array.from({ length: 30 }, (_, j) => {
+                  {nav && <RiwayaJuzList nav={nav} current={place.quarter} currentJuz={currentJuz} />}
+                  {!nav && Array.from({ length: 30 }, (_, j) => {
                     const juz = j + 1;
                     const quarters = index.quarters.slice(j * 8, j * 8 + 8);
                     const [surah, ayah, page] = quarters[0];
@@ -319,4 +342,55 @@ export function NavDrawer() {
       </div>
     </>
   );
+}
+
+/** Where the reader is in a riwaya's mushaf: its page, the surah and the part of a hizb it is in. */
+function riwayaPlace(nav: RiwayaNav, page: number | undefined) {
+  if (!page) return {};
+  return {
+    page,
+    surah: nav.surahs.findLastIndex((p) => p <= page) + 1,
+    quarter: nav.part.findLastIndex((p) => p <= page) + 1,
+  };
+}
+
+/** The juz of a riwaya's mushaf with their parts of a hizb (quarters, or eighths), by page. */
+function RiwayaJuzList({ nav, current, currentJuz }: { nav: RiwayaNav; current?: number; currentJuz?: number }) {
+  const perJuz = nav.parts * 2;
+  return Array.from({ length: 30 }, (_, j) => {
+    const juz = j + 1;
+    const parts = nav.part.slice(j * perJuz, j * perJuz + perJuz);
+    return (
+      <details key={juz} open={juz === currentJuz} className="nav-juz rounded-lg">
+        <summary
+          aria-current={juz === currentJuz}
+          className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent-soft aria-[current=true]:bg-accent-soft"
+        >
+          <span className="grid place-items-center size-8 shrink-0 rounded-lg bg-accent-soft text-accent text-xs font-bold">{arNum(juz)}</span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-bold">الجزء {arNum(juz)}</span>
+            <span className="block text-xs text-muted truncate">ص {arNum(nav.juz[j])}</span>
+          </span>
+          <Chevron />
+        </summary>
+        <ul className="ms-7 border-s border-border ps-2 pb-1">
+          {parts.map((p, k) => {
+            const part = j * perJuz + k + 1;
+            return (
+              <li key={part}>
+                <Link
+                  href={riwayaHref(nav.riwaya, p)}
+                  aria-current={part === current}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-accent-soft aria-[current=true]:bg-accent-soft aria-[current=true]:font-bold"
+                >
+                  <span className="flex-1 min-w-0 truncate">{partLabel(part, nav.parts, arNum)}</span>
+                  <span className="text-xs text-muted tabular-nums">ص {arNum(p)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+    );
+  });
 }
