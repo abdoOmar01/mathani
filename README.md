@@ -2,7 +2,7 @@
 
 The name is from Quran 39:23 («كتابًا متشابهًا مثاني»).
 
-A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), its asbab al-nuzul (أسباب النزول), the claims that it was abrogated with Ibn al-Jawzi's position on each (الناسخ والمنسوخ), the ten mutawatir qira'at word by word (القراءات), the mushaf in seven other riwayat (each in its own printed layout), tajweed rules, waqf (pause) marks, and metadata. More sciences (i'rab, mutashabihat) are planned on the same per-ayah, source-attributed data model.
+A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), its asbab al-nuzul (أسباب النزول), the claims that it was abrogated with Ibn al-Jawzi's position on each (الناسخ والمنسوخ), the ten mutawatir qira'at word by word (القراءات), the ayahs that share its wording and what differs between them (المتشابه اللفظي), the mushaf in seven other riwayat (each in its own printed layout), tajweed rules, waqf (pause) marks, and metadata. More sciences (i'rab) are planned on the same per-ayah, source-attributed data model.
 
 ## Quick start
 
@@ -55,6 +55,10 @@ data files, so each tafsir is stored once, not once per ayah page.
   the file only for an ayah that has entries.
 - `/data/qiraat/<surah>.json`: the surah's qira'at items (each on its ayah and words) and the quarter lists
   (الممال, المدغم); an ayah in `/data/surah/N.json` carries `qiraat: [farsh, other]` counts.
+- `/data/mutashabihat/<surah>.json`: the surah's similar places (each pair seen from its ayah here, with the
+  other place's words and two words of context around them, and the words that differ on each side), the
+  spans repeated word for word in three places or more, and al-Karmani's notes on the surah; an ayah in
+  `/data/surah/N.json` carries `mutashabih: [places, notes]` counts.
 - `/data/riwaya/<riwaya>/page/<n>.json`: a page of another riwaya's mushaf, as its own print lays it out
   (its lines, each word with its own ayah, whether and how it is read differently from Hafs, the Hafs ayah
   it falls in and the غريب entries on it); `nav.json` (where its surahs, juz and hizb parts start) and
@@ -65,7 +69,8 @@ data files, so each tafsir is stored once, not once per ayah page.
 Routes: `/` (surahs, juz, continue reading), `/page/[1-604]` (the reader: one mushaf page, as its 15 lines or
 its ayahs one per row; ← → keys or a swipe turn pages), `/riwaya/?r=warsh&p=50` (the same reader for another
 riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (tafsir & sciences), `/search`,
-`/bookmarks`, `/tajweed`, `/qiraat` (the ten readers and the book's terms), `/offline` (download for offline reading), `/about` (sources & licenses).
+`/bookmarks`, `/tajweed`, `/qiraat` (the ten readers and the book's terms), `/mutashabihat/?s=2` (a surah's
+similar places, ayah by ayah, with a saved filter: those whose wording differs, or all), `/offline` (download for offline reading), `/about` (sources & licenses).
 `/surah/[n]`, `/surah/[n]/[ayah]` and `/juz/[n]` only redirect old links to the right page.
 
 ### Reader features
@@ -92,7 +97,7 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   `صفحة 50` jump directly; exact-phrase matches rank first; 1–2 letter words match whole words only.
 - **Reading settings** (header): Quran font (the Madinah mushaf's own, KFGQPC Uthmanic Script HAFS, by
   default; Amiri Quran, Scheherazade New, Noto Naskh), text size, theme (system, light, sepia, dark; a
-  picked theme also sets the browser bar's colour), tajweed colours, غريب words and keeping the screen on while
+  picked theme also sets the browser bar's colour), tajweed colours, غريب words, similar places and keeping the screen on while
   reading (Screen Wake Lock, where supported), saved in localStorage and applied before first paint
   (`settingsBootScript` in `src/lib/prefs.ts`). The HAFS
   font encodes the ayah-end sign (digits only, no ۝), the small round zero (U+06E0, Tanzil: U+06DF) and
@@ -139,6 +144,14 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   (`GharibPopup`). `AyahText` marks the words (`<span class="gh" data-gh="2:2:1">`, several keys when a word
   is in two entries) and the page holds the meanings once (`GharibData`); the underline is CSS only
   (`html[data-gharib]`), so the static pages serve both states.
+- **Similar places in the text** (a reading setting, «تمييز المتشابهات», off by default): the words an ayah
+  shares with another are underlined (dotted, below the غريب line) in both views of the reader, the riwaya
+  reader (through the Hafs words each riwaya word falls on) and the ayah page. A tap lights the span, its
+  words that differ marked, and the same popup (`GharibPopup`) lists the other places with their differing
+  words, read from the surah's `/data/mutashabihat/` file (in the offline download); a word that is also
+  غريب shows both. The page carries only keys (`<span class="mt" data-mt="2.17* 2g5">`: pair 17 or group 5
+  of surah 2's file, `*` on a word that differs; `src/lib/mutashabih.ts`). In the ayah view, an ayah with
+  similar places gets an «المتشابه» link.
 - **Home page**: surahs and juz in two tabs, with a filter for the surahs (by name, number or
   transliteration); «متابعة القراءة» shows how far into the mushaf the last page is.
 - **Ayah page**: chips under the ayah jump to its sections (tafsir first), unfolding a folded one.
@@ -162,6 +175,12 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   the split readings where there are any.
   Passages corrected by al-Sulami are marked «مُصحَّح». In the reader's ayah view an ayah with farsh gets an
   «القراءات» link.
+- **Mutashabihat** (`MutashabihSection`, `/mutashabihat`): «المتشابه اللفظي» on the ayah page lists the
+  places that share its wording, the near ones first: this ayah's span and the other's, the words that
+  differ marked on both sides («فانفجرت» / «فانبجست»), or «بلفظها» when they are the same; hovering or
+  tapping a row highlights the span in the ayah. Spans repeated in three places or more (فبأي آلاء ربكما
+  تكذبان, 31 times) are folded into one row each, and al-Karmani's explanation of why the wording differs
+  follows, its quotes linked to their ayahs.
 - **Riwayat** (a reading setting, «الرواية»: Qalun, Warsh, al-Bazzi, Qunbul, al-Duri, al-Susi, Shu'ba; Hafs
   by default): the whole reader follows it. Every mushaf page link opens that riwaya's own mushaf at the
   same ayah (`RiwayaRedirect` on `/page/N`; search, bookmarks and «متابعة القراءة» keep their Hafs links),
@@ -195,6 +214,9 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
 | `riwayat`, `riwaya_ayahs` | the seven other riwayat (their rawi, ayah count, hizb parts, basmala), and each Hafs ayah as each writes it: `words` (with its waqf signs), `ends` (`[word, ayah]` where an ayah of its own count ends) and `diffs` (`[word, Hafs words, farsh or usul]`) as JSON |
 | `riwaya_words` | every word of each riwaya in order: its page, its own ayah (and number where the ayah ends), the Hafs ayah and words it falls on (`hafs_from..hafs_to`, as `ayah_words`), the Hafs words in its place when it is read differently and whether that is `farsh` or `usul`, and a juz, hizb or hizb part starting on it |
 | `riwaya_lines`, `riwaya_pages` | each riwaya's printed layout: the 15 lines of its 604 pages (a surah's name, a basmala, or words `first_pos..last_pos`), and the juz and part each page starts in |
+| `mutashabih_pairs` | المتشابه اللفظي, computed: two places that share wording, `(ayah_a, from_a, to_a, ayah_b, from_b, to_b, diffs_a, diffs_b, same)` — the word span on each side (as `ayah_words`), the indexes of the words that differ on each side (JSON) and how many words match |
+| `mutashabih_groups`, `mutashabih_group_places` | spans repeated word for word in three places or more, and their places (ayah, `word_from..word_to`); their pairs are not stored |
+| `mutashabih_notes` | توجيه المتشابه: `(source, seq, surah, ayah_id, text, quotes, page, source_page)` — each item of the book, on its ayah (NULL for one on the whole surah), its quotes (`{…}` in the text) as `[start, end, ayah, word_from, word_to]` |
 | `naskh_entries`, `naskh_opinions` | الناسخ والمنسوخ: the book's discussion of each ayah claimed abrogated (as `asbab_nuzul`), and the scholar's attributed position on the claim (`rejects`, `affirms`, `partial`, `undecided`, `reported`) with the ayahs cited as abrogating it |
 
 ## Sources
@@ -266,6 +288,29 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   «أنا» with a bare alef everywhere; another item's word inside the range; a reading the texts leave
   unmarked). `checks.ts` fails on any unexplained mismatch, and on an explanation that no longer matches
   one.
+- **المتشابه اللفظي:** the places are computed from Tanzil's text at build time (`pipeline/mutashabihat.ts`,
+  tests in `pipeline/mutashabihat.test.ts`), with no outside list. Words are compared without their marks and
+  with the hamza, alef and ta-marbuta forms folded (a leading و/ف counts as near). Every two ayahs that share
+  a run of three words (or two words neither of them a common particle) are aligned word by word, and a
+  place is a span on each side where the matching words cover 70% or more and that has three matching words
+  in a row with two content words among them (or four with one, or shorter runs a word or two apart that
+  add up to four with three content words). The words inside the span that don't match are its
+  differences. A span found word for word in three places or more becomes one group instead of its pairs.
+  The result: 3945 pairs of places (2172 with differences) and 1120 repeated spans. QUL's mutashabihat
+  dataset was not used: its download needs a login and its license is unconfirmed.
+- **توجيه المتشابه:** «أسرار التكرار في القرآن المسمى البرهان في توجيه متشابه القرآن» by محمود بن حمزة
+  الكرماني (ت ٥٠٥هـ), edited by عبد القادر أحمد عطا (دار الفضيلة), [Shamela 3580](https://shamela.ws/book/3580).
+  `npm run data:karmani` (parser in `pipeline/mutashabihat.ts`) reads its 195 pages once (cached in
+  `data/raw/`) into `pipeline/sources/karmani.json`, committed: 584 numbered items in 113 surahs (the book
+  skips the numbers 231, 248, 308, 425, 469 and 579; one misprint, «٥٤٤» for 554, is set right in
+  `KARMANI_FIXES`, and the missing heading of البروج in `KARMANI_SURAH_BY_HAND`). Each `{…}` quote is given
+  its surah from the words before it («وفي الأعراف», «في هذه السورة», «وفيها», «في غيرها») and found among
+  that surah's words, a short one by the item's other quotes and the computed places; an item's ayah is
+  that of its first quote in its surah, and four are set by hand (`KARMANI_PLACES_BY_HAND`; three are on a
+  whole surah). 2274 of 2357 quotes are placed. `pipeline/mutashabihat-audit.ts` checks the computed pairs
+  against the book: of the 97 places the book names in another surah («وفي <surah>» before a quote), 44
+  are computed pairs; most of the rest are quotes the book uses to explain a word, not places that look
+  alike, so `checks.ts` holds a floor on that number and on the counts rather than explaining each miss.
 - **Other riwayat:** the King Fahd Complex's digital mushafs of Qalun, Warsh, al-Bazzi, al-Duri, al-Susi
   and Shu'ba (each with its print's pages and lines), as [Quran.ws quran-text](https://github.com/quran-ws/quran-text) publishes them (data CC BY
   4.0, "Data from quran-text by Quran.ws"; the text and fonts under the Complex's own terms, which allow
@@ -387,14 +432,16 @@ Still open before a public launch: confirm the setup with the Quran Foundation (
 the use of the mushaf line layout and the tajweed rule places from the Quran.com API (`pipeline/layout.ts`,
 `pipeline/tajweed.ts`, fetched once and cached, never committed), and the rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex). «السراج» states no
 license: the app credits the author and Shamela; the author's contact is in the book's introduction. The
-same goes for «الصحيح المسند من أسباب النزول» and «البدور الزاهرة» (their publishers) and the آل زهوي edition of «نواسخ القرآن» (Ibn
+same goes for «الصحيح المسند من أسباب النزول», «البدور الزاهرة» and the عطا edition of al-Karmani's «البرهان» (their publishers) and the آل زهوي edition of «نواسخ القرآن» (Ibn
 al-Jawzi's text is in the public domain; the editor's apparatus and footnotes are not).
 
 ## Roadmap
 
 1. More asbab al-nuzul and naskh books on the same tables: al-Wahidi, al-Suyuti's *Lubab al-Nuqul*;
    al-Nahhas, Makki, al-Suyuti, al-Dihlawi (each position read by hand, as Ibn al-Jawzi's).
-2. i'rab / morphology (Quranic Arabic Corpus), mutashabihat, audio, search, English UI.
+2. i'rab / morphology (Quranic Arabic Corpus), audio, search, English UI.
+3. More mutashabihat books on the same notes table: Ibn Jama'a's «كشف المعاني», al-Iskafi's «درة التنزيل»,
+   Zakariya al-Ansari's «فتح الرحمن», and al-Sakhawi's poem.
 
 ## License
 

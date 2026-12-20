@@ -193,6 +193,12 @@ export function SettingsMenu() {
             on={settings.gharib}
             onChange={(gharib) => update({ gharib })}
           />
+          <Toggle
+            label="تمييز المتشابهات"
+            hint="خط تحت ما تشترك فيه الآية مع غيرها، واضغط عليه لمعرفة مواضعه وما اختلف"
+            on={settings.mutashabih}
+            onChange={(mutashabih) => update({ mutashabih })}
+          />
           {canWake && (
             <Toggle
               label="إبقاء الشاشة مضاءة"

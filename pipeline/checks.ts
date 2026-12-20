@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { DB_PATH, TAFSIRS, TAJWEED_RULES } from "./common.ts";
 
 import { isWordToken } from "./common.ts";
+import { auditMutashabihat } from "./mutashabihat-audit.ts";
 import { auditQiraat, staleExplanations } from "./qiraat-audit.ts";
 import { KNOWN_TAFSIR_GAPS } from "./tafsir-gaps.ts";
 
@@ -301,6 +302,43 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
   check("qiraat: every explanation by hand still explains a mismatch", !stale.length, stale.join("; "));
   const quarters = one(`SELECT count(*) n, sum(to_ayah_id < from_ayah_id) bad FROM qiraat_quarters`);
   check("qiraat: 400–600 quarter notes, none backwards", Number(quarters.n) >= 400 && Number(quarters.n) <= 600 && !quarters.bad, JSON.stringify(quarters));
+}
+
+// المتشابه اللفظي (pipeline/mutashabihat.ts): the classic pairs are found with their differences,
+// the refrains as groups, and al-Karmani's notes are all on the text.
+{
+  const pair = (a: string, b: string) => {
+    const [sa, aa] = a.split(":").map(Number);
+    const [sb, ab] = b.split(":").map(Number);
+    return one(
+      `SELECT p.diffs_a, p.diffs_b FROM mutashabih_pairs p JOIN ayahs x ON x.id = p.ayah_a JOIN ayahs y ON y.id = p.ayah_b
+       WHERE x.surah = ? AND x.ayah = ? AND y.surah = ? AND y.ayah = ?`, sa, aa, sb, ab,
+    );
+  };
+  const differs = (a: string, b: string) => {
+    const p = pair(a, b);
+    return !!p && (p.diffs_a !== "[]" || p.diffs_b !== "[]");
+  };
+  check("mutashabihat: 2:60 and 7:160 differ (فانفجرت / فانبجست)", differs("2:60", "7:160"));
+  check("mutashabihat: 2:35 and 7:19 differ (وكلا منها رغدا / فكلا من)", differs("2:35", "7:19"));
+  check("mutashabihat: 2:58 and 7:161 differ", differs("2:58", "7:161"));
+  check("mutashabihat: 6:32 and 57:20 share «الحياة الدنيا لعب ولهو»", !!pair("6:32", "57:20"));
+  const refrain = one(
+    `SELECT max(g.count) n FROM mutashabih_groups g JOIN mutashabih_group_places p ON p.group_id = g.id JOIN ayahs a ON a.id = p.ayah_id
+     WHERE a.surah = 55 AND a.ayah = 13`,
+  );
+  check("mutashabihat: «فبأي آلاء ربكما تكذبان» is one group of 31", refrain.n === 31, JSON.stringify(refrain));
+  const a = auditMutashabihat(db);
+  check(
+    "mutashabihat: 3000–6000 pairs, 800–1600 repeated spans",
+    a.pairs >= 3000 && a.pairs <= 6000 && a.groups >= 800 && a.groups <= 1600,
+    `${a.pairs} pairs, ${a.groups} groups`,
+  );
+  // Not all of the book's other places are parallels (it also quotes to explain), but those it names
+  // after «وفي <surah>» mostly are: a fall here is a change that loses real ones.
+  check("mutashabihat: 40 or more of al-Karmani's other places are found", a.found >= 40, `${a.found} of ${a.bookPlaces}`);
+  const notes = one(`SELECT count(*) n, sum(ayah_id IS NULL) whole, count(DISTINCT surah) surahs FROM mutashabih_notes`);
+  check("mutashabihat: al-Karmani's 584 notes in 113 surahs, 3 on a whole surah", notes.n === 584 && notes.whole === 3 && notes.surahs === 113, JSON.stringify(notes));
 }
 
 // The text in other riwayat (pipeline/riwayat.ts): each riwaya on every Hafs ayah, ending as many

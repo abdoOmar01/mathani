@@ -67,7 +67,8 @@ export default function Home() {
         <p className="text-muted text-sm mb-5">
           اختر سورة أو جزءًا لقراءته بالرسم العثماني صفحةً صفحة، أو آيةً آية مع تفسير كل آية وعلومها. أو{" "}
           <Link href="/page/1" className="text-accent hover:underline">ابدأ من الصفحة الأولى</Link>، أو{" "}
-          <Link href="/search" className="text-accent hover:underline">ابحث في القرآن</Link>.
+          <Link href="/search" className="text-accent hover:underline">ابحث في القرآن</Link>، أو راجع{" "}
+          <Link href="/mutashabihat" className="text-accent hover:underline">المتشابه اللفظي</Link> سورةً سورة.
         </p>
         <SurahFilter surahs={surahList} juz={juzList} />
       </section>

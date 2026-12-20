@@ -16,6 +16,7 @@ import { ViewToggle } from "@/components/ViewToggle";
 import {
   getAyahsOfPage,
   getGharibOfPage,
+  getMutashabihOfPage,
   getNuzulMarksOfPage,
   getQiraatMarksOfPage,
   getMushafLines,
@@ -38,6 +39,7 @@ import {
   tokenize,
 } from "@/lib/quran-text";
 import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
+import { mutashabihWordKeys } from "@/lib/mutashabih";
 
 const PAGES = 604;
 
@@ -85,6 +87,8 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
     gharibEntries.set(g.ayah_id, [...(gharibEntries.get(g.ayah_id) ?? []), { key, from: g.word_from, to: g.word_to }]);
   }
   const gharib = new Map([...gharibEntries].map(([id, entries]) => [id, gharibWordKeys(entries)]));
+  // The same for the spans other ayahs share (Settings.mutashabih).
+  const mutashabih = new Map([...getMutashabihOfPage(page)].map(([id, spans]) => [id, mutashabihWordKeys(spans)]));
 
   // The ayahs view, grouped by surah.
   const groups: { surah: number; ayahs: Ayah[] }[] = [];
@@ -116,6 +120,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
             menu={{ id, surahName: surahs[a.surah - 1].name_ar }}
             tajweed={tajweed.get(id)}
             gharib={gharib.get(id)}
+            mutashabih={mutashabih.get(id)}
             from={id === l.first_ayah ? l.first_word! : 0}
             to={id === l.last_ayah ? l.last_word! : Infinity}
           />{" "}
@@ -244,7 +249,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
                   {s.basmala && <p className="quran q-basmala pt-2">{s.basmala}</p>}
                 </header>
               )}
-              <AyahList ayahs={g.ayahs} waqfTypes={waqfTypes} surahNames={surahs.map((x) => x.name_ar)} tajweed={tajweed} gharib={gharib} nuzul={getNuzulMarksOfPage(page)} qiraat={getQiraatMarksOfPage(page)} />
+              <AyahList ayahs={g.ayahs} waqfTypes={waqfTypes} surahNames={surahs.map((x) => x.name_ar)} tajweed={tajweed} gharib={gharib} mutashabih={mutashabih} nuzul={getNuzulMarksOfPage(page)} qiraat={getQiraatMarksOfPage(page)} />
             </section>
           );
         })}

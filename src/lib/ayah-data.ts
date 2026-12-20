@@ -12,9 +12,12 @@
 //   divisions start (RiwayaNav); /data/riwaya/<riwaya>/index.json: where each Hafs ayah is in it.
 // - /data/qiraat/<n>.json: the surah's qira'at («البدور الزاهرة»): its items word by word, and the
 //   lists and remarks the book gives at the end of each quarter that touches the surah.
+// - /data/mutashabihat/<n>.json: المتشابه اللفظي of the surah's ayahs (MutashabihData): the places
+//   other ayahs share their wording, with the words that differ, and al-Karmani's notes on the surah.
 // Written at build time by route handlers (src/app/data/**) from data/quran.db; this module holds
 // their shapes, the pure helpers both sides share, and the loaders the browser uses.
 import { withBase } from "./base-path.ts";
+
 
 export interface MetaSurah {
   name: string; // Arabic
@@ -35,6 +38,8 @@ export interface DataMeta {
   nuzulBooks: { asbab: NuzulBook; naskh: NuzulBook };
   /** The qira'at book (/data/qiraat/), and the ten readers with their rawis, in order. */
   qiraat: { book: NuzulBook; readers: QiraatReader[] };
+  /** The book of توجيه المتشابه (/data/mutashabihat/). */
+  mutashabihBook: NuzulBook;
   /** The riwayat other than Hafs whose text the reader can show (/data/riwaya/). */
   riwayat: Riwaya[];
 }
@@ -90,6 +95,7 @@ export type RiwayaPageWord = [
   hafs: string,
   division: DivisionMark,
   gharib: string,
+  mutashabih: string, // the keys of the spans it is in, as a Hafs word's data-mt (mutashabihWordKeys)
 ];
 
 /** A line of a page: a surah's name, a basmala, or words (indexes first–last in RiwayaPage.words). */
@@ -155,6 +161,8 @@ export interface AyahData {
   nuzul?: [asbab: number, naskh: number];
   /** How many qira'at items are on the ayah: farsh (a word read differently), and the others; absent when none. */
   qiraat?: [farsh: number, other: number];
+  /** How many places share the ayah's wording (pairs and repeated spans), and al-Karmani's notes on it; absent when none. */
+  mutashabih?: [places: number, notes: number];
 }
 
 /** A chunk of one tafsir's passages in a surah: the ayahs its passages cover, and its file number. */
@@ -237,6 +245,39 @@ export interface QiraatData {
   quarters: QiraatQuarter[];
 }
 
+/**
+ * The other place of a pair (المتشابه اللفظي): its surah and ayah, its words from word `start` (the
+ * shared span with up to two words around it), the span (`from`..`to`, word indexes of the ayah) and
+ * the indexes of its words that differ from this ayah's.
+ */
+export type MutashabihOther = [surah: number, ayah: number, start: number, words: string[], from: number, to: number, diffs: number[]];
+
+/**
+ * A place an ayah of the surah shares with another ayah: this ayah's span (word indexes) and its
+ * words that differ, the other place, and how many words are the same in both.
+ */
+export type MutashabihPair = [ayah: number, from: number, to: number, diffs: number[], other: MutashabihOther, same: number];
+
+/** A span repeated word for word in three places or more: its words, and every place. */
+export type MutashabihGroup = [words: string[], places: [surah: number, ayah: number, from: number, to: number][]];
+
+/**
+ * An item of al-Karmani's «البرهان»: its number in the book, its ayah (null: on the surah as a
+ * whole), its text (ayahs quoted in {braces}), where its quotes are ([start, end] in the text, then
+ * surah, ayah and words), and its page (printed, and Shamela's id for the link).
+ */
+export type MutashabihNote = [
+  seq: number, ayah: number | null, text: string, quotes: [start: number, end: number, surah: number, ayah: number, from: number, to: number][], page: number, sourcePage: number,
+];
+
+export interface MutashabihData {
+  /** Pairs on the surah's ayahs, in ayah order; a pair of two of its ayahs is given from each. */
+  pairs: MutashabihPair[];
+  /** The repeated spans that have a place in the surah. */
+  groups: MutashabihGroup[];
+  notes: MutashabihNote[];
+}
+
 /** Everything a full offline copy needs besides the mushaf pages (/data/manifest.json). */
 export interface DataManifest {
   core: string[]; // paths under /data/, plus the indexes the app loads
@@ -252,6 +293,7 @@ export const surahFile = (surah: number) => `/data/surah/${surah}.json`;
 export const tafsirFile = (id: string, surah: number, chunk: number) => `/data/tafsir/${id}/${surah}-${chunk}.json`;
 export const nuzulFile = (surah: number) => `/data/nuzul/${surah}.json`;
 export const qiraatFile = (surah: number) => `/data/qiraat/${surah}.json`;
+export const mutashabihFile = (surah: number) => `/data/mutashabihat/${surah}.json`;
 export const riwayaFile = (riwaya: string, surah: number) => `/data/riwaya/${riwaya}/${surah}.json`;
 export const riwayaPageFile = (riwaya: string, page: number) => `/data/riwaya/${riwaya}/page/${page}.json`;
 export const riwayaNavFile = (riwaya: string) => `/data/riwaya/${riwaya}/nav.json`;

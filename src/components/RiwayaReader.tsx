@@ -364,9 +364,9 @@ function RiwayaPageView({ data }: { data: Loaded }) {
   );
 }
 
-/** One word: its division sign, the underline of a word read differently, its غريب entries. */
+/** One word: its division sign, the underline of a word read differently, its غريب entries and similar places. */
 function RiwayaWord({ w, i }: { w: RiwayaPageWord; i: number }) {
-  const [text, , , , , , , , kind, , division, gharib] = w;
+  const [text, , , , , , , , kind, , division, gharib, mutashabih] = w;
   let word: ReactNode = text;
   if (kind) {
     word = (
@@ -378,6 +378,13 @@ function RiwayaWord({ w, i }: { w: RiwayaPageWord; i: number }) {
   if (gharib) {
     word = (
       <span className="gh" data-gh={gharib}>
+        {word}
+      </span>
+    );
+  }
+  if (mutashabih) {
+    word = (
+      <span className="mt" data-mt={mutashabih}>
         {word}
       </span>
     );

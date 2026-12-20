@@ -5,6 +5,7 @@ import {
   chunkPassages,
   nuzulFile,
   nuzulOn,
+  mutashabihFile,
   qiraatFile,
   riwayaFile,
   riwayaIndexFile,
@@ -17,6 +18,10 @@ import {
   type DiffKind,
   type DivisionMark,
   type DataMeta,
+  type MutashabihData,
+  type MutashabihGroup,
+  type MutashabihNote,
+  type MutashabihPair,
   type NaskhClaim,
   type NuzulBook,
   type NuzulData,
@@ -37,6 +42,7 @@ import {
   type TafsirChunk,
 } from "@/lib/ayah-data";
 import { gharibKey } from "@/lib/gharib";
+import { mutashabihKey, type MutashabihSpan } from "@/lib/mutashabih";
 import { tokenize } from "@/lib/quran-text";
 
 // Read-only access to data/quran.db (built by `npm run data`). Used at build time to prerender pages.
@@ -306,10 +312,11 @@ export function getDataMeta(): DataMeta {
       readers: getQiraatReaders(),
     },
     riwayat: getRiwayat(),
+    mutashabihBook: nuzulBook("mutashabih"),
   };
 }
 
-function nuzulBook(kind: "asbab" | "naskh" | "qiraat"): NuzulBook {
+function nuzulBook(kind: "asbab" | "naskh" | "qiraat" | "mutashabih"): NuzulBook {
   const s = row<{ title: string; author: string; url: string }>("SELECT title, author, url FROM sources WHERE kind = ? ORDER BY rowid", kind);
   if (!s) throw new Error(`no ${kind} source in quran.db`);
   return s;
@@ -349,6 +356,166 @@ export function getQiraatData(surah: number): QiraatData {
     surah,
   ).map((r): QiraatQuarter => [r.fs, r.fa, r.ts, r.ta, r.title, json(r.lines), json(r.names), r.page, r.source_page]);
   return { items, quarters };
+}
+
+// ---------- المتشابه اللفظي ----------
+
+/** Words of the other place shown around its span, on each side. */
+const CONTEXT = 2;
+
+interface PairRow {
+  id: number;
+  ayah_a: number;
+  from_a: number;
+  to_a: number;
+  ayah_b: number;
+  from_b: number;
+  to_b: number;
+  diffs_a: string;
+  diffs_b: string;
+  same: number;
+}
+
+let ayahRefs: { surah: number; ayah: number }[] | undefined;
+/** surah and ayah of an ayah id. */
+function refOf(id: number) {
+  ayahRefs ??= [{ surah: 0, ayah: 0 }, ...rows<{ surah: number; ayah: number }>("SELECT surah, ayah FROM ayahs ORDER BY id")];
+  return ayahRefs[id];
+}
+
+/** The pairs on the given ayahs (ids from..to), each seen from the ayah in range (both, if both are). */
+function pairsOn(from: number, to: number): { id: number; ayah: number; span: [number, number]; diffs: number[]; other: number; otherSpan: [number, number]; otherDiffs: number[]; same: number }[] {
+  const list = rows<PairRow>(
+    "SELECT * FROM mutashabih_pairs WHERE ayah_a BETWEEN ? AND ? OR ayah_b BETWEEN ? AND ?",
+    from, to, from, to,
+  );
+  const out = [];
+  for (const p of list) {
+    const da = JSON.parse(p.diffs_a) as number[];
+    const db = JSON.parse(p.diffs_b) as number[];
+    if (p.ayah_a >= from && p.ayah_a <= to)
+      out.push({ id: p.id, ayah: p.ayah_a, span: [p.from_a, p.to_a] as [number, number], diffs: da, other: p.ayah_b, otherSpan: [p.from_b, p.to_b] as [number, number], otherDiffs: db, same: p.same });
+    if (p.ayah_b >= from && p.ayah_b <= to)
+      out.push({ id: p.id, ayah: p.ayah_b, span: [p.from_b, p.to_b] as [number, number], diffs: db, other: p.ayah_a, otherSpan: [p.from_a, p.to_a] as [number, number], otherDiffs: da, same: p.same });
+  }
+  // Near matches first (the places to tell apart), then the longest.
+  return out.sort((x, y) => x.ayah - y.ayah || Number(!x.diffs.length && !x.otherDiffs.length) - Number(!y.diffs.length && !y.otherDiffs.length) || y.same - x.same);
+}
+
+/** The repeated spans with a place among ayah ids from..to: group id -> its places (ayah id, from, to). */
+function groupsOn(from: number, to: number): Map<number, [number, number, number][]> {
+  const ids = rows<{ group_id: number }>("SELECT DISTINCT group_id FROM mutashabih_group_places WHERE ayah_id BETWEEN ? AND ? ORDER BY group_id", from, to);
+  const out = new Map<number, [number, number, number][]>();
+  for (const { group_id } of ids) {
+    out.set(
+      group_id,
+      rows<{ ayah_id: number; word_from: number; word_to: number }>(
+        "SELECT ayah_id, word_from, word_to FROM mutashabih_group_places WHERE group_id = ? ORDER BY ayah_id, word_from",
+        group_id,
+      ).map((r) => [r.ayah_id, r.word_from, r.word_to]),
+    );
+  }
+  return out;
+}
+
+/**
+ * A surah's pairs and repeated spans in the order of its data file: the reader's marks name them by
+ * their index there (mutashabihKey), so both are built from this.
+ */
+const similarCache = new Map<number, { pairs: ReturnType<typeof pairsOn>; groups: [number, number, number][][] }>();
+function similarOfSurah(surah: number) {
+  let out = similarCache.get(surah);
+  if (!out) {
+    const ayahs = getAyahsOfSurah(surah);
+    const [first, last] = [ayahs[0].id, ayahs.at(-1)!.id];
+    out = { pairs: pairsOn(first, last), groups: [...groupsOn(first, last).values()] };
+    similarCache.set(surah, out);
+  }
+  return out;
+}
+
+/** المتشابه اللفظي of a surah (/data/mutashabihat/<n>.json). */
+export function getMutashabihData(surah: number): MutashabihData {
+  const similar = similarOfSurah(surah);
+  const pairs = similar.pairs.map((p): MutashabihPair => {
+    const words = ayahWordsOf(p.other);
+    const start = Math.max(0, p.otherSpan[0] - CONTEXT);
+    const end = Math.min(words.length - 1, p.otherSpan[1] + CONTEXT);
+    const o = refOf(p.other);
+    return [refOf(p.ayah).ayah, p.span[0], p.span[1], p.diffs, [o.surah, o.ayah, start, words.slice(start, end + 1), p.otherSpan[0], p.otherSpan[1], p.otherDiffs], p.same];
+  });
+  const groups = similar.groups.map((places): MutashabihGroup => {
+    const [id, from, to] = places[0];
+    return [ayahWordsOf(id).slice(from, to + 1), places.map(([a, f, t]) => [refOf(a).surah, refOf(a).ayah, f, t])];
+  });
+  const notes = rows<{ seq: number; ayah_id: number | null; text: string; quotes: string; page: number; source_page: number }>(
+    "SELECT seq, ayah_id, text, quotes, page, source_page FROM mutashabih_notes WHERE surah = ? ORDER BY seq",
+    surah,
+  ).map((n): MutashabihNote => [
+    n.seq,
+    n.ayah_id === null ? null : refOf(n.ayah_id).ayah,
+    n.text,
+    (JSON.parse(n.quotes) as number[][]).map(([start, end, id, from, to]) => [start, end, refOf(id).surah, refOf(id).ayah, from, to]),
+    n.page,
+    n.source_page,
+  ]);
+  return { pairs, groups, notes };
+}
+
+/** How many similar places (pairs and repeated spans) and notes each ayah of a surah has: ayah -> counts. */
+function mutashabihCounts(surah: number): Map<number, [number, number]> {
+  const ayahs = getAyahsOfSurah(surah);
+  const first = ayahs[0].id;
+  const last = ayahs.at(-1)!.id;
+  const out = new Map<number, [number, number]>();
+  const bump = (id: number, k: 0 | 1, by = 1) => {
+    const a = refOf(id).ayah;
+    const c = out.get(a) ?? [0, 0];
+    c[k] += by;
+    out.set(a, c);
+  };
+  for (const p of pairsOn(first, last)) bump(p.ayah, 0);
+  for (const places of groupsOn(first, last).values()) for (const [id] of places) if (id >= first && id <= last) bump(id, 0);
+  for (const n of rows<{ ayah_id: number }>("SELECT ayah_id FROM mutashabih_notes WHERE surah = ? AND ayah_id IS NOT NULL", surah)) bump(n.ayah_id, 1);
+  return out;
+}
+
+/**
+ * The similar places on the words of a mushaf page, for the reader's marks: per ayah id, its spans
+ * ([from, to, key, the indexes of its words that differ]). The popup reads what a key names from
+ * the surah's data file.
+ */
+export type MutashabihSpans = Map<number, MutashabihSpan[]>;
+
+export function getMutashabihOfPage(page: number): MutashabihSpans {
+  const ids = rows<{ id: number }>("SELECT id FROM ayahs WHERE page = ? ORDER BY id", page).map((r) => r.id);
+  return ids.length ? mutashabihOfAyahs(ids[0], ids.at(-1)!) : new Map();
+}
+
+/** getMutashabihOfPage for the ayahs from–to (ids): the riwaya reader's pages are not Hafs pages. */
+function mutashabihOfAyahs(from: number, to: number): MutashabihSpans {
+  const spans: MutashabihSpans = new Map();
+  const add = (id: number, span: MutashabihSpan) => spans.set(id, [...(spans.get(id) ?? []), span]);
+  for (let surah = refOf(from).surah; surah <= refOf(to).surah; surah++) {
+    const { pairs, groups } = similarOfSurah(surah);
+    pairs.forEach((p, i) => {
+      if (p.ayah >= from && p.ayah <= to) add(p.ayah, [p.span[0], p.span[1], mutashabihKey(surah, "p", i), p.diffs]);
+    });
+    groups.forEach((places, i) => {
+      for (const [a, f, t] of places) if (a >= from && a <= to && refOf(a).surah === surah) add(a, [f, t, mutashabihKey(surah, "g", i), []]);
+    });
+  }
+  return spans;
+}
+
+/** How many similar places the Quran has, for /mutashabihat. */
+export function getMutashabihStats() {
+  return row<{ pairs: number; differ: number; groups: number; notes: number }>(
+    `SELECT (SELECT count(*) FROM mutashabih_pairs) pairs,
+       (SELECT count(*) FROM mutashabih_pairs WHERE diffs_a != '[]' OR diffs_b != '[]') differ,
+       (SELECT count(*) FROM mutashabih_groups) groups,
+       (SELECT count(*) FROM mutashabih_notes) notes`,
+  )!;
 }
 
 /** The riwayat other than Hafs (pipeline/riwayat.ts), in order. */
@@ -400,6 +567,16 @@ export function getRiwayaPage(riwaya: string, page: number): RiwayaPage {
     const keys = (entries.get(w.hafs_ayah_id) ?? []).filter((e) => e.from <= w.hafs_to! && w.hafs_from! <= e.to).map((e) => e.key);
     return keys.join(" ");
   };
+  // The spans other ayahs share (المتشابه اللفظي), the same way: a word differs if a Hafs word it covers does.
+  const similar = mutashabihOfAyahs(fromId, toId);
+  const similarOf = (w: (typeof words)[number]) => {
+    if (w.hafs_from === null) return "";
+    const [wf, wt] = [w.hafs_from, w.hafs_to!];
+    const keys = (similar.get(w.hafs_ayah_id) ?? [])
+      .filter(([f, t]) => f <= wt && wf <= t)
+      .map(([, , k, diffs]) => (diffs.some((d) => d >= wf && d <= wt) ? `${k}*` : k));
+    return [...new Set(keys)].join(" ");
+  };
   const hafs: RiwayaPage["hafs"] = {};
   for (const a of rows<{ id: number; page: number; asbab: number; naskh: number; farsh: number }>(
     `SELECT a.id, a.page,
@@ -443,6 +620,7 @@ export function getRiwayaPage(riwaya: string, page: number): RiwayaPage {
       // The mushaf opens on the first juz: no ۞ before al-Fatiha, as in the printed mushafs.
       w.division && w.pos > 0 ? DIV[w.division] : 0,
       gharibOf(w),
+      similarOf(w),
     ]),
     hafs,
     gharib,
@@ -564,6 +742,7 @@ export function getSurahData(surah: number): SurahData {
       surah,
     ).map((r) => [r.ayah, [r.farsh, r.other] as [number, number]]),
   );
+  const mutashabih = mutashabihCounts(surah);
   const nuzulOf = (ayah: number): AyahData["nuzul"] => {
     const counts: [number, number] = [nuzulOn(nuzul.asbab, ayah).length, nuzulOn(nuzul.naskh, ayah).length];
     return counts[0] || counts[1] ? counts : undefined;
@@ -584,6 +763,7 @@ export function getSurahData(surah: number): SurahData {
         .map((g) => [g.headword, g.meaning, g.word_from ?? -1, g.word_to ?? -1]),
       nuzul: nuzulOf(a.ayah),
       qiraat: qiraat.get(a.ayah),
+      mutashabih: mutashabih.get(a.ayah),
     })),
     tafsir,
   };
@@ -625,12 +805,16 @@ export function getDataManifest(): DataManifest {
 function buildDataManifest(): DataManifest {
   const surahs = Array.from({ length: 114 }, (_, i) => i + 1);
   const nuzul = getNuzulSurahs();
-  const core = ["/data/meta.json", ...surahs.map(surahFile), ...nuzul.map(nuzulFile), ...surahs.map(qiraatFile), "/nav-index.json", "/search-index.json"];
+  const core = [
+    "/data/meta.json", ...surahs.map(surahFile), ...nuzul.map(nuzulFile), ...surahs.map(qiraatFile), ...surahs.map(mutashabihFile),
+    "/nav-index.json", "/search-index.json",
+  ];
   const coreBytes =
     size(getDataMeta()) +
     surahs.reduce((n, s) => n + size(getSurahData(s)), 0) +
     nuzul.reduce((n, s) => n + size(getNuzulData(s)), 0) +
     surahs.reduce((n, s) => n + size(getQiraatData(s)), 0) +
+    surahs.reduce((n, s) => n + size(getMutashabihData(s)), 0) +
     size(getNavIndex()) +
     size(getSearchIndex());
   return {
