@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { QuranWord } from "@/components/AyahText";
 import { RiwayaPageLink, useRiwaya } from "@/components/RiwayaRedirect";
 import { load, riwayaFile, type RiwayaAyah, type RiwayaData } from "@/lib/ayah-data";
 import { RIWAYAT, type RiwayaKey } from "@/lib/prefs";
@@ -68,7 +69,7 @@ export function RiwayaText({ riwaya, ayah, of, className = "" }: { riwaya: strin
               <span className="rw-note mx-1 rounded bg-surface px-1.5 align-middle font-sans text-xs text-muted">
                 {diff.hafs ? (
                   <>
-                    حفص: <span className="quran text-base">{diff.hafs}</span>
+                    حفص: <span className="quran text-base"><QuranWord text={diff.hafs} /></span>
                   </>
                 ) : (
                   "ليست في رواية حفص"

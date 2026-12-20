@@ -99,7 +99,9 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   iqlab (a single haraka before the small meem, as printed: أَلِيمُۢ, Tanzil: أَلِيمٌۢ) differently from
   Tanzil, so where they differ both forms are in the page and CSS shows the one for the chosen font
   (`hafsWord` in `src/lib/quran-text.ts`, `QuranWord` in `AyahText.tsx`, `.qf-std` / `.qf-hafs`); copied
-  text stays Tanzil's.
+  text stays Tanzil's. The same goes for the open tanween (U+0657, U+065E, U+0656 in this font; U+08F0–U+08F2,
+  which it lacks, in the Complex's newer Hafs text that the riwayat are compared with and that «حفص:»
+  shows beside a riwaya's word).
 - **Navigation sidebar** (`NavDrawer`, the ☰ button in the header): go to a page number, or to any
   surah (filter by name or number), juz or hizb quarter, with the current one highlighted. Its data is
   `/nav-index.json` (~6 KB, fetched on first use), not repeated in every exported page.
@@ -282,6 +284,16 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
   Warsh 7.9k, al-Bazzi 8.4k, Qunbul 8.4k, al-Duri 2.8k, al-Susi 5.0k, Shu'ba 610, mostly usul (sila of
   mim al-jam', ibdal, naql, imala). The Complex's font for each riwaya
   (`src/fonts/Uthmanic*-v-3.0.ttf`, `UthmanicDouri-V20.ttf`) is copied unmodified from that repository.
+  Each font draws every character of its text (checked by shaping every word, with its waqf signs,
+  with HarfBuzz: no missing glyph, no dotted circle). What looks unusual is each print's own way of
+  writing: the two of Nafi' (Qalun, Warsh) follow the North African dabt, so «ٱلذِينَ», «ٱلتِي» and
+  «ٱليْلِ» have no shadda on the lam, hamzat al-wasl carries the vowel before it (above, in the middle or
+  below, with a dot for the vowel it starts with) but stays bare after و, ف and ب, the final ya is
+  undotted (ے), and a tanween hidden in or merged into the next letter is open (U+08F0–U+08F2).
+  One slip of a release's text is set right by hand, in `TEXT_FIXES` (`pipeline/riwayat.ts`), and fails
+  the build if a new release changes that word: al-Susi's «مِّن ٱلنَّاسِ» in 14:36 lacked the nun's fatha,
+  which his text has in the other 692 places and al-Duri's has there. A test checks every hamzat
+  al-wasl's sign in Qalun's, Warsh's and al-Susi's text against the vowel before it.
   Each page's 15 lines are its text lines (`line_starts`) with a surah-name line and a basmala line before
   each surah, exactly 15 on every page of every file. al-Bazzi's file has no juz or hizb: they come from
   Hafs's, through the shared word numbers. A juz starts at its first hizb's mark: in six places a file's

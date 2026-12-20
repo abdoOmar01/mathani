@@ -8,6 +8,7 @@ import {
   RIWAYAT,
   alignRiwaya,
   alignWords,
+  applyTextFixes,
   ayahsOf,
   divisionsOf,
   layoutOf,
@@ -19,6 +20,7 @@ import {
   readingKey,
   riwayaPath,
   sameReading,
+  TEXT_FIXES,
   withSakt,
   type Mushaf,
 } from "./riwayat.ts";
@@ -268,4 +270,45 @@ test("the real mushafs: every page with its lines, the divisions, and Qunbul on 
   const qunbul = readMushaf("qunbul");
   assert.equal(qunbul.ayah_starts.length, 6220);
   assert.deepEqual(qunbul.page_starts!.map((p) => ayahsOf(qunbul)[p]), readMushaf("bazzi").page_starts!.map((p) => ayahsOf(readMushaf("bazzi"))[p]));
+});
+
+test("a text fix replaces only the word it names, and stops on a release that changed it", () => {
+  const fix = TEXT_FIXES[0];
+  const words = Array.from({ length: fix.position + 2 }, () => "x");
+  words[fix.position] = fix.from;
+  const m = { mushaf: { key: fix.riwaya }, words } as Mushaf;
+  assert.equal(applyTextFixes(m).words[fix.position], fix.to);
+  assert.equal(applyTextFixes(m).words[fix.position + 1], "x");
+  assert.equal(m.words[fix.position], fix.from); // the file's own words are not changed
+  assert.throws(() => applyTextFixes({ ...m, words: words.map(() => "x") }), /check TEXT_FIXES/);
+  const other = { ...m, mushaf: { key: "hafs" } };
+  assert.equal(applyTextFixes(other), other); // a mushaf with no fixes is returned as it is
+});
+
+// The mushafs that write hamzat al-wasl with the vowel before it (Arabic Extended-B alefs): fatha
+// above, damma in the middle, kasra below. After a tanwin any (its nun takes the vowel).
+const SILA: Record<string, string> = { "\u0870": "a", "\u0871": "a", "\u0872": "u", "\u0873": "u", "\u0874": "i" };
+const VOWEL: Record<string, string> = { "\u064E": "a", "\u064F": "u", "\u0650": "i", "\u065C": "a", "\u06EA": "a" };
+const TANWIN = /[\u064B-\u064D\u08F0-\u08F2]/;
+/** Where the vowel is not the last word's: the opening letters read in wasl («الٓمٓ ٱللَّهُ», Warsh's «الٓمٓ أَحَسِبَ»). */
+const SILA_AFTER_LETTERS = /[\u0653]$/;
+
+test("the real mushafs: each hamzat al-wasl's sign follows the vowel before it", { skip: !have && "data/raw/riwayat not downloaded" }, () => {
+  for (const key of ["qalun", "warsh", "susi"]) {
+    const m = readMushaf(key);
+    const starts = new Set(m.surah_starts);
+    const wrong: string[] = [];
+    let checked = 0;
+    m.words.forEach((w, p) => {
+      const sila = SILA[w[0]];
+      if (!sila || starts.has(p)) return;
+      const prev = m.words[p - 1];
+      if (SILA_AFTER_LETTERS.test(prev)) return;
+      checked++;
+      const last = [...prev].reverse().find((c) => VOWEL[c] || TANWIN.test(c));
+      if (!last || !(TANWIN.test(last) || VOWEL[last] === sila)) wrong.push(`${p}: «${prev} ${w}»`);
+    });
+    assert.ok(checked > 7000, `${key}: ${checked} checked`);
+    assert.deepEqual(wrong, [], key);
+  }
 });

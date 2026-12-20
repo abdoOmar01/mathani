@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BookmarkButton, AyahActionButtons } from "@/components/AyahActionButtons";
+import { QuranWord } from "@/components/AyahText";
 import { GharibData } from "@/components/GharibData";
 import { MushafFit } from "@/components/MushafFit";
 import { OpeningFrame } from "@/components/OpeningFrame";
@@ -571,7 +572,7 @@ function WordPopup({ words }: { words: RiwayaPageWord[] }) {
         <p>
           {hafs ? (
             <>
-              حفص: <span className="quran text-lg">{hafs}</span>
+              حفص: <span className="quran text-lg"><QuranWord text={hafs} /></span>
             </>
           ) : (
             "ليست في رواية حفص"

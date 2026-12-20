@@ -58,14 +58,25 @@ export function tokenize(text: string): Token[] {
  *   Tanzil's U+06DF;
  * - iqlab (tanween before ب) is a single haraka with a small meem, as printed: أَلِيمُۢ, شِقَاقِۭ.
  *   Tanzil keeps the tanween (أَلِيمٌۢ, شِقَاقٍۭ), which the font draws with the meem colliding.
+ * - the open tanween (before a letter it is hidden in or merged into: مُنَزَّلࣱ مِّن) is U+0657, U+065E
+ *   and U+0656, which it draws as the open forms; it has no glyph for Unicode's U+08F0–U+08F2. Tanzil
+ *   has no open tanween, but the King Fahd Complex's newer Hafs text, which the riwayat are compared
+ *   with (Quran.ws's, shown as «حفص:» beside a riwaya's word), writes them so: in this font a tanween
+ *   in that encoding came out as nothing, and the letters after it unjoined. The other fonts draw
+ *   U+08F0–U+08F2.
  * Such words are in the page in both forms, and CSS shows the one for the font (.qf-std / .qf-hafs).
  * The text itself, copied or searched, stays Tanzil's.
  */
 const ROUND_ZERO = /\u06DF/g;
 const IQLAB_TANWEEN = /[\u064B-\u064D](?=[\u06E2\u06ED])/g;
 const TANWEEN_TO_HARAKA: Record<string, string> = { "\u064B": "\u064E", "\u064C": "\u064F", "\u064D": "\u0650" };
+const OPEN_TANWEEN = /[\u08F0-\u08F2]/g;
+const OPEN_TANWEEN_IN_HAFS_FONT: Record<string, string> = { "\u08F0": "\u0657", "\u08F1": "\u065E", "\u08F2": "\u0656" };
 export function hafsWord(word: string) {
-  const hafs = word.replace(ROUND_ZERO, "\u06E0").replace(IQLAB_TANWEEN, (t) => TANWEEN_TO_HARAKA[t]);
+  const hafs = word
+    .replace(ROUND_ZERO, "\u06E0")
+    .replace(IQLAB_TANWEEN, (t) => TANWEEN_TO_HARAKA[t])
+    .replace(OPEN_TANWEEN, (t) => OPEN_TANWEEN_IN_HAFS_FONT[t]);
   return hafs === word ? undefined : hafs;
 }
 
