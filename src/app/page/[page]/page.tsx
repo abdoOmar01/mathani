@@ -98,6 +98,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
   const pageSurahs = [...new Set(lines.filter((l) => l.kind === "text").map((l) => l.surah))];
   const prev = page > 1 ? `/page/${page - 1}` : undefined;
   const next = page < PAGES ? `/page/${page + 1}` : undefined;
+  const ahead = page + 1 < PAGES ? `/page/${page + 2}` : undefined;
   const label = `الصفحة ${arNum(page)} · سورة ${surahs[first.surah - 1].name_ar}`;
 
   const textOf = (l: MushafLine) => {
@@ -180,7 +181,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
   return (
     <article className="hafs-reader space-y-3">
       <MushafFit page={page} />
-      <PageTurn prev={prev} next={next} />
+      <PageTurn prev={prev} next={next} ahead={ahead} />
       <ScrollToHash />
       <TrackReading href={`/page/${page}`} label={label} />
       <GharibData data={gharibData} />

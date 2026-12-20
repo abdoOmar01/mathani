@@ -270,9 +270,18 @@ input:focus-visible {
 .riwaya-mushaf[data-r="qalun"],
 .riwaya-mushaf[data-r="warsh"] { --mushaf-k: 17.5; }
 .riwaya-mushaf[data-r="shubah"] { --mushaf-k: 16.6; }
-/* With another riwaya chosen, a Hafs mushaf page opens in its mushaf (RiwayaRedirect): hidden meanwhile. */
-:root[data-riwaya] .hafs-reader {
+/* With another riwaya chosen, a Hafs mushaf page opens in its mushaf (RiwayaRedirect): hidden meanwhile,
+   but for a page being read when the reader picks the riwaya, which stays until the riwaya's page
+   replaces it (data-riwaya-hold, see holdHafsPage). */
+:root[data-riwaya]:not([data-riwaya-hold]) .hafs-reader,
+:root[data-riwaya-hold] .riwaya-redirect {
   display: none;
+}
+/* Switching riwaya (RiwayaRedirect): the page stays until the new one has loaded, dimmed if that
+   takes more than a moment. */
+:root[data-switching] .turn-page {
+  opacity: 0.55;
+  transition: opacity 0.2s 0.15s;
 }
 
 /* ---------- Mushaf page (/page/N): the 15 lines of the Madinah mushaf ----------
@@ -609,7 +618,7 @@ input:focus-visible {
    A printed Arabic mushaf's next page lies to the left: turning to it, the page (.turn-page) moves
    off to the right and the new one comes in from the left; the previous page, the other way round.
    It moves a short distance, the old page leaving quickly and the new one arriving more gently,
-   while the rest of the screen stays in place: the site header and the phone pager do not move,
+   while the rest of the screen stays in place: the site header and the phone bars do not move,
    the other text crossfades. */
 /* Named only during a turn (html[data-turn] is set just before it starts). */
 :root[data-turn] .turn-page {
@@ -625,15 +634,31 @@ input:focus-visible {
   :root[data-turn] .pager-bottom {
     view-transition-name: turn-pager;
   }
+  /* Shown over the page on phones (ReaderChrome): kept above the moving pages. */
+  :root[data-turn] .reader-topbar {
+    view-transition-name: turn-topbar;
+  }
+}
+/* A riwaya swap starts from the settings, still open: it stays above the crossfading pages. */
+:root[data-turn="swap"] #reader-settings:popover-open {
+  view-transition-name: turn-settings;
 }
 ::view-transition-group(turn-page) {
   animation: none; /* the new page takes its place at once; only the images move */
 }
 :root[data-turn]::view-transition-old(turn-page) {
-  animation: 150ms cubic-bezier(0.4, 0, 1, 1) both turn-out;
+  animation: 120ms cubic-bezier(0.4, 0, 1, 1) both turn-out;
 }
+/* The new page comes in as the old one leaves, not after it. */
 :root[data-turn]::view-transition-new(turn-page) {
-  animation: 240ms cubic-bezier(0, 0, 0.2, 1) 60ms both turn-in;
+  animation: 200ms cubic-bezier(0, 0, 0.2, 1) both turn-in;
+}
+/* Another riwaya's page in place of this one (RiwayaRedirect): a crossfade, the page does not move. */
+:root[data-turn="swap"]::view-transition-old(turn-page) {
+  animation: 150ms ease-in both swap-out;
+}
+:root[data-turn="swap"]::view-transition-new(turn-page) {
+  animation: 200ms ease-out both swap-in;
 }
 :root[data-turn="next"]::view-transition-old(turn-page),
 :root[data-turn="prev"]::view-transition-new(turn-page) {
@@ -648,16 +673,25 @@ input:focus-visible {
   animation-duration: 180ms;
 }
 ::view-transition-group(site-header),
-::view-transition-group(turn-pager) {
+::view-transition-group(turn-pager),
+::view-transition-group(turn-topbar),
+::view-transition-group(turn-settings) {
   animation: none;
   z-index: 1;
 }
+::view-transition-group(turn-settings) {
+  z-index: 2;
+}
 ::view-transition-old(site-header),
-::view-transition-old(turn-pager) {
+::view-transition-old(turn-pager),
+::view-transition-old(turn-topbar),
+::view-transition-old(turn-settings) {
   display: none;
 }
 ::view-transition-new(site-header),
-::view-transition-new(turn-pager) {
+::view-transition-new(turn-pager),
+::view-transition-new(turn-topbar),
+::view-transition-new(turn-settings) {
   animation: none;
 }
 @keyframes turn-out {
@@ -673,6 +707,20 @@ input:focus-visible {
   from {
     opacity: 0;
     translate: var(--turn-shift);
+  }
+}
+@keyframes swap-out {
+  from {
+    translate: 0 var(--turn-dy, 0);
+  }
+  to {
+    opacity: 0;
+    translate: 0 var(--turn-dy, 0);
+  }
+}
+@keyframes swap-in {
+  from {
+    opacity: 0;
   }
 }
 /* Taps during the animation reach the page. */

@@ -17,6 +17,7 @@ import { ViewToggle } from "@/components/ViewToggle";
 import {
   load,
   partLabel,
+  peek,
   qiraatFile,
   riwayaHref,
   riwayaNavFile,
@@ -52,6 +53,10 @@ interface Loaded {
  * It is the same reader as Hafs's (/page/N): the page and ayahs views, page turns, the ayah menu,
  * bookmarks, the reading position and the غريب words; with the reading setting on a riwaya, every
  * mushaf link opens here (RiwayaRedirect).
+ *
+ * A page whose files are loaded already (the pages either side, preloaded; a page RiwayaRedirect
+ * prepared before switching riwaya) is drawn in the first render, with no loading state: a page
+ * turn only changes the URL (PageTurn's `shallow`) and the new page is there at once.
  */
 export function RiwayaReader() {
   const params = useSearchParams();
@@ -61,6 +66,8 @@ export function RiwayaReader() {
   const key = `${riwaya}:${n}`;
   const [shown, setShown] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  // The page at once, if its files are here already.
+  const ready = valid ? peekPage(riwaya, n) : null;
 
   useEffect(() => {
     if (!valid) return;
@@ -68,13 +75,14 @@ export function RiwayaReader() {
     Promise.all([load<RiwayaPage>(riwayaPageFile(riwaya, n)), load<RiwayaNav>(riwayaNavFile(riwaya)), load<DataMeta>(META)]).then(([page, nav, meta]) => {
       if (!live) return;
       if (page.ok && nav.ok && meta.ok) {
-        setShown({ key, page: page.data, nav: nav.data, meta: meta.data });
+        setShown((s) => (s?.key === key ? s : { key, page: page.data, nav: nav.data, meta: meta.data }));
         setFailed(null);
       } else setFailed(key);
     });
-    // The pages either side, so that turning to them is instant.
+    // The pages either side, and the one after next (reading on), so that turning to them is instant.
     if (n < PAGES) void load(riwayaPageFile(riwaya, n + 1));
     if (n > 1) void load(riwayaPageFile(riwaya, n - 1));
+    if (n + 1 < PAGES) void load(riwayaPageFile(riwaya, n + 2));
     return () => {
       live = false;
     };
@@ -101,8 +109,17 @@ export function RiwayaReader() {
     );
   }
   // Until the new page has loaded, the one before stays (a page turn shows it until then).
-  if (!shown || !shown.key.startsWith(`${riwaya}:`)) return <RiwayaSkeleton />;
-  return <RiwayaPageView data={shown} />;
+  const data = ready ?? shown;
+  if (!data || !data.key.startsWith(`${riwaya}:`)) return <RiwayaSkeleton />;
+  return <RiwayaPageView data={data} />;
+}
+
+/** A riwaya's page, if load() has brought in its files already. */
+function peekPage(riwaya: string, n: number): Loaded | null {
+  const page = peek<RiwayaPage>(riwayaPageFile(riwaya, n));
+  const nav = peek<RiwayaNav>(riwayaNavFile(riwaya));
+  const meta = peek<DataMeta>(META);
+  return page && nav && meta ? { key: `${riwaya}:${n}`, page, nav, meta } : null;
 }
 
 export function RiwayaSkeleton() {
@@ -149,6 +166,14 @@ function RiwayaPageView({ data }: { data: Loaded }) {
   const pageSurahs = [...new Set(words.map((w) => w[1]))];
   const label = `${short} · الصفحة ${arNum(n)} · سورة ${surahName(pageSurahs[0])}`;
   const font = `riwaya:${r}`;
+
+  // A page turn only changes the URL (PageTurn's `shallow`): open the new page from its top, as a
+  // navigation would, unless the URL names a place on it (ScrollToHash).
+  const turned = useRef(false);
+  useLayoutEffect(() => {
+    if (turned.current && !location.hash) window.scrollTo({ top: 0 });
+    turned.current = true;
+  }, [r, n]);
 
   // The page's ayahs in the riwaya's own count.
   const ayahs: OwnAyah[] = [];
@@ -248,7 +273,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
   return (
     <article className="space-y-3">
       <MushafFit page={n} font={font} />
-      <PageTurn prev={prev} next={next} />
+      <PageTurn prev={prev} next={next} shallow />
       <ScrollToHash key={`h${n}`} />
       <TrackReading href={riwayaHref(r, n)} label={label} />
       <GharibData key={`g${r}${n}`} data={page.gharib} />

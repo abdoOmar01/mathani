@@ -325,6 +325,8 @@ export type Loaded<T> = { ok: true; data: T } | { ok: false; error: string };
 // One promise per file for the session (React's use() needs the same promise on every render);
 // a failed load is forgotten so that it can be retried.
 const cache = new Map<string, Promise<Loaded<unknown>>>();
+// The files whose load has finished, for peek().
+const loaded = new Map<string, unknown>();
 
 export function load<T>(path: string): Promise<Loaded<T>> {
   let p = cache.get(path) as Promise<Loaded<T>> | undefined;
@@ -333,10 +335,17 @@ export function load<T>(path: string): Promise<Loaded<T>> {
       .then(async (r) => (r.ok ? { ok: true as const, data: (await r.json()) as T } : { ok: false as const, error: `HTTP ${r.status}` }))
       .catch((e: unknown) => ({ ok: false as const, error: String(e) }))
       .then((r) => {
-        if (!r.ok) cache.delete(path);
+        if (r.ok) loaded.set(path, r.data);
+        else cache.delete(path);
         return r;
       });
     cache.set(path, p);
   }
   return p;
 }
+
+/**
+ * A file load() has already brought in, at once (undefined until then): lets a component render
+ * data that is already here in its first render, with no loading state in between.
+ */
+export const peek = <T>(path: string) => loaded.get(path) as T | undefined;

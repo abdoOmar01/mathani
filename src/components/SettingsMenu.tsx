@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { holdHafsPage } from "@/components/RiwayaRedirect";
 import { arNum } from "@/lib/quran-text";
 import {
   QURAN_FONTS,
@@ -71,6 +72,8 @@ export function SettingsMenu() {
   const update = (patch: Partial<Settings>) => {
     const next = { ...settings, ...patch };
     next.scale = Math.round(Math.min(SCALE_MAX, Math.max(SCALE_MIN, next.scale)) * 10) / 10;
+    // The page being read stays on screen until the riwaya's own replaces it.
+    if (next.riwaya !== settings.riwaya) holdHafsPage();
     applySettings(next);
     writePref(SETTINGS_KEY, JSON.stringify(next));
   };
