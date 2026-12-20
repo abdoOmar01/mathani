@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { alignChars, alignTajweed, parseTajweedVerse } from "./tajweed.ts";
+import { alignChars, alignTajweed, parseTajweedVerse, repairTajweed } from "./tajweed.ts";
 
 const T = (rule: string, s: string) => `<tajweed class=${rule}>${s}</tajweed>`;
 
@@ -21,6 +21,18 @@ describe("parseTajweedVerse", () => {
     assert.deepEqual(words, ["ٱفْتَرَٮٰهُ"]);
     assert.equal(spans.length, 1);
     assert.equal(warnings.length, 1);
+  });
+  test("repairs 32:3's damaged tag to the madd of the same words in 10:38 and 11:13", () => {
+    const damaged = `أَمْ يَقُولُونَ ${T("ham_wasl", "ٱ")}فْتَرَ>ٮٰ</tajweed>هُ‌ۚ بَلْ`;
+    const warnings: string[] = [];
+    const { words, spans } = parseTajweedVerse("32:3", repairTajweed("32:3", damaged), warnings);
+    assert.ok(words[2].startsWith("ٱفْتَرَٮٰهُ"));
+    assert.deepEqual(spans.map((s) => [s.rule, s.from]), [["ham_wasl", 2], ["madda_normal", 2]]);
+    assert.deepEqual(warnings, []);
+    const fixed: string[] = [];
+    const clean = `${T("ham_wasl", "ٱ")}فْتَرَ${T("madda_normal", "ٮٰ")}هُ`;
+    assert.equal(repairTajweed("32:3", clean, fixed), clean);
+    assert.deepEqual(fixed, ["32:3"]);
   });
   test("splits the API's obligatory madd into muttasil and munfasil", () => {
     // 2:13 «كَمَآ ءَامَنَ … ٱلسُّفَهَآءُ», 2:35 «يَـٰٓـَٔادَمُ» (a hamza mark on a tatweel), 2:181 «يُبَدِّلُونَهُۥٓ ۚ إِنَّ»

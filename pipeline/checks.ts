@@ -4,6 +4,7 @@ import { DB_PATH, TAFSIRS, TAJWEED_RULES } from "./common.ts";
 
 import { isWordToken } from "./common.ts";
 import { auditQiraat, staleExplanations } from "./qiraat-audit.ts";
+import { KNOWN_TAFSIR_GAPS } from "./tafsir-gaps.ts";
 
 const db = new DatabaseSync(DB_PATH, { readOnly: true });
 const one = (sql: string, ...p: (string | number)[]) =>
@@ -71,7 +72,11 @@ for (const t of TAFSIRS) {
     uncovered.length <= totalAyahs * MAX_UNCOVERED_SHARE,
     `${totalAyahs - uncovered.length}/${totalAyahs} ayahs covered, widest passage ${widest} ayahs`,
   );
-  if (uncovered.length) console.log(`      warning: ${uncovered.length} ayahs without ${t.slug}: ${sample(keys(uncovered))}`);
+  // Gaps pipeline/tafsir-gaps.ts lists as lost upstream are notes; any other gap is new.
+  const known = KNOWN_TAFSIR_GAPS[t.slug] ?? {};
+  const [knownGaps, newGaps] = [keys(uncovered).filter((k) => k in known), keys(uncovered).filter((k) => !(k in known))];
+  for (const k of knownGaps) console.log(`      note: ${k} has no ${t.slug} passage, a known upstream gap: ${known[k]}`);
+  if (newGaps.length) console.log(`      warning: ${newGaps.length} ayahs without ${t.slug}: ${sample(newGaps)}`);
   if (missingSurahs.length) console.log(`      warning: surahs without ${t.slug}: ${missingSurahs.join(" ")}`);
   if (overlapping.length) console.log(`      note: ${overlapping.length} ayahs in more than one ${t.slug} passage (the narrowest is shown): ${sample(keys(overlapping))}`);
 }
