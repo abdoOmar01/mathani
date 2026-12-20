@@ -1,7 +1,8 @@
 // Builds data/quran.db from data/raw/ (Tanzil), data/qf-sync/ (Quran Foundation Content Sync) and
 // pipeline/sources/ (committed sources: the غريب القرآن of «السراج», pipeline/gharib.ts; أسباب النزول
 // from «الصحيح المسند», pipeline/nuzul.ts; الناسخ والمنسوخ from «نواسخ القرآن», pipeline/naskh.ts;
-// القراءات from «البدور الزاهرة», pipeline/qiraat.ts) and data/raw/riwayat/ (the text in six other
+// القراءات from «البدور الزاهرة», pipeline/qiraat.ts; توجيه المتشابه from «البرهان», pipeline/mutashabihat.ts)
+// and data/raw/riwayat/ (the text in six other
 // riwayat, pipeline/riwayat.ts).
 // Usage: node pipeline/build-db.ts   (set QF_ALLOW_STALE=1 to accept a sync older than 7 days locally)
 import { readFileSync, rmSync, existsSync } from "node:fs";
@@ -13,6 +14,7 @@ import { loadTajweed } from "./tajweed.ts";
 import { ASSERAJ_FILE, placeEntry, type AsserajFile } from "./gharib.ts";
 import { SAHIH_MUSNAD_FILE, type SahihMusnadFile } from "./nuzul.ts";
 import { NAWASIKH_FILE, type NawasikhFile } from "./naskh.ts";
+import { KARMANI_FILE, findSimilar, type KarmaniFile } from "./mutashabihat.ts";
 import { BADUR_FILE, READERS, namesIn, parseRuling, readersIn, type BadurFile } from "./qiraat.ts";
 import { HAFS_FILE, QUNBUL_REPO, RIWAYAT, RIWAYAT_COMMIT, RIWAYAT_REPO, alignRiwaya, alignWords, divisionsOf, layoutOf, readMushaf, readingKey } from "./riwayat.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
@@ -388,6 +390,54 @@ db.exec(`
     diffs TEXT NOT NULL,
     PRIMARY KEY (riwaya, ayah_id)
   ) WITHOUT ROWID;
+
+  -- المتشابه اللفظي (pipeline/mutashabihat.ts), found in the text itself: two ayahs that share a
+  -- span of words, exactly or nearly. diffs_a / diffs_b: JSON word indexes, in each span, of the
+  -- words that differ; same: how many words match exactly.
+  CREATE TABLE mutashabih_pairs (
+    id INTEGER PRIMARY KEY,
+    ayah_a INTEGER NOT NULL REFERENCES ayahs(id),
+    from_a INTEGER NOT NULL,
+    to_a INTEGER NOT NULL,
+    ayah_b INTEGER NOT NULL REFERENCES ayahs(id),
+    from_b INTEGER NOT NULL,
+    to_b INTEGER NOT NULL,
+    diffs_a TEXT NOT NULL,
+    diffs_b TEXT NOT NULL,
+    same INTEGER NOT NULL
+  );
+  CREATE INDEX mutashabih_pairs_a ON mutashabih_pairs (ayah_a);
+  CREATE INDEX mutashabih_pairs_b ON mutashabih_pairs (ayah_b);
+
+  -- A span the same word for word in three places or more (a refrain, a formula), and its places.
+  CREATE TABLE mutashabih_groups (
+    id INTEGER PRIMARY KEY,
+    count INTEGER NOT NULL
+  );
+  CREATE TABLE mutashabih_group_places (
+    group_id INTEGER NOT NULL REFERENCES mutashabih_groups(id),
+    ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
+    word_from INTEGER NOT NULL,
+    word_to INTEGER NOT NULL
+  );
+  CREATE INDEX mutashabih_group_places_by_ayah ON mutashabih_group_places (ayah_id);
+
+  -- توجيه المتشابه: the book's items (al-Karmani), each on an ayah (NULL: on the surah as a
+  -- whole), with the places its {…} quotes are, as JSON [start, end, ayah id, word from, word to]
+  -- (start..end: the quote in text).
+  CREATE TABLE mutashabih_notes (
+    id INTEGER PRIMARY KEY,
+    source_id TEXT NOT NULL REFERENCES sources(id),
+    seq INTEGER NOT NULL,
+    surah INTEGER NOT NULL REFERENCES surahs(id),
+    ayah_id INTEGER REFERENCES ayahs(id),
+    text TEXT NOT NULL,
+    quotes TEXT NOT NULL,
+    page INTEGER NOT NULL,
+    source_page INTEGER NOT NULL
+  );
+  CREATE INDEX mutashabih_notes_by_ayah ON mutashabih_notes (ayah_id);
+  CREATE INDEX mutashabih_notes_by_surah ON mutashabih_notes (surah);
 `);
 
 const insSource = db.prepare(
@@ -466,6 +516,13 @@ insSource.run(
   "badur", "qiraat", badur.source.title, badur.source.author, 1403,
   "القراءات العشر المتواترة من طريقي الشاطبية والدرة، كلمةً كلمة، مع أصول كل قارئ",
   `حقوق الطبع لأصحابها (${badur.source.edition})؛ النص من المكتبة الشاملة`, badur.source.url, null, null,
+);
+const karmani = JSON.parse(readFileSync(KARMANI_FILE, "utf8")) as KarmaniFile;
+insSource.run(
+  "karmani", "mutashabih", karmani.source.title, karmani.source.author, 505,
+  "توجيه المتشابه اللفظي: لماذا جاءت الآية هنا بلفظ وهناك بلفظ آخر، من زيادة أو نقص أو تقديم أو تأخير أو إبدال",
+  `نص المؤلف في الملك العام، وحقوق التحقيق لأصحابها (${karmani.source.edition})؛ النص من المكتبة الشاملة`,
+  karmani.source.url, null, null,
 );
 insSource.run(
   "riwayat", "riwaya", "مصاحف الروايات الرقمية", "مجمع الملك فهد لطباعة المصحف الشريف", null,
@@ -908,6 +965,46 @@ for (const t of TAFSIRS) {
     setForms.run(JSON.stringify(groups.map(([t, rs]) => [t, rs])), e.id);
   }
   console.log(`qiraat forms: ${withForms} farsh items read differently in some riwaya text`);
+}
+
+// ---------- المتشابه اللفظي ----------
+{
+  const ayahList = (db.prepare("SELECT id, surah, ayah FROM ayahs ORDER BY id").all() as { id: number; surah: number; ayah: number }[]).map(
+    (a) => ({ surah: a.surah, ayah: a.ayah, words: ayahWords.get(a.id)! }),
+  );
+  // findSimilar numbers the ayahs from 0 in order: the ayah id is one more.
+  const { pairs, groups } = findSimilar(ayahList);
+  const insPair = db.prepare(`INSERT INTO mutashabih_pairs (ayah_a, from_a, to_a, ayah_b, from_b, to_b, diffs_a, diffs_b, same) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  for (const p of pairs) insPair.run(p.x + 1, p.a[0], p.a[1], p.y + 1, p.b[0], p.b[1], JSON.stringify(p.diffA), JSON.stringify(p.diffB), p.same);
+  const insGroup = db.prepare(`INSERT INTO mutashabih_groups (id, count) VALUES (?, ?)`);
+  const insGroupPlace = db.prepare(`INSERT INTO mutashabih_group_places VALUES (?, ?, ?, ?)`);
+  groups.forEach((g, i) => {
+    insGroup.run(i + 1, g.places.length);
+    for (const [x, from, to] of g.places) insGroupPlace.run(i + 1, x + 1, from, to);
+  });
+
+  const ayahId = db.prepare("SELECT id FROM ayahs WHERE surah = ? AND ayah = ?");
+  const idOf = (s: number, a: number) => {
+    const row = ayahId.get(s, a) as { id: number } | undefined;
+    if (!row) throw new Error(`karmani: no ayah ${s}:${a}`);
+    return row.id;
+  };
+  const insNote = db.prepare(
+    `INSERT INTO mutashabih_notes (source_id, seq, surah, ayah_id, text, quotes, page, source_page) VALUES ('karmani', ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  for (const [seq, surah, ayah, page, printed, text, quotes] of karmani.items) {
+    const placed = quotes.map(([start, end, s, a, from, to]) => {
+      const id = idOf(s, a);
+      if (from < 0 || to < from || to >= ayahWords.get(id)!.length) throw new Error(`karmani ${seq}: words ${from}-${to} not in ${s}:${a}`);
+      if (text[start] !== "{" || text[end - 1] !== "}") throw new Error(`karmani ${seq}: no quote at ${start}-${end}`);
+      return [start, end, id, from, to];
+    });
+    insNote.run(seq, surah, ayah === null ? null : idOf(surah, ayah), text, JSON.stringify(placed), printed, page);
+  }
+  const withDiffs = pairs.filter((p) => p.diffA.length || p.diffB.length).length;
+  console.log(
+    `mutashabihat: ${pairs.length} pairs of places (${withDiffs} with differences), ${groups.length} repeated spans; karmani: ${karmani.items.length} notes`,
+  );
 }
 
 db.exec("COMMIT");

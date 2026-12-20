@@ -11,6 +11,7 @@
   --accent: #0f6b4f;
   --accent-soft: #e3f1ea;
   --gold: #a87a1d;
+  --mt: #2f4fb8; /* المتشابه اللفظي */
   --warn: #b4372f;
   --t-blue: #1d5fa8;
   --t-red: #a8322b;
@@ -45,6 +46,7 @@
     --accent: #5cc49b;
     --accent-soft: #1d2e26;
     --gold: #d9b25a;
+    --mt: #8ea4f2;
     --warn: #f08a80;
     --t-blue: #8db8ea;
     --t-red: #ec948c;
@@ -54,6 +56,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --mt: #8ea4f2;
   --background: #121513;
   --surface: #1a1e1b;
   --foreground: #e9e6dd;
@@ -79,6 +82,7 @@
   --accent: #2c6a46;
   --accent-soft: #e5e6cc;
   --gold: #9a6c15;
+  --mt: #34489a;
   --warn: #a8322b;
   --t-blue: #1d5fa8;
   --t-red: #a8322b;
@@ -912,6 +916,19 @@ input:focus-visible {
 [data-tj="gharib"], [data-gharib-on], .gharib-word { --tj: var(--accent); }
 /* القراءات (<QiraatSection>): the word read differently, in gold. */
 [data-tj="qiraat"], [data-qiraat-on], .qiraat-word { --tj: var(--gold); }
+/* المتشابه اللفظي (<MutashabihSection>): the shared span, in blue; the words that differ, in bold. */
+[data-tj="mutashabih"], [data-mutashabih-on] { --tj: var(--mt); }
+.mt-diff {
+  color: var(--mt);
+  font-weight: 700;
+  text-decoration: underline 0.06em color-mix(in srgb, var(--mt) 60%, transparent);
+  text-underline-offset: 0.5em;
+  text-decoration-skip-ink: none;
+}
+.mt-quote:hover .quran,
+.mt-quote:focus-visible .quran {
+  color: var(--accent);
+}
 
 .tj-dot {
   display: inline-block;
@@ -943,7 +960,8 @@ input:focus-visible {
 }
 [data-tj-on],
 [data-gharib-on],
-[data-qiraat-on] {
+[data-qiraat-on],
+[data-mutashabih-on] {
   color: color-mix(in srgb, var(--tj) 75%, var(--foreground));
   background: color-mix(in srgb, var(--tj) 16%, transparent);
   border-radius: 0.3rem;
@@ -972,8 +990,39 @@ input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Words of a span another ayah shares (a reading setting, html[data-mutashabih]; see AyahText,
+   GharibPopup): a dotted line, lower than the غريب one so a word can show both. */
+:root[data-mutashabih] .mt {
+  text-decoration: underline dotted 0.08em color-mix(in srgb, var(--mt) 75%, transparent);
+  text-underline-offset: 0.8em;
+  text-decoration-skip-ink: none;
+  cursor: pointer;
+  border-radius: 0.3rem;
+  outline: none;
+}
+:root[data-mutashabih] .mt:hover,
+:root[data-mutashabih] .mt[data-mt-open] {
+  background: color-mix(in srgb, var(--mt) 14%, transparent);
+}
+:root[data-mutashabih] .mt[data-mt-diff] {
+  color: var(--mt);
+  background: color-mix(in srgb, var(--mt) 24%, transparent);
+}
+:root[data-mutashabih] .mt:focus-visible {
+  outline: 2px solid var(--mt);
+  outline-offset: 1px;
+}
+.similar-mark {
+  color: var(--mt);
+  border-color: color-mix(in srgb, var(--mt) 40%, transparent);
+}
+.similar-mark:hover {
+  background: color-mix(in srgb, var(--mt) 10%, transparent);
+}
 .gharib-popup .ayah-menu-body {
   width: 18rem;
+  max-height: min(70vh, 28rem);
+  overflow-y: auto;
 }
 .gharib-popup .quran {
   line-height: 1.9;

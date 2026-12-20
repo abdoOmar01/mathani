@@ -14,26 +14,29 @@ import {
 } from "@/lib/ayah-data";
 import { arNum, ayahInfoHref } from "@/lib/quran-text";
 
-type State = { status: "loading" } | { status: "error" } | { status: "done"; data: NuzulData };
+export type FileState<T> = { status: "loading" } | { status: "error" } | { status: "done"; data: T };
 
-/** The surah's nuzul file (src/lib/ayah-data.ts), loaded only when the ayah has entries in it. */
-function useNuzul(surah: number, has: boolean): State & { retry: () => void } {
+/** A data file (src/lib/ayah-data.ts), loaded only when `has` (the ayah has entries in it). */
+export function useDataFile<T>(path: string, has: boolean): FileState<T> & { retry: () => void } {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{ key: string; state: State }>({ key: "", state: { status: "loading" } });
-  const key = `${surah}:${attempt}`;
+  const [state, setState] = useState<{ key: string; state: FileState<T> }>({ key: "", state: { status: "loading" } });
+  const key = `${path}:${attempt}`;
   useEffect(() => {
     if (!has) return;
     let live = true;
-    load<NuzulData>(nuzulFile(surah)).then((r) => {
+    load<T>(path).then((r) => {
       if (live) setState({ key, state: r.ok ? { status: "done", data: r.data } : { status: "error" } });
     });
     return () => {
       live = false;
     };
-  }, [key, surah, has]);
+  }, [key, path, has]);
   const retry = () => setAttempt((n) => n + 1);
   return { ...(state.key === key ? state.state : { status: "loading" }), retry };
 }
+
+/** The surah's nuzul file, loaded only when the ayah has entries in it. */
+const useNuzul = (surah: number, has: boolean) => useDataFile<NuzulData>(nuzulFile(surah), has);
 
 /** A paragraph of the book: its ayah quotes ({…}) set as Quran text. */
 function BookParagraph({ text }: { text: string }) {
@@ -70,7 +73,7 @@ function Notes({ notes }: { notes: BookNote[] }) {
 }
 
 /** «من «الكتاب» لفلان، ص ٤٤»: the page links to the book on Shamela. */
-function Credit({ book, page, sourcePage }: { book: NuzulBook; page: number; sourcePage: number }) {
+export function Credit({ book, page, sourcePage }: { book: NuzulBook; page: number; sourcePage: number }) {
   return (
     <p className="mt-2 text-xs text-muted">
       من{" "}
@@ -85,7 +88,7 @@ function Credit({ book, page, sourcePage }: { book: NuzulBook; page: number; sou
   );
 }
 
-function Loading({ state, what }: { state: State & { retry: () => void }; what: string }) {
+export function Loading({ state, what }: { state: { status: string; retry: () => void }; what: string }) {
   if (state.status === "loading") return <p className="text-sm text-muted">جارٍ تحميل {what}…</p>;
   return (
     <p className="text-sm">

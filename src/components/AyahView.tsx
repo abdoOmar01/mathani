@@ -14,6 +14,7 @@ import { GharibData } from "@/components/GharibData";
 import { GharibSection } from "@/components/GharibSection";
 import { AsbabSection, NaskhSection } from "@/components/NuzulSections";
 import { TafsirPanel } from "@/components/TafsirPanel";
+import { MutashabihSection } from "@/components/MutashabihSection";
 import { QiraatSection } from "@/components/QiraatSection";
 import { RiwayaAyahBox } from "@/components/RiwayaText";
 import { TajweedSection } from "@/components/TajweedSection";
@@ -33,10 +34,11 @@ const JUMPS: [string, string][] = [
   ["naskh", "الناسخ والمنسوخ"],
   ["tajweed", "التجويد"],
   ["qiraat", "القراءات"],
+  ["mutashabih", "المتشابه"],
   ["waqf", "الوقف"],
   ["info", "بيانات الآية"],
 ];
-const OTHER_SCIENCES = ["الإعراب", "المتشابه اللفظي"];
+const OTHER_SCIENCES = ["الإعراب"];
 
 // Short names of the tafsirs (sources.id, see TAFSIRS in pipeline/common.ts), for their tabs.
 const TAFSIR_SHORT: Record<string, string> = {
@@ -160,7 +162,10 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
     .map((t) => ({ ...t, short: TAFSIR_SHORT[t.id] ?? t.title }));
   const toPageLabel = `العودة إلى الصفحة ${arNum(ayah.page)} في المصحف`;
   const [asbabCount, naskhCount] = ayah.nuzul ?? [0, 0];
-  const jumps = JUMPS.filter(([id]) => (id === "asbab" ? asbabCount : id === "naskh" ? naskhCount : 1));
+  const mutashabih = ayah.mutashabih ?? [0, 0];
+  const jumps = JUMPS.filter(([id]) =>
+    id === "asbab" ? asbabCount : id === "naskh" ? naskhCount : id === "mutashabih" ? mutashabih[0] + mutashabih[1] : 1,
+  );
 
   // Above the ayah and, on phones, kept at the bottom of the screen while reading its tafsir. The
   // middle goes back to the ayah's page in the mushaf.
@@ -317,6 +322,18 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
 
         <AyahSection id="qiraat" title="القراءات">
           <QiraatSection surah={s} ayah={a} words={words} meta={meta.qiraat} target="ayah-text" riwayat={meta.riwayat} />
+        </AyahSection>
+
+        <AyahSection id="mutashabih" title="المتشابه اللفظي">
+          <MutashabihSection
+            surah={s}
+            ayah={a}
+            words={words}
+            counts={mutashabih}
+            book={meta.mutashabihBook}
+            surahs={meta.surahs}
+            target="ayah-text"
+          />
         </AyahSection>
 
         <AyahSection id="gharib" title="غريب الكلمات">

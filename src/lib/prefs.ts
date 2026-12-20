@@ -52,6 +52,8 @@ export interface Settings {
   tajweed: boolean;
   /** Underline the غريب words in the Quran text; a tap shows their meaning (html[data-gharib], GharibPopup). */
   gharib: boolean;
+  /** Underline the words other ayahs share (المتشابه اللفظي); a tap lists the places (html[data-mutashabih], GharibPopup). */
+  mutashabih: boolean;
   /** The riwaya the reader reads in (html[data-riwaya]; see RIWAYAT). */
   riwaya: RiwayaKey;
   /** In another riwaya, mark the words it reads differently by its usul too, not only by farsh (off: html[data-nousul]). */
@@ -65,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
   awake: false,
   tajweed: false,
   gharib: false,
+  mutashabih: false,
   riwaya: "hafs",
   usul: true,
 };
@@ -114,6 +117,7 @@ export function parseSettings(raw: string | null): Settings {
       awake: s.awake === true,
       tajweed: s.tajweed === true,
       gharib: s.gharib === true,
+      mutashabih: s.mutashabih === true,
       riwaya: isRiwaya(s.riwaya) ? s.riwaya : "hafs",
       usul: s.usul !== false,
     };
@@ -136,6 +140,8 @@ export function applySettings(s: Settings) {
   else delete root.dataset.tjcolor;
   if (s.gharib) root.dataset.gharib = "";
   else delete root.dataset.gharib;
+  if (s.mutashabih) root.dataset.mutashabih = "";
+  else delete root.dataset.mutashabih;
   if (s.riwaya === "hafs") delete root.dataset.riwaya;
   else root.dataset.riwaya = s.riwaya;
   if (s.usul) delete root.dataset.nousul;
@@ -161,6 +167,6 @@ export const settingsBootScript = `try{var s=JSON.parse(localStorage.getItem(${J
   THEME_META_ID,
 )};m.name="theme-color";m.content=c;document.head.prepend(m)}if(typeof s.scale==="number")r.style.setProperty("--quran-scale",String(Math.min(${SCALE_MAX},Math.max(${SCALE_MIN},s.scale))));if(${JSON.stringify(
   QURAN_FONTS.slice(1).map((f) => f.id),
-)}.indexOf(s.font)>=0)r.dataset.qfont=s.font;if(s.view==="ayahs")r.dataset.view="ayahs";if(s.tajweed===true)r.dataset.tjcolor="";if(s.gharib===true)r.dataset.gharib="";if(s.usul===false)r.dataset.nousul="";if(${JSON.stringify(
+)}.indexOf(s.font)>=0)r.dataset.qfont=s.font;if(s.view==="ayahs")r.dataset.view="ayahs";if(s.tajweed===true)r.dataset.tjcolor="";if(s.gharib===true)r.dataset.gharib="";if(s.mutashabih===true)r.dataset.mutashabih="";if(s.usul===false)r.dataset.nousul="";if(${JSON.stringify(
   RIWAYAT.slice(1).map((x) => x.id),
 )}.indexOf(s.riwaya)>=0)r.dataset.riwaya=s.riwaya}catch(e){}`;

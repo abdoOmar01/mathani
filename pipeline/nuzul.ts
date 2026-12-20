@@ -55,7 +55,8 @@ const letters = (s: string) =>
     .replace(/[^\u0621-\u064A ]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-const bare = (s: string) => letters(s).replace(/^سوره /, "").replace(/(^| )ال/g, "$1").replace(/ /g, "");
+/** A surah name reduced for comparison: its letters, without «سورة» and without ال. */
+export const bare = (s: string) => letters(s).replace(/^سوره /, "").replace(/(^| )ال/g, "$1").replace(/ /g, "");
 
 /** Other names the books use for a surah (bare letters, as `bare` gives them). */
 const ALIASES: Record<string, number> = {
