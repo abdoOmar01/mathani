@@ -20,3 +20,11 @@ export const markWordPopupClosed = () => {
   wordPopupClosedAt = performance.now();
 };
 export const wordPopupJustClosed = () => performance.now() - wordPopupClosedAt < 500;
+
+// When a tapped pause mark's explanation (WaqfTooltip) last closed: the tap elsewhere that closes it
+// is not also a tap on the page.
+let waqfTipClosedAt = -Infinity;
+export const markWaqfTipClosed = () => {
+  waqfTipClosedAt = performance.now();
+};
+export const waqfTipJustClosed = () => performance.now() - waqfTipClosedAt < 500;

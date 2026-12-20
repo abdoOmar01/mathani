@@ -43,11 +43,15 @@ export function TajweedHighlight({ target, box: boxName = "tajweed" }: { target:
     const rowAt = (n: EventTarget | null) => (n instanceof Element ? n.closest<HTMLElement>("[data-tj]") : null);
     const rowOf = (e: Event) => rowAt(e.target);
 
+    // Hover is for a mouse or pen: a finger touching a row to scroll past it is not choosing it.
+    const touch = (e: Event) => e instanceof PointerEvent && e.pointerType === "touch";
     const onOver = (e: Event) => {
+      if (touch(e)) return;
       const row = rowOf(e);
       if (row) show(row);
     };
     const onOut = (e: PointerEvent | FocusEvent) => {
+      if (touch(e)) return;
       if (rowAt(e.relatedTarget) === rowOf(e)) return; // still in the same row
       show(pinned);
     };

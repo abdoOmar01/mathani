@@ -878,10 +878,14 @@ input:focus-visible {
   outline: none;
   transition: border-color 0.15s;
 }
-.tj-row:hover,
 .tj-row:focus-visible,
 .tj-row[data-tj-active] {
   border-color: var(--tj);
+}
+@media (hover: hover) {
+  .tj-row:hover {
+    border-color: var(--tj);
+  }
 }
 .tj-row[data-tj-active] {
   background: color-mix(in srgb, var(--tj) 7%, var(--surface));

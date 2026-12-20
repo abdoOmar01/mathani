@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { markWaqfTipClosed } from "@/lib/popover";
 
 const GAP = 6;
 const MARGIN = 12;
@@ -37,6 +38,8 @@ export function WaqfTooltip() {
       const to = (e as FocusEvent | PointerEvent).relatedTarget as Element | null;
       if (!el || el !== current.current || to?.closest?.(".waqf") === el) return;
       if (e.type === "pointerout" && document.activeElement === el) return; // a tapped mark stays open
+      // A tapped mark's tip, closed by a tap elsewhere: that tap only closes it (ReaderChrome).
+      if (e.type === "focusout") markWaqfTipClosed();
       current.current = null;
       setTip(null);
     };
