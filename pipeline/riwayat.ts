@@ -101,12 +101,41 @@ export interface Mushaf {
   thumn_starts?: number[];
 }
 
+/**
+ * Slips in a release's text, set right by hand: a mark missing where every reader reads it, found by
+ * checking each hamzat al-wasl's sign against the vowel before it and each word read differently from
+ * Hafs for a letter left without its vowel (the rest are the prints' own conventions: Qalun's and
+ * Warsh's «ٱلذِينَ» with no shadda, al-Susi's idgham into the basmala…). Each names the word it
+ * replaces, so a release that changes it stops the build here instead of being changed blindly.
+ */
+export const TEXT_FIXES: { riwaya: string; position: number; from: string; to: string; why: string }[] = [
+  {
+    riwaya: "susi",
+    position: 33276,
+    from: "\u0645\u0651\u0650\u0646", // مِّن, the shadda before the kasra as the release writes it
+    to: "\u0645\u0651\u0650\u0646\u064E",
+    why: "14:36 «مِّنَ ٱلنَّاسِ»: the nun's fatha before hamzat al-wasl is missing; the release has it in the other 692 «مِنَ ٱل…», and al-Duri's (Abu Amr's other rawi) has it here",
+  },
+];
+
+/** The words of a mushaf with TEXT_FIXES applied; throws if a fix no longer finds its word. */
+export function applyTextFixes(m: Mushaf): Mushaf {
+  const fixes = TEXT_FIXES.filter((f) => f.riwaya === m.mushaf.key);
+  if (!fixes.length) return m;
+  const words = [...m.words];
+  for (const f of fixes) {
+    if (words[f.position] !== f.from) throw new Error(`${f.riwaya}: word ${f.position} is «${words[f.position]}», not «${f.from}»: check TEXT_FIXES against this release`);
+    words[f.position] = f.to;
+  }
+  return { ...m, words };
+}
+
 export function readMushaf(key: string): Mushaf {
   if (key === "qunbul") {
     const rows = JSON.parse(readFileSync(riwayaPath(key), "utf8")) as QunbulRow[];
     return qunbulMushaf(readMushaf("bazzi"), rows);
   }
-  return JSON.parse(readFileSync(riwayaPath(key), "utf8")) as Mushaf;
+  return applyTextFixes(JSON.parse(readFileSync(riwayaPath(key), "utf8")) as Mushaf);
 }
 
 /** One ayah of KFGQPC's Qumbul data (the fields used here). */

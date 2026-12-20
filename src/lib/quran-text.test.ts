@@ -52,6 +52,13 @@ describe("hafsWord", () => {
     assert.equal(hafsWord("وَٱلَّذِينَ"), undefined);
     assert.equal(hafsWord("بَعِيدٍ"), undefined); // tanween without iqlab stays
   });
+
+  test("writes the Complex's open tanween (U+08F0–U+08F2) as the Madinah font's own codes", () => {
+    assert.equal(hafsWord("مُنَزَّلࣱ"), "مُنَزَّلٞ"); // 6:114, open dammatan
+    assert.equal(hafsWord("عُمُرࣰا"), "عُمُرٗا"); // open fathatan
+    assert.equal(hafsWord("يَهُودِيࣰّا"), "يَهُودِيٗ\u0651ا"); // 3:67, the shadda kept after it
+    assert.equal(hafsWord("بِقَدَرࣲ مَّا"), "بِقَدَرٖ مَّا"); // open kasratan, several words
+  });
 });
 
 describe("tajweedRuns", () => {

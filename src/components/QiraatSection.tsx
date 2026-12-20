@@ -209,7 +209,9 @@ function Forms({ forms, riwayat }: { forms: [string, string[]][]; riwayat: Riway
       {forms.map(([text, keys], i) => (
         <span key={i} className="inline-flex items-baseline gap-1.5">
           {keys[0] === "hafs" ? (
-            <span className="quran text-base text-foreground">{text}</span>
+            <span className="quran text-base text-foreground">
+              <QuranWord text={text} />
+            </span>
           ) : (
             <span className="riwaya-text text-base text-foreground" data-r={keys[0]} lang="ar">
               {text}
