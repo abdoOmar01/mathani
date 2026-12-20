@@ -40,7 +40,8 @@ export function TajweedSection({ marks, rules, words, target }: Props) {
         <span className="quran tj-words text-lg">
           {places.map((p, i) => (
             <Fragment key={i}>
-              {i > 0 && <span className="text-muted text-sm"> ، </span>}
+              {/* In the text font: the Madinah font draws «،» as a dotted circle. */}
+              {i > 0 && <span className="font-sans text-muted text-sm"> ، </span>}
               {words.slice(p.from, p.to + 1).map((w, k) => (
                 <Fragment key={k}>
                   {k > 0 && " "}

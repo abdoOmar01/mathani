@@ -9,6 +9,9 @@ type Dir = "next" | "prev";
 let finishTurn: (() => void) | null = null;
 let turnId = 0;
 
+/** Whether an open popover can be seen: one in bars ReaderChrome has hidden cannot. */
+const shown = (el: Element) => !el.checkVisibility || el.checkVisibility({ visibilityProperty: true });
+
 const pageTop = () =>
   [...document.querySelectorAll(".turn-page")].find((el) => el.getClientRects().length)?.getBoundingClientRect().top ?? 0;
 
@@ -114,7 +117,7 @@ export function PageTurn({ prev, next }: { prev?: string; next?: string }) {
       const t = e.touches[0];
       // One finger only (pinch-zoom is not a page turn), not while text is being selected, and not
       // in an open popover (the sidebar, the settings).
-      const inPopover = (e.target as Element).closest?.("[popover]") || document.querySelector(":popover-open");
+      const inPopover = (e.target as Element).closest?.("[popover]") || [...document.querySelectorAll(":popover-open")].some(shown);
       start =
         e.touches.length === 1 && !inPopover && !getSelection()?.toString()
           ? { x: t.clientX, y: t.clientY, t: e.timeStamp }

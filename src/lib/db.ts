@@ -440,7 +440,8 @@ export function getRiwayaPage(riwaya: string, page: number): RiwayaPage {
       w.hafs_to ?? -1,
       w.kind ? KIND[w.kind] : 0,
       w.hafs_form ?? "",
-      w.division ? DIV[w.division] : 0,
+      // The mushaf opens on the first juz: no ۞ before al-Fatiha, as in the printed mushafs.
+      w.division && w.pos > 0 ? DIV[w.division] : 0,
       gharibOf(w),
     ]),
     hafs,

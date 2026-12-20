@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { ayahMenuJustClosed } from "@/components/AyahMenu";
 import { gharibPopupJustClosed } from "@/components/GharibPopup";
-import { wordPopupJustClosed } from "@/lib/popover";
+import { waqfTipJustClosed, wordPopupJustClosed } from "@/lib/popover";
 import { SETTINGS_KEY, parseSettings, readPref, subscribePrefs, writePref } from "@/lib/prefs";
 
 /** Set once the reader has hidden the bars themselves: until then a reader page opens with them shown. */
@@ -25,19 +25,23 @@ export function ReaderChrome() {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add("reader");
-    if (!readPref(TIP_KEY)) root.classList.add("chrome-shown");
+    // Also when a menu of the site header is open: changing the riwaya in the settings opens another
+    // reader, and a menu left open in hidden bars would be invisible yet hold off page turns (PageTurn).
+    if (!readPref(TIP_KEY) || document.querySelector("body > header :popover-open")) root.classList.add("chrome-shown");
 
     const onClick = (e: MouseEvent) => {
       const el = e.target as Element;
       // Anywhere on the page or beside it (landscape), but not on the bars themselves.
       if (!el.closest?.("main") || el.closest(".reader-topbar, .mushaf-pager") || root.dataset.view === "ayahs") return;
-      if (el.closest("a, button, input, .waqf, .ayah-menu, .rw-diff") || ayahMenuJustClosed() || gharibPopupJustClosed() || wordPopupJustClosed()) return;
+      if (el.closest("a, button, input, .waqf, .ayah-menu, .rw-diff") || ayahMenuJustClosed() || gharibPopupJustClosed() || wordPopupJustClosed() || waqfTipJustClosed()) return;
       // A غريب word, while they are marked (Settings.gharib): the tap opens its meaning.
       if ("gharib" in root.dataset && el.closest("[data-gh]")) return;
       if (getSelection()?.toString()) return; // selecting text, not tapping
       if (!root.classList.toggle("chrome-shown")) seen();
     };
     const seen = () => {
+      // Hidden bars keep no menu open (see above).
+      for (const el of document.querySelectorAll<HTMLElement>("body > header :popover-open")) el.hidePopover();
       if (!readPref(TIP_KEY)) writePref(TIP_KEY, "1");
     };
     const onKey = (e: KeyboardEvent) => {
