@@ -16,6 +16,8 @@ import { NAWASIKH_FILE, type NawasikhFile } from "./naskh.ts";
 import { BADUR_FILE, READERS, namesIn, parseRuling, readersIn, type BadurFile } from "./qiraat.ts";
 import { HAFS_FILE, QUNBUL_REPO, RIWAYAT, RIWAYAT_COMMIT, RIWAYAT_REPO, alignRiwaya, alignWords, divisionsOf, layoutOf, readMushaf, readingKey } from "./riwayat.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
+import { SYNTHETIC_ENV } from "./fixtures.ts";
+import { KNOWN_TAFSIR_GAPS, TAFSIR_JOINS, joinGaps, type PassageRange } from "./tafsir-gaps.ts";
 
 // ---------- helpers ----------
 const raw = (name: string) => readFileSync(join(RAW_DIR, name), "utf8");
@@ -651,8 +653,8 @@ for (const r of db.prepare("SELECT id, surah, ayah FROM ayahs").all() as { id: n
   idByKey.set(`${r.surah}:${r.ayah}`, r.id);
 }
 for (const t of TAFSIRS) {
-  let groups = 0;
   const seen = new Set<string>();
+  const passages: (PassageRange & { html: string })[] = [];
   for (const row of tafsirCopies.get(t.slug)!.rows) {
     const html = row.text ? sanitizeTafsirHtml(row.text) : "";
     if (!html) continue;
@@ -667,8 +669,21 @@ for (const t of TAFSIRS) {
     const dedupe = `${row.start_verse_id}-${row.end_verse_id}`;
     if (seen.has(dedupe)) continue; // the same passage repeated on several rows
     seen.add(dedupe);
-    if (to.ayah > from.ayah) groups++;
-    insTafsir.run(t.slug, from.surah, from.ayah, to.ayah, html);
+    passages.push({ surah: from.surah, from: from.ayah, to: to.ayah, html });
+  }
+  // Verses upstream left without a passage join their section's passage (pipeline/tafsir-gaps.ts).
+  const { unused } = joinGaps(passages, TAFSIR_JOINS[t.slug] ?? {});
+  const stale = [...unused, ...Object.keys(KNOWN_TAFSIR_GAPS[t.slug] ?? {}).filter((k) => {
+    const [s, a] = k.split(":").map(Number);
+    return passages.some((p) => p.surah === s && p.from <= a && a <= p.to);
+  })];
+  if (stale.length && QF_ENV !== SYNTHETIC_ENV) {
+    console.log(`note: ${t.slug} now covers ${stale.join(" ")}: remove them from pipeline/tafsir-gaps.ts`);
+  }
+  let groups = 0;
+  for (const p of passages) {
+    if (p.to > p.from) groups++;
+    insTafsir.run(t.slug, p.surah, p.from, p.to, p.html);
   }
   const { uncovered } = db
     .prepare(
@@ -676,7 +691,7 @@ for (const t of TAFSIRS) {
          WHERE e.source_id = ? AND e.surah = a.surah AND a.ayah BETWEEN e.ayah_from AND e.ayah_to)`,
     )
     .get(t.slug) as { uncovered: number };
-  console.log(`tafsir ${t.slug}: ${seen.size} passages, ${groups} multi-verse, ${uncovered} ayahs uncovered`);
+  console.log(`tafsir ${t.slug}: ${passages.length} passages, ${groups} multi-verse, ${uncovered} ayahs uncovered`);
 }
 
 // غريب القرآن (pipeline/gharib.ts): each headword located among its ayah's words.

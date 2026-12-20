@@ -200,7 +200,11 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
 - **Quran text & metadata:** [Tanzil](https://tanzil.net) (CC BY 3.0, verbatim). The basmala Tanzil prefixes to verse 1 is shown as an un-numbered surah heading; the verse text is otherwise unchanged.
 - **Tafsir:** al-Muyassar, al-Sa'di, Ibn Kathir from the [Quran Foundation](https://quran.foundation) via
   [Content Sync](https://api-docs.quran.foundation/docs/tutorials/content-sync/getting-started/). HTML is reduced
-  to an allowlist (`p`, `span`, `br` + a few classes) at build time.
+  to an allowlist (`p`, `span`, `br` + a few classes) at build time. Upstream leaves 31 ayahs without an Ibn
+  Kathir passage: verses of a multi-verse section he did not single out. `pipeline/tafsir-gaps.ts` joins each
+  to a passage of its section, as the printed book groups them (checked against Shamela's copy, page by
+  page). Sa'di's words on 16:64 are lost upstream and in Shamela's copy alike, so that ayah has no Sa'di
+  tab (a known gap, reported as a note).
 - **غريب القرآن:** «السراج في بيان غريب القرآن» by محمد بن عبد العزيز الخضيري (1st ed., 1429H), from
   [al-Maktaba al-Shamela](https://shamela.ws/book/14531). `npm run data:asseraj` reads the book's 428 pages
   once (cached in `data/raw/`) into `pipeline/sources/asseraj.json` (surah, ayah, headword, meaning; one
@@ -296,7 +300,7 @@ riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to
   the Tanzil words and letters by `pipeline/tajweed.ts` (the two texts write some letters differently,
   so the characters are aligned word by word); only rule keys and word/character indexes are kept. One upstream tag is
-  damaged (32:3) and skipped with a warning.
+  damaged (32:3); `TAJWEED_REPAIRS` restores it from the same words in 10:38 and 11:13.
 - **Quran font:** KFGQPC HAFS Uthmanic Script, version 0.18, by the King Fahd Glorious Qur'an Printing
   Complex: `src/fonts/UthmanicHafs1Ver18.ttf`, the signed file unmodified (its license allows use, copying
   and distribution free of cost, but no changes; loaded with `next/font/local`). Older versions, such as

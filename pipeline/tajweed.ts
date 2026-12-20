@@ -29,8 +29,8 @@ export interface ApiSpan {
   toChar: number;
 }
 
-/** Bumped when the meaning of the stored marks changes; an older tajweed.json is downloaded again. */
-export const TAJWEED_FORMAT = 3;
+/** Bumped when the stored marks change (their meaning, or a repair); an older tajweed.json is downloaded again. */
+export const TAJWEED_FORMAT = 4;
 
 export interface TajweedFile {
   format?: number; // TAJWEED_FORMAT; missing in the first files
@@ -47,10 +47,31 @@ const HAMZA = /[\u0621\u0623-\u0626\u0654\u0655]/; // ء أ ؤ إ ئ, and hamza 
 const LETTER = /[\u0621-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FF]/;
 
 /**
+ * Known damage in the API's tajweed text, repaired before parsing: verse key → [damaged, repaired].
+ * 32:3 «ٱفْتَرَ>ٮٰ</tajweed>هُ» lost its opening tag's `<tajweed class=madda_normal`; the same words
+ * in 10:38 and 11:13 carry that rule on the same letters. When upstream fixes a place, the damaged
+ * text is no longer there and `repairTajweed` says so, so the entry can be removed.
+ */
+export const TAJWEED_REPAIRS: Record<string, [string, string]> = {
+  "32:3": ["فْتَرَ>ٮٰ</tajweed>", "فْتَرَ<tajweed class=madda_normal>ٮٰ</tajweed>"],
+};
+
+/** Applies TAJWEED_REPAIRS to one verse; `fixed` collects keys whose damage is gone upstream. */
+export function repairTajweed(key: string, html: string, fixed: string[] = []): string {
+  const repair = TAJWEED_REPAIRS[key];
+  if (!repair) return html;
+  if (!html.includes(repair[0])) {
+    fixed.push(key);
+    return html;
+  }
+  return html.replace(repair[0], repair[1]);
+}
+
+/**
  * Parses one verse of the API's tajweed text into its words and rule spans (API word indexes).
  * Tokens with no letter (a pause mark standing alone, the end-of-ayah number) are not words.
- * The upstream text has a damaged opening tag in one place («ٱفْتَرَ>ٮٰ</tajweed>هُ», 32:3): a closing
- * tag with nothing open is skipped (that rule is lost there) and reported in `warnings`.
+ * A closing tag with nothing open (a damaged opening tag, like 32:3's before TAJWEED_REPAIRS) is
+ * skipped (that rule is lost there) and reported in `warnings`.
  */
 export function parseTajweedVerse(
   key: string,
@@ -203,16 +224,19 @@ export async function downloadTajweed(): Promise<TajweedFile> {
   const verses = new Map((await fetchAll()).map((v) => [v.verse_key, v.text_uthmani_tajweed]));
   const ayahs: Record<string, TajweedMark[]> = {};
   const warnings: string[] = [];
+  const fixed: string[] = [];
   for (const line of readFileSync(join(RAW_DIR, "quran-uthmani.txt"), "utf8").split(/\r?\n/)) {
     if (!line || line.startsWith("#")) continue;
     const [s, a, ...rest] = line.split("|");
     const key = `${Number(s)}:${Number(a)}`;
-    const html = verses.get(key);
-    if (html === undefined) throw new Error(`${key}: missing from the tajweed text`);
+    const raw = verses.get(key);
+    if (raw === undefined) throw new Error(`${key}: missing from the tajweed text`);
+    const html = repairTajweed(key, raw, fixed);
     ayahs[key] = alignTajweed(key, parseTajweedVerse(key, html, warnings), tanzilWords(rest.join("|").trim(), Number(s), Number(a)));
   }
   if (Object.keys(ayahs).length !== 6236) throw new Error(`expected 6236 ayahs, got ${Object.keys(ayahs).length}`);
   for (const w of warnings) console.warn(`warning: tajweed ${w}`);
+  if (fixed.length) console.log(`note: the tajweed text of ${fixed.join(" ")} is no longer damaged: remove it from TAJWEED_REPAIRS`);
   if (warnings.length > 10) throw new Error(`the tajweed text has ${warnings.length} damaged places; check the API`);
   return {
     format: TAJWEED_FORMAT,
