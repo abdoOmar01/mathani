@@ -3,7 +3,9 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { withBase } from "@/lib/base-path";
+import { play } from "@/lib/player";
 import { readPref, subscribePrefs } from "@/lib/prefs";
+import { parsePlayKey } from "@/lib/reciters";
 import { BOOKMARKS_KEY, parseBookmarks, toggleBookmark } from "@/lib/saved";
 
 const TOAST_ID = "ayah-toast";
@@ -36,11 +38,12 @@ export function markSaved() {
 }
 
 /**
- * One delegated click handler for every copy/share/bookmark button on the page, so long surahs
+ * One delegated click handler for every listen/copy/share/bookmark button on the page, so long surahs
  * don't need a client component per ayah. Buttons are plain server-rendered markup:
  *   <button data-ayah-action="copy|share" data-target="<id of the AyahText>"
  *           data-ref="البقرة: ٢٥٥" data-href="/ayah/?s=2&a=255">
  *   <button data-ayah-action="bookmark" data-key="2:255" data-label="…" data-href="/page/42#s2a255">
+ *   <button data-ayah-action="play" data-play="hafs:2:255"> (the riwaya, and its own ayah number)
  * It lives in the root layout, so it outlives page turns: bookmark buttons are re-marked on every
  * navigation and whenever the saved places change (in this tab or another).
  */
@@ -59,6 +62,12 @@ export function AyahActionsHandler() {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-ayah-action]");
       if (!btn) return;
       const { ayahAction, target, ref, href, key, label } = btn.dataset;
+
+      if (ayahAction === "play") {
+        const at = parsePlayKey(btn.dataset.play);
+        if (at) void play(at);
+        return;
+      }
 
       if (ayahAction === "bookmark") {
         if (!key || !label || !href) return;

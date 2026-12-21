@@ -184,7 +184,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
   );
 
   return (
-    <article className="hafs-reader space-y-3">
+    <article className="hafs-reader space-y-3" data-reader="hafs">
       <MushafFit page={page} />
       <PageTurn prev={prev} next={next} ahead={ahead} />
       <ScrollToHash />
@@ -257,7 +257,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
 
       {pager("bottom")}
       <p className="reader-hint text-center text-xs text-muted">
-        <span className="view-page">اضغط على رقم الآية لعرض تفسيرها أو حفظها أو نسخها · </span>
+        <span className="view-page">اضغط على رقم الآية لعرض تفسيرها أو الاستماع إليها أو حفظها أو نسخها · </span>
         <span className="hidden sm:inline">استخدم الأسهم ← → للتنقل بين الصفحات</span>
         <span className="sm:hidden">اسحب الصفحة يمينًا أو يسارًا لتقليبها</span>
       </p>

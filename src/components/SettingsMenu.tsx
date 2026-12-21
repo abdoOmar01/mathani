@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { chooseReciter } from "@/components/AudioPlayer";
 import { holdHafsPage } from "@/components/RiwayaRedirect";
 import { arNum } from "@/lib/quran-text";
 import {
@@ -19,6 +20,7 @@ import {
   type Settings,
   type Theme,
 } from "@/lib/prefs";
+import { recitersOf, recordingFor, type ReciterId } from "@/lib/reciters";
 
 const THEMES: [Theme, string][] = [
   ["system", "تلقائي"],
@@ -77,6 +79,8 @@ export function SettingsMenu() {
     applySettings(next);
     writePref(SETTINGS_KEY, JSON.stringify(next));
   };
+
+  const reciters = recitersOf(settings.riwaya);
 
   const btn = "size-9 grid place-items-center rounded-lg border border-border hover:border-accent disabled:opacity-40";
 
@@ -162,6 +166,28 @@ export function SettingsMenu() {
                 onChange={(usul) => update({ usul })}
               />
             </div>
+          )}
+        </div>
+        <div>
+          <p className="text-sm font-bold mb-1">القارئ</p>
+          {reciters.length ? (
+            <>
+              <p className="text-xs text-muted mb-2">تلاوة مرتلة: اضغط على رقم الآية ثم «استماع». تحتاج إلى اتصال بالإنترنت.</p>
+              <select
+                value={recordingFor(settings.reciter, settings.riwaya)!.reciter}
+                onChange={(e) => chooseReciter(e.target.value as ReciterId)}
+                aria-label="القارئ"
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              >
+                {reciters.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <p className="text-xs text-muted">لا توجد تلاوة بهذه الرواية لأحد من قراء التطبيق. التلاوات المتاحة: حفص وورش وقالون والدوري عن أبي عمرو.</p>
           )}
         </div>
         <div>

@@ -142,7 +142,7 @@ input:focus-visible {
 .toast {
   position: fixed;
   inset-inline: 0;
-  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  bottom: calc(4.5rem + var(--bottom-bar));
   z-index: 70;
   width: fit-content;
   max-width: calc(100% - 2rem);
@@ -510,7 +510,7 @@ input:focus-visible {
 @media (max-width: 639px), (pointer: coarse) and (max-height: 500px) {
   :root.reader:not([data-view="ayahs"]) {
     /* the frame's outer height, and the lines' height inside it (less padding, border, folio) */
-    --reader-h: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 0.5rem);
+    --reader-h: calc(100dvh - env(safe-area-inset-top) - var(--bottom-bar) - 0.5rem);
     --page-h: calc(var(--reader-h) - 0.5rem - 2px - 1.5rem);
     overscroll-behavior: none;
 
@@ -571,7 +571,7 @@ input:focus-visible {
     }
 
     & main {
-      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+      padding: env(safe-area-inset-top) 0 var(--bottom-bar);
     }
     /* Portrait: the whole page on one screen. Landscape keeps the usual width and scrolls, as a
        page fitted to the height there would be too small to read. */
@@ -615,6 +615,47 @@ input:focus-visible {
   :root.reader .reader-topbar,
   :root.reader .pager-bottom {
     transition: none !important;
+  }
+}
+
+/* ---------- Recitation (<AudioPlayer>) ----------
+   Its bar is at the bottom of the screen while something plays (html[data-audio]); --bottom-bar is
+   the room it and the phone's safe area take there, so that nothing is hidden under it. */
+:root {
+  --bottom-bar: env(safe-area-inset-bottom);
+  --playing: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+:root[data-audio] {
+  --bottom-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+}
+.audio-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+:root[data-turn] .audio-bar {
+  view-transition-name: audio-bar;
+}
+:root[data-audio] {
+  & body {
+    padding-bottom: var(--bottom-bar);
+  }
+  /* Immersive reading: the page itself leaves the room (--reader-h). */
+  &.reader:not([data-view="ayahs"]) body {
+    @media (max-width: 639px), (pointer: coarse) and (max-height: 500px) {
+      padding-bottom: 0;
+    }
+  }
+  & .pager-bottom {
+    @media (max-width: 639px), (pointer: coarse) and (max-height: 500px) {
+      bottom: var(--bottom-bar) !important;
+      padding-bottom: 0.5rem !important;
+    }
   }
 }
 

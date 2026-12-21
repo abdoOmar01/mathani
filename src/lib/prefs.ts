@@ -1,5 +1,6 @@
 // Reader preferences in localStorage, readable via useSyncExternalStore and kept in sync across
 // components (same tab) and tabs.
+import { isReciter, type ReciterId } from "./reciters.ts";
 
 export const SETTINGS_KEY = "reader-settings";
 export const LAST_READ_KEY = "last-read";
@@ -58,6 +59,8 @@ export interface Settings {
   riwaya: RiwayaKey;
   /** In another riwaya, mark the words it reads differently by its usul too, not only by farsh (off: html[data-nousul]). */
   usul: boolean;
+  /** Who recites (AudioPlayer), where he recorded the riwaya read in (recordingFor). */
+  reciter: ReciterId;
 }
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
@@ -70,6 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mutashabih: false,
   riwaya: "hafs",
   usul: true,
+  reciter: "husary",
 };
 const isFont = (f: unknown): f is QuranFont => QURAN_FONTS.some((x) => x.id === f);
 export const SCALE_MIN = 0.8;
@@ -120,6 +124,7 @@ export function parseSettings(raw: string | null): Settings {
       mutashabih: s.mutashabih === true,
       riwaya: isRiwaya(s.riwaya) ? s.riwaya : "hafs",
       usul: s.usul !== false,
+      reciter: isReciter(s.reciter) ? s.reciter : "husary",
     };
   } catch {
     return DEFAULT_SETTINGS;

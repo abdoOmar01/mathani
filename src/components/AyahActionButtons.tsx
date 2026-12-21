@@ -28,21 +28,34 @@ export function BookmarkButton({ place, className }: { place: BookmarkPlace; cla
   );
 }
 
-/** Server-safe markup for the copy, share and bookmark buttons of one ayah. */
+/**
+ * Server-safe markup for the listen, copy, share and bookmark buttons of one ayah. `play` names the
+ * ayah to recite from (playKey in src/lib/reciters.ts); left out where the riwaya has no recording.
+ */
 export function AyahActionButtons({
   target,
   refLabel,
   href,
   bookmark,
+  play,
 }: {
   target: string;
   refLabel: string;
   href: string;
   bookmark?: BookmarkPlace;
+  play?: string;
 }) {
   const cls = "ayah-action rounded-full border border-border px-3 py-1 hover:border-accent hover:text-accent";
   return (
     <>
+      {play && (
+        <button type="button" data-ayah-action="play" data-play={play} className={`${cls} inline-flex items-center gap-1`}>
+          <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          استماع
+        </button>
+      )}
       <button type="button" data-ayah-action="copy" data-target={target} data-ref={refLabel} data-href={href} className={cls}>
         نسخ
       </button>

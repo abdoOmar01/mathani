@@ -32,6 +32,7 @@ import type { Surah } from "@/lib/db";
 import { markWordPopupClosed, placePopover } from "@/lib/popover";
 import { RIWAYAT } from "@/lib/prefs";
 import { arNum, ayahAnchor, ayahInfoHref, revelationLabel, surahAnchor } from "@/lib/quran-text";
+import { hasAudio, playKey } from "@/lib/reciters";
 
 const PAGES = 604;
 const META = "/data/meta.json";
@@ -198,6 +199,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
         data-n={arNum(end)}
         data-ayah-menu=""
         data-hafs={`${s}:${hafsAyah}`}
+        data-play={hasAudio(r) ? playKey(r, s, a) : undefined}
         data-name={surahName(s)}
         data-menu-label={ayahLabel}
         data-target={textId({ surah: s, ayah: a })}
@@ -271,7 +273,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
   }
 
   return (
-    <article className="space-y-3">
+    <article className="space-y-3" data-reader={r}>
       <MushafFit page={n} font={font} />
       <PageTurn prev={prev} next={next} shallow />
       <ScrollToHash key={`h${n}`} />
@@ -454,6 +456,7 @@ function AyahRow({
             refLabel={`${surahName}: ${arNum(a.ayah)}`}
             href={ayahInfoHref(a.surah, first)}
             bookmark={{ key: `${r}:${a.surah}:${a.ayah}`, label, href: riwayaHref(r, page.page, anchor) }}
+            play={hasAudio(r) ? playKey(r, a.surah, a.ayah) : undefined}
           />
         )}
         {any(1) && (
