@@ -417,13 +417,6 @@ forbidden "build-time bundle". So:
   redistribution.
 - **Attribution** to the Quran Foundation in the footer and on `/about`, with each tafsir's last sync date.
 
-Still open before a public launch: confirm the setup with the Quran Foundation (developers@quran.com), including
-the use of the mushaf line layout and the tajweed rule places from the Quran.com API (`pipeline/layout.ts`,
-`pipeline/tajweed.ts`, fetched once and cached, never committed), and the rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex). «السراج» states no
-license: the app credits the author and Shamela; the author's contact is in the book's introduction. The
-same goes for «الصحيح المسند من أسباب النزول», «البدور الزاهرة» and the عطا edition of al-Karmani's «البرهان» (their publishers) and the آل زهوي edition of «نواسخ القرآن» (Ibn
-al-Jawzi's text is in the public domain; the editor's apparatus and footnotes are not).
-
 ## Roadmap
 
 1. Reciters: listen to each ayah, with a choice of reciters.
