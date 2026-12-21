@@ -399,17 +399,6 @@ Vercel's free Hobby plan is for non-commercial use.
 GitHub Pages publishes at most 1 GB. The export is about 0.2 GB plus the tafsir data (each tafsir is stored
 once, in `/data/tafsir/`), well under the limit; the workflow still stops with an error if it is ever over.
 
-### Before a public launch
-
-- [ ] **Quran Foundation sign-off** (developers@quran.com), see the end of the next section. Wait for their
-      answer before announcing the site.
-- [ ] **Hosting plan**: Vercel Hobby is for non-commercial use only; anything commercial needs a paid plan.
-- [ ] **Refresh alerts**: keep GitHub's emails for failed runs of *Refresh Quran Foundation content* (or
-      *Deploy to GitHub Pages*) on; a run missed for a week leaves the site out of compliance.
-- [ ] **Site address**: link previews, `robots.txt` and `sitemap.xml` use `https://quran-pearl-sigma.vercel.app`.
-      On another domain set `NEXT_PUBLIC_SITE_URL` in the host's environment variables (GitHub Pages sets it
-      itself), then submit `<site>/sitemap.xml` in Google Search Console if you want it indexed.
-
 ## Quran Foundation terms: what this project does to comply
 
 The [Developer Terms](https://api-docs.quran.foundation/legal/developer-terms/) allow storing their content
@@ -428,20 +417,10 @@ forbidden "build-time bundle". So:
   redistribution.
 - **Attribution** to the Quran Foundation in the footer and on `/about`, with each tafsir's last sync date.
 
-Still open before a public launch: confirm the setup with the Quran Foundation (developers@quran.com), including
-the use of the mushaf line layout and the tajweed rule places from the Quran.com API (`pipeline/layout.ts`,
-`pipeline/tajweed.ts`, fetched once and cached, never committed), and the rights of each tafsir edition (al-Muyassar is published by the King Fahd Complex). «السراج» states no
-license: the app credits the author and Shamela; the author's contact is in the book's introduction. The
-same goes for «الصحيح المسند من أسباب النزول», «البدور الزاهرة» and the عطا edition of al-Karmani's «البرهان» (their publishers) and the آل زهوي edition of «نواسخ القرآن» (Ibn
-al-Jawzi's text is in the public domain; the editor's apparatus and footnotes are not).
-
 ## Roadmap
 
-1. More asbab al-nuzul and naskh books on the same tables: al-Wahidi, al-Suyuti's *Lubab al-Nuqul*;
-   al-Nahhas, Makki, al-Suyuti, al-Dihlawi (each position read by hand, as Ibn al-Jawzi's).
-2. i'rab / morphology (Quranic Arabic Corpus), audio, search, English UI.
-3. More mutashabihat books on the same notes table: Ibn Jama'a's «كشف المعاني», al-Iskafi's «درة التنزيل»,
-   Zakariya al-Ansari's «فتح الرحمن», and al-Sakhawi's poem.
+1. Reciters: listen to each ayah, with a choice of reciters.
+2. I'rab (إعراب) of each ayah, on the same per-ayah, source-attributed tables.
 
 ## License
 
