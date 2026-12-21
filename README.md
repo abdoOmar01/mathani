@@ -447,4 +447,4 @@ forbidden "build-time bundle". So:
 
 The app's own code is under the [MIT License](LICENSE). The content it shows is not: the Quran text
 (Tanzil, CC BY 3.0, verbatim only), the tafsirs (Quran Foundation terms, above), the HAFS font (King Fahd
-Complex), «السراج» (its author), «الصحيح المسند من أسباب النزول» and «نواسخ القرآن» (their editions) the recordings, and the mushaf layout and tajweed data keep their own terms, listed on `/about` and under Sources.
+Complex), «السراج» (its author), «الصحيح المسند من أسباب النزول» and «نواسخ القرآن» (their editions), the recordings, and the mushaf layout and tajweed data keep their own terms, listed on `/about` and under Sources.
