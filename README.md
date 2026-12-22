@@ -133,7 +133,9 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   and iPad the steps (Share → Add to Home Screen). Installed, it opens full screen without browser bars.
 - **Offline reading** (`/offline`, also in the settings menu): pages are cached as you read them (and a page turn is
   served from there when the network takes over a second to answer: `public/sw.js`); this page
-  downloads the whole mushaf with every ayah page (~80 MB), and each tafsir separately, and can remove them.
+  downloads the whole mushaf with every ayah page (~130 MB before compression), and each tafsir separately, and can remove them. A
+  download or update that was cut short goes on from the files already stored (`src/lib/offline.ts`), and keeps
+  running while other pages of the app are open.
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
 - **Bookmarks & notes** (`src/lib/saved.ts`): «حفظ» on every ayah and on each mushaf page (top bar), a note
   per ayah on its page; listed on the home page and `/bookmarks`, with export/import of a JSON backup; removing one can be undone for a few seconds. Kept
