@@ -9,6 +9,7 @@ import { GharibData } from "@/components/GharibData";
 import { MushafFit } from "@/components/MushafFit";
 import { OpeningFrame } from "@/components/OpeningFrame";
 import { PageTurn } from "@/components/PageTurn";
+import { ReaderPlace } from "@/components/ReaderPlace";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { SurahBanner } from "@/components/SurahBanner";
 import { TrackReading, TrackVisibleAyahs } from "@/components/ReadingProgress";
@@ -40,6 +41,7 @@ import {
 } from "@/lib/quran-text";
 import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
 import { mutashabihWordKeys } from "@/lib/mutashabih";
+import { playKey } from "@/lib/reciters";
 
 const PAGES = 604;
 
@@ -99,6 +101,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
   }
 
   const first = pageAyahs[0];
+  const last = pageAyahs.at(-1)!;
   const pageSurahs = [...new Set(lines.filter((l) => l.kind === "text").map((l) => l.surah))];
   const prev = page > 1 ? `/page/${page - 1}` : undefined;
   const next = page < PAGES ? `/page/${page + 1}` : undefined;
@@ -163,7 +166,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
         if (l.kind === "surah_name") {
           return (
             <div key={l.line} className="mushaf-surah-name" data-anchor={surahAnchor(l.surah)}>
-              <SurahBanner surah={s} variant="line" />
+              <SurahBanner surah={s} variant="line" play={playKey("hafs", s.id, 1)} />
             </div>
           );
         }
@@ -188,6 +191,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
       <MushafFit page={page} />
       <PageTurn prev={prev} next={next} ahead={ahead} />
       <ScrollToHash />
+      <ReaderPlace riwaya="hafs" page={page} first={[first.surah, first.ayah]} last={[last.surah, last.ayah]} />
       <TrackReading href={`/page/${page}`} label={label} />
       <GharibData data={gharibData} />
       <TrackVisibleAyahs />
@@ -241,7 +245,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
             <section key={g.surah} className="space-y-4">
               {opening && (
                 <header id={surahAnchor(s.id)} data-anchor={surahAnchor(s.id)} className="space-y-2 text-center scroll-mt-16">
-                  <SurahBanner surah={s} variant="heading" />
+                  <SurahBanner surah={s} variant="heading" play={playKey("hafs", s.id, 1)} />
                   <p className="text-sm text-muted">
                     {revelationLabel(s.revelation_type)} · آياتها {arNum(s.ayah_count)} · ترتيبها في النزول{" "}
                     {arNum(s.revelation_order)} · {s.name_translit} ({s.name_en})

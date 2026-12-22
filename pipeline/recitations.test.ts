@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RECORDINGS, opensWithBasmala, type RecitationTimes } from "../src/lib/reciters.ts";
-import { RECITATIONS_DIR, surahTimes, type Timing } from "./recitations.ts";
+import { RECITATIONS_DIR, fromQuranCom, surahTimes, type Timing } from "./recitations.ts";
 
 const entry = (ayah: number, start_time: number, end_time: number): Timing => ({ ayah, start_time, end_time });
 
@@ -22,9 +22,17 @@ test("surahTimes: refuses another count, a missing ayah and times out of order",
   assert.throws(() => surahTimes([entry(1, 50, 60), entry(2, 40, 90)], "hafs", 2, 2), /order/);
 });
 
+test("fromQuranCom: its timings as entries", () => {
+  const verse_timings = [
+    { verse_key: "112:1", timestamp_from: 0, timestamp_to: 3170 },
+    { verse_key: "112:2", timestamp_from: 3170, timestamp_to: 6020 },
+  ];
+  assert.deepEqual(surahTimes(fromQuranCom({ audio_files: [{ verse_timings }] }), "hafs", 112, 2), [0, 0, 3170, 6020]);
+});
+
 test("the committed times: 114 surahs in order, as many ayahs as the riwaya counts", () => {
   const TOTAL: Record<string, number> = { hafs: 6236, warsh: 6214, qalun: 6214, duri: 6217 };
-  for (const r of RECORDINGS.filter((x) => x.kind === "surah")) {
+  for (const r of RECORDINGS) {
     const all = JSON.parse(readFileSync(join(RECITATIONS_DIR, `${r.id}.json`), "utf8")) as RecitationTimes;
     assert.equal(all.length, 114, r.id);
     assert.equal(all.reduce((n, t) => n + t.length - 2, 0), TOTAL[r.riwaya], r.id);

@@ -510,6 +510,8 @@ input:focus-visible {
 }
 @media (max-width: 639px), (pointer: coarse) and (max-height: 500px) {
   :root.reader:not([data-view="ayahs"]) {
+    /* The recitation's bar (<AudioPlayer>) is one of the overlays: the page leaves it no room. */
+    --bottom-bar: env(safe-area-inset-bottom);
     /* the frame's outer height, and the lines' height inside it (less padding, border, folio) */
     --reader-h: calc(100dvh - env(safe-area-inset-top) - var(--bottom-bar) - 0.5rem);
     --page-h: calc(var(--reader-h) - 0.5rem - 2px - 1.5rem);
@@ -564,11 +566,28 @@ input:focus-visible {
       border-top: 1px solid var(--border);
       transform: translateY(100%);
     }
+    & .audio-bar {
+      visibility: hidden;
+      transform: translateY(100%);
+      transition:
+        transform 0.2s ease,
+        visibility 0.2s;
+    }
+    /* Above the recitation's bar, and out with it. */
+    &[data-audio] .pager-bottom {
+      bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+      padding-bottom: 0.5rem;
+      transform: translateY(calc(100% + 3.5rem + 1px + env(safe-area-inset-bottom)));
+    }
     &.chrome-shown body > header,
     &.chrome-shown .reader-topbar,
+    &.chrome-shown .audio-bar,
     &.chrome-shown .pager-bottom {
       visibility: visible;
       transform: none;
+    }
+    &.chrome-shown[data-audio] .toast {
+      bottom: calc(8rem + env(safe-area-inset-bottom));
     }
 
     & main {
@@ -614,14 +633,17 @@ input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   :root.reader body > header,
   :root.reader .reader-topbar,
+  :root.reader .audio-bar,
   :root.reader .pager-bottom {
     transition: none !important;
   }
 }
 
 /* ---------- Recitation (<AudioPlayer>) ----------
-   Its bar is at the bottom of the screen while something plays (html[data-audio]); --bottom-bar is
-   the room it and the phone's safe area take there, so that nothing is hidden under it. */
+   Its bar is at the bottom of the screen in the reader, and anywhere while something plays
+   (html[data-audio]); --bottom-bar is the room it and the phone's safe area take there, so that
+   nothing is hidden under it. On phones, in the page view, it shows and hides with the reader's other
+   bars, over the page (Immersive reader, above). */
 :root {
   --bottom-bar: env(safe-area-inset-bottom);
   --playing: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -646,16 +668,17 @@ input:focus-visible {
   & body {
     padding-bottom: var(--bottom-bar);
   }
-  /* Immersive reading: the page itself leaves the room (--reader-h). */
+  /* Immersive reading: the bar is over the page. */
   &.reader:not([data-view="ayahs"]) body {
     @media (max-width: 639px), (pointer: coarse) and (max-height: 500px) {
       padding-bottom: 0;
     }
   }
+  /* On phones the pager that stays at hand is above the bar. */
   & .pager-bottom {
-    @media (max-width: 639px), (pointer: coarse) and (max-height: 500px) {
-      bottom: var(--bottom-bar) !important;
-      padding-bottom: 0.5rem !important;
+    @media (max-width: 639px) {
+      bottom: var(--bottom-bar);
+      padding-bottom: 0.5rem;
     }
   }
 }
@@ -821,6 +844,31 @@ input:focus-visible {
 .surah-banner-heading {
   max-width: 40rem;
   margin-inline: auto;
+}
+/* The listen button in the band: as high as it, with a touch area larger than it is drawn. */
+.surah-banner {
+  position: relative;
+}
+.surah-play {
+  position: absolute;
+  left: 16.6%;
+  top: 50%;
+  width: 7%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.surah-play::after {
+  content: "";
+  position: absolute;
+  inset: -0.6rem;
+}
+.surah-play:hover {
+  background: var(--accent);
+  color: var(--surface);
 }
 .sb-band {
   fill: var(--accent-soft);

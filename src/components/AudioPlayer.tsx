@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { showToast } from "@/components/AyahActions";
 import { findAnchor } from "@/components/ScrollToHash";
-import { load, type DataMeta } from "@/lib/ayah-data";
-import { getPlayer, onPlayerError, preparePlay, reciterChanged, step, stop, subscribePlayer, toggle } from "@/lib/player";
-import { SETTINGS_KEY, parseSettings, readPref, writePref } from "@/lib/prefs";
-import { arNum, ayahAnchor } from "@/lib/quran-text";
-import { parsePlayKey, reciterName, recitersOf, type Place, type ReciterId } from "@/lib/reciters";
+import { load, riwayaHref, riwayaIndexFile, surahFile, type DataMeta, type RiwayaIndex, type SurahData } from "@/lib/ayah-data";
+import { getPlayer, onPlayerError, play, preparePlay, reciterChanged, step, stop, subscribePlayer, toggle } from "@/lib/player";
+import { SETTINGS_KEY, parseSettings, readPref, subscribePrefs, writePref } from "@/lib/prefs";
+import { arNum, ayahHref } from "@/lib/quran-text";
+import { getReaderPage, pageHolds, placeAnchor, shownAt, subscribeReaderPage } from "@/lib/reader-page";
+import { comparePlaces, parsePlayKey, reciterName, recitersOf, recordingFor, type Place, type ReciterId } from "@/lib/reciters";
 
 /** Saves the chosen reciter; what is playing goes on in the new voice. */
 export function chooseReciter(reciter: ReciterId) {
@@ -22,23 +24,10 @@ function onScreen(el: HTMLElement | undefined) {
   return bottom > 56 && top < innerHeight - 56;
 }
 
-/**
- * Keeps the reader's page with the recitation: from ayah `from` to `to`, turns the page when this one
- * holds the first and not the second, or scrolls to it. A reader who has gone elsewhere (another
- * page, or scrolled away from the ayah that was being recited) is left there.
- */
-function follow(from: Place, to: Place) {
-  const page = document.querySelector<HTMLElement>(`[data-reader="${to.riwaya}"]`);
-  if (!page || !from.ayah || !to.ayah) return;
-  const has = (p: Place) => !!page.querySelector(`[data-anchor="${ayahAnchor(p.surah, p.ayah)}"]`);
-  if (!has(from)) return;
-  if (!has(to)) {
-    // The pager's link: PageTurn takes the click and animates the turn.
-    page.querySelector<HTMLElement>(`a[rel="${to.ayah > from.ayah ? "next" : "prev"}"]`)?.click();
-    return;
-  }
-  const el = findAnchor(ayahAnchor(to.surah, to.ayah));
-  if (!el || !onScreen(findAnchor(ayahAnchor(from.surah, from.ayah)))) return;
+/** Scrolls to an ayah of the page on screen, unless all of it can be seen. */
+function reveal(place: Place) {
+  const el = findAnchor(placeAnchor(place));
+  if (!el) return;
   const { top, bottom } = el.getBoundingClientRect();
   if (top >= 56 && bottom <= innerHeight - 72) return;
   const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -46,18 +35,94 @@ function follow(from: Place, to: Place) {
   el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: bottom - top > innerHeight * 0.6 ? "start" : "center" });
 }
 
+/** The page of an ayah in its riwaya's mushaf, as a link to the ayah there. */
+async function hrefOf(place: Place): Promise<string | null> {
+  const { riwaya, surah, ayah } = shownAt(place);
+  if (riwaya === "hafs") {
+    const data = await load<SurahData>(surahFile(surah));
+    return data.ok ? ayahHref(surah, ayah, data.data.ayahs[ayah - 1].page) : null;
+  }
+  const [meta, index] = await Promise.all([load<DataMeta>("/data/meta.json"), load<RiwayaIndex>(riwayaIndexFile(riwaya))]);
+  if (!meta.ok || !index.ok) return null;
+  // The index goes by Hafs ayah: the last one of the surah that begins in this ayah, or before it.
+  const start = meta.data.surahs.slice(0, surah - 1).reduce((n, s) => n + s.ayahs, 0);
+  let i = start;
+  while (i + 1 < start + meta.data.surahs[surah - 1].ayahs && index.data.ayahs[i + 1] <= ayah) i++;
+  return riwayaHref(riwaya, index.data.pages[i], placeAnchor(place));
+}
+
+/**
+ * Keeps the reader's page with the recitation: as it goes on to an ayah of another page, the page turns
+ * to it; within the page, it scrolls. A reader who has gone elsewhere (another page, or scrolled away
+ * from the ayah that was being recited) is left there. While the app is out of sight (the phone locked)
+ * nothing turns: the page being recited opens as the reader comes back.
+ */
+function useFollow(place: Place | undefined) {
+  const router = useRouter();
+  const { riwaya, surah, ayah } = place ?? {};
+  const was = useRef<Place | null>(null);
+  /** The page a turn was asked for from, and when: until it is gone, the reader is still following. */
+  const turning = useRef<{ page: number; at: number } | null>(null);
+  /** Whether the page on screen was the one being recited when the app went out of sight. */
+  const followed = useRef(false);
+
+  useEffect(() => {
+    const from = was.current;
+    const to = riwaya !== undefined ? { riwaya, surah: surah!, ayah: ayah! } : null;
+    was.current = to;
+    const page = getReaderPage();
+    if (!from || !to || !page || from.riwaya !== to.riwaya || document.visibilityState !== "visible") return;
+    const turn = turning.current?.page === page.page ? turning.current : null;
+    if (!turn && !pageHolds(page, from)) return;
+    if (pageHolds(page, to)) {
+      turning.current = null;
+      if (onScreen(findAnchor(placeAnchor(from)))) reveal(to);
+    } else if (turn) {
+      // Still not here: that turn was lost, or the recitation is further on by now.
+      if (Date.now() - turn.at < 5000) return;
+      turn.at = Date.now();
+      void hrefOf(to).then((href) => href && getReaderPage() === page && router.push(href));
+    } else {
+      turning.current = { page: page.page, at: Date.now() };
+      // The pager's link: PageTurn takes the click and animates the turn.
+      const rel = comparePlaces(to, from) > 0 ? "next" : "prev";
+      document.querySelector<HTMLElement>(`[data-reader="${to.riwaya}"] a[rel="${rel}"]`)?.click();
+    }
+  }, [riwaya, surah, ayah, router]);
+
+  useEffect(() => {
+    const onVisibility = async () => {
+      const page = getReaderPage();
+      const now = getPlayer()?.place;
+      if (document.visibilityState !== "visible") {
+        followed.current = !!page && !!now && pageHolds(page, now);
+        return;
+      }
+      if (!followed.current || !page || !now) return;
+      followed.current = false;
+      if (pageHolds(page, now)) return reveal(now);
+      const href = await hrefOf(now);
+      if (href && getReaderPage() === page) router.push(href);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [router]);
+}
+
 const ICON = "size-10 grid shrink-0 place-items-center rounded-full hover:bg-accent-soft disabled:opacity-40";
 
 /**
- * The recitation's bar, at the bottom of every page while something is playing (src/lib/player.ts):
- * the ayah, the ayahs before and after, pause, the reciter, and close. It also marks the ayah in the
- * reader, turns the pages with it, and puts it on the phone's lock screen (Media Session).
+ * The recitation's bar, at the bottom of the reader's pages, and of every page while something plays
+ * (src/lib/player.ts). Its button plays the page on screen from its top, surah after surah, or goes on
+ * with an ayah of that page that was paused. Then it shows the ayah, the ayahs before and after, the
+ * reciter, and close. It also marks the ayah in the reader and turns the pages with it. On phones, in the
+ * page view, it comes and goes with the reader's other bars (ReaderChrome, globals.css).
  */
 export function AudioPlayer() {
   const player = useSyncExternalStore(subscribePlayer, getPlayer, () => null);
-  const [surahs, setSurahs] = useState<DataMeta["surahs"] | null>(null);
-  const open = !!player;
-  const { riwaya, surah, ayah } = player?.place ?? {};
+  const page = useSyncExternalStore(subscribeReaderPage, getReaderPage, () => null);
+  const settings = parseSettings(useSyncExternalStore(subscribePrefs, () => readPref(SETTINGS_KEY), () => null));
+  useFollow(player?.place);
 
   useEffect(() => {
     onPlayerError(() => showToast("تعذّر تشغيل التلاوة. تحقّق من الاتصال ثم أعد المحاولة."));
@@ -70,9 +135,12 @@ export function AudioPlayer() {
     return () => document.removeEventListener("pointerdown", onDown);
   }, []);
 
-  useEffect(() => {
-    if (open) load<DataMeta>("/data/meta.json").then((m) => m.ok && setSurahs(m.data.surahs));
-  }, [open]);
+  // The page to play from its top. Not a Hafs page about to give way to another riwaya's (RiwayaRedirect).
+  const top = page && (page.first.riwaya !== "hafs" || settings.riwaya === "hafs") && recordingFor(settings.reciter, page.first.riwaya) ? page : null;
+  const paused = player?.status === "paused";
+  /** What the bar is about: the ayah being recited, unless it is paused and the reader is at another page. */
+  const now = player && !(paused && top && !pageHolds(top, player.place)) ? player : null;
+  const open = !!player || !!top;
 
   // Room for the bar (--bottom-bar in globals.css).
   useLayoutEffect(() => {
@@ -83,75 +151,56 @@ export function AudioPlayer() {
     };
   }, [open]);
 
-  const was = useRef<Place | null>(null);
-  useEffect(() => {
-    const before = was.current;
-    const now = riwaya !== undefined ? { riwaya, surah: surah!, ayah: ayah! } : null;
-    was.current = now;
-    if (now && before && before.riwaya === now.riwaya && before.surah === now.surah && before.ayah !== now.ayah) follow(before, now);
-  }, [riwaya, surah, ayah]);
-
-  const name = surah !== undefined ? surahs?.[surah - 1]?.name : undefined;
-  const title = !surah ? "" : `${name ? `سورة ${name}` : ""} · ${ayah ? `الآية ${arNum(ayah)}` : "البسملة"}`;
-  const reciter = player?.recording.reciter;
-  const status = player?.status;
-
-  useEffect(() => {
-    if (!("mediaSession" in navigator)) return;
-    const media = navigator.mediaSession;
-    if (!reciter) {
-      media.metadata = null;
-      media.playbackState = "none";
-      return;
-    }
-    media.metadata = new MediaMetadata({ title, artist: reciterName(reciter), album: "مثاني" });
-    media.playbackState = status === "paused" ? "paused" : "playing";
-  }, [title, reciter, status]);
-
-  useEffect(() => {
-    if (!open || !("mediaSession" in navigator)) return;
-    const media = navigator.mediaSession;
-    const actions: [MediaSessionAction, () => void][] = [
-      ["play", toggle],
-      ["pause", toggle],
-      ["previoustrack", () => step(-1)],
-      ["nexttrack", () => step(1)],
-    ];
-    for (const [action, fn] of actions) media.setActionHandler(action, fn);
-    return () => {
-      for (const [action] of actions) media.setActionHandler(action, null);
-    };
-  }, [open]);
-
-  if (!player || !reciter) return null;
-  const { place, count } = player;
-  const reciters = recitersOf(place.riwaya);
-  const paused = status === "paused";
+  const riwaya = now?.place.riwaya ?? top?.first.riwaya;
+  if (!riwaya) return null;
+  const reciters = recitersOf(riwaya);
+  const reciter = (now?.recording ?? recordingFor(settings.reciter, riwaya)!).reciter;
+  const playing = !!now && !paused;
+  const label = playing ? "إيقاف مؤقت" : now ? "متابعة التلاوة" : "استماع من أول الصفحة";
+  const onPlay = () => {
+    if (now) return toggle();
+    void play(top!.first);
+    reveal(top!.first);
+  };
   return (
     <section className="audio-bar" aria-label="التلاوة">
       {/* The ayah being recited, in the reader's page (its lines, or its row): marked by its anchor, so
           the mark is right on every page as it turns. */}
-      {place.ayah > 0 && (
-        <style>{`[data-reader="${place.riwaya}"] [data-anchor="${ayahAnchor(place.surah, place.ayah)}"]{background-color:var(--playing);border-radius:.375rem}`}</style>
+      {player && player.place.ayah > 0 && (
+        <style>{`[data-reader="${player.place.riwaya}"] [data-anchor="${placeAnchor(player.place)}"]{background-color:var(--playing);border-radius:.375rem}`}</style>
       )}
       <div className="mx-auto flex h-14 max-w-4xl items-center gap-1 px-2 sm:gap-2 sm:px-4">
-        <button type="button" className={ICON} onClick={() => step(-1)} disabled={!count} aria-label="الآية السابقة" title="الآية السابقة">
-          <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
-            <path d="M6 5v14l10-7zM17 5h2v14h-2z" />
+        {now && (
+          <button type="button" className={ICON} onClick={() => step(-1)} disabled={!now.before} aria-label="الآية السابقة" title="الآية السابقة">
+            <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
+              <path d="M6 5v14l10-7zM17 5h2v14h-2z" />
+            </svg>
+          </button>
+        )}
+        <button
+          type="button"
+          className={`${ICON} bg-accent text-surface hover:bg-accent`}
+          onPointerDown={() => preparePlay(riwaya)}
+          onClick={onPlay}
+          aria-label={label}
+          title={label}
+          data-status={now?.status ?? "idle"}
+        >
+          <svg viewBox="0 0 24 24" className={`size-5 ${now?.status === "loading" ? "animate-pulse motion-reduce:animate-none" : ""}`} fill="currentColor" aria-hidden>
+            {playing ? <path d="M7 5h4v14H7zM13 5h4v14h-4z" /> : <path d="M8 5v14l11-7z" />}
           </svg>
         </button>
-        <button type="button" className={`${ICON} bg-accent text-surface hover:bg-accent`} onClick={toggle} aria-label={paused ? "تشغيل" : "إيقاف مؤقت"} title={paused ? "تشغيل" : "إيقاف مؤقت"} data-status={status}>
-          <svg viewBox="0 0 24 24" className={`size-5 ${status === "loading" ? "animate-pulse motion-reduce:animate-none" : ""}`} fill="currentColor" aria-hidden>
-            {paused ? <path d="M8 5v14l11-7z" /> : <path d="M7 5h4v14H7zM13 5h4v14h-4z" />}
-          </svg>
-        </button>
-        <button type="button" className={ICON} onClick={() => step(1)} disabled={!count || place.ayah >= count} aria-label="الآية التالية" title="الآية التالية">
-          <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
-            <path d="M18 5v14L8 12zM5 5h2v14H5z" />
-          </svg>
-        </button>
+        {now && (
+          <button type="button" className={ICON} onClick={() => step(1)} disabled={!now.after} aria-label="الآية التالية" title="الآية التالية">
+            <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
+              <path d="M18 5v14L8 12zM5 5h2v14H5z" />
+            </svg>
+          </button>
+        )}
         <div className="min-w-0 flex-1 text-sm">
-          <p className="truncate font-bold" data-now={`${place.riwaya}:${place.surah}:${place.ayah}`}>{title}</p>
+          <p className="truncate font-bold" data-now={now ? `${now.place.riwaya}:${now.place.surah}:${now.place.ayah}` : undefined}>
+            {now ? now.title : `استماع من أول الصفحة ${arNum(top!.page)}`}
+          </p>
           {reciters.length > 1 ? (
             <select
               value={reciter}
@@ -169,11 +218,13 @@ export function AudioPlayer() {
             <p className="truncate text-xs text-muted">{reciterName(reciter)}</p>
           )}
         </div>
-        <button type="button" className={ICON} onClick={stop} aria-label="إغلاق التلاوة" title="إغلاق">
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
-        </button>
+        {player && (
+          <button type="button" className={ICON} onClick={stop} aria-label="إنهاء التلاوة" title="إنهاء التلاوة">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        )}
       </div>
     </section>
   );

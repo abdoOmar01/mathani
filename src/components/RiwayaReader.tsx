@@ -11,6 +11,7 @@ import { OpeningFrame } from "@/components/OpeningFrame";
 import { PageTurn, onReturn } from "@/components/PageTurn";
 import { TrackReading, TrackVisibleAyahs } from "@/components/ReadingProgress";
 import { RiwayaSwitch } from "@/components/RiwayaRedirect";
+import { ReaderPlace } from "@/components/ReaderPlace";
 import { ScrollToHash } from "@/components/ScrollToHash";
 import { SurahBanner } from "@/components/SurahBanner";
 import { ViewToggle } from "@/components/ViewToggle";
@@ -172,6 +173,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
   const pageSurahs = [...new Set(words.map((w) => w[1]))];
   const label = `${short} · الصفحة ${arNum(n)} · سورة ${surahName(pageSurahs[0])}`;
   const font = `riwaya:${r}`;
+  const playSurah = (s: number) => (hasAudio(r) ? playKey(r, s, 1) : undefined);
 
   // A page turn only changes the URL (PageTurn's `shallow`): open the new page from its top, as a
   // navigation would, unless the URL names a place on it (ScrollToHash).
@@ -246,7 +248,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
         if (l[0] === "name") {
           return (
             <div key={li} className="mushaf-surah-name" data-anchor={surahAnchor(l[1])}>
-              <SurahBanner surah={bannerSurah(meta, nav, l[1])} variant="line" />
+              <SurahBanner surah={bannerSurah(meta, nav, l[1])} variant="line" play={playSurah(l[1])} />
             </div>
           );
         }
@@ -282,6 +284,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
       <MushafFit page={n} font={font} />
       <PageTurn prev={prev} next={next} shallow />
       <ScrollToHash key={`h${n}`} />
+      <ReaderPlace riwaya={r} page={n} first={[words[0][1], words[0][2]]} last={[words.at(-1)![1], words.at(-1)![2]]} />
       <TrackReading href={riwayaHref(r, n)} label={label} />
       <GharibData key={`g${r}${n}`} data={page.gharib} />
       <TrackVisibleAyahs key={`v${r}${n}`} />
@@ -338,7 +341,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
             <section key={g.surah} className="space-y-4">
               {opening && (
                 <header id={surahAnchor(g.surah)} data-anchor={surahAnchor(g.surah)} className="space-y-2 text-center scroll-mt-16">
-                  <SurahBanner surah={bannerSurah(meta, nav, g.surah)} variant="heading" />
+                  <SurahBanner surah={bannerSurah(meta, nav, g.surah)} variant="heading" play={playSurah(g.surah)} />
                   <p className="text-sm text-muted">
                     {revelationLabel(s.meccan ? "Meccan" : "Medinan")} · آياتها {arNum(nav.ayahs[g.surah - 1])} برواية {short}
                   </p>

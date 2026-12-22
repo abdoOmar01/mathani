@@ -1,14 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RIWAYAT, parseSettings } from "./prefs.ts";
-import { RECITERS, RECORDINGS, ayahAt, ayahUrl, hasAudio, opensWithBasmala, parsePlayKey, playKey, recitersOf, recordingFor, surahUrl } from "./reciters.ts";
+import { RECITERS, RECORDINGS, ayahAt, basmalaUrl, comparePlaces, hasAudio, openingOf, opensWithBasmala, parsePlayKey, placeBeside, playKey, recitersOf, recordingFor, surahUrl, type Place, type RecitationTimes } from "./reciters.ts";
 
-test("recordings: known reciters and riwayat, one of each at most, a timing number where needed", () => {
+test("recordings: known reciters and riwayat, one of each at most", () => {
   for (const r of RECORDINGS) {
     assert.ok(RECITERS.some((x) => x.id === r.reciter), r.id);
     assert.ok(RIWAYAT.some((x) => x.id === r.riwaya), r.id);
     assert.equal(r.id, `${r.reciter}-${r.riwaya}`);
-    assert.equal(r.kind === "surah", r.read !== undefined, r.id);
   }
   assert.equal(new Set(RECORDINGS.map((r) => r.id)).size, RECORDINGS.length);
   assert.equal(recitersOf("hafs").length, RECITERS.length); // every reciter in Hafs
@@ -27,7 +26,44 @@ test("recordingFor: the chosen reciter, or who recorded the riwaya, or none", ()
 
 test("file addresses", () => {
   assert.equal(surahUrl(recordingFor("husary", "hafs")!, 2), "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/002.mp3");
-  assert.equal(ayahUrl(recordingFor("abdulbasit", "hafs")!, 2, 0), "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/002000.mp3");
+  const abdulbasit = recordingFor("abdulbasit", "hafs")!;
+  assert.equal(surahUrl(abdulbasit, 2), "https://download.quranicaudio.com/qdc/abdul_baset/murattal/2.mp3");
+  assert.equal(basmalaUrl(abdulbasit, 2), "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/002000.mp3");
+});
+
+// Every surah of two ayahs, but for its opening: a basmala of its own time, or (al-Baqara) in the first ayah's.
+const TIMES: RecitationTimes = Array.from({ length: 114 }, (_, i) => (i === 1 ? [0, 0, 9000, 20000] : [0, 5000, 9000, 20000]));
+const at = (surah: number, ayah: number, riwaya = "hafs"): Place => ({ riwaya, surah, ayah });
+
+test("openingOf: the basmala where it can be started from", () => {
+  const husary = recordingFor("husary", "hafs")!;
+  assert.equal(openingOf(husary, TIMES, 3), 0);
+  assert.equal(openingOf(husary, TIMES, 1), 1);
+  assert.equal(openingOf(husary, TIMES, 9), 1);
+  assert.equal(openingOf(husary, TIMES, 2), 1); // starts with the first ayah's time
+  assert.equal(openingOf(recordingFor("abdulbasit", "hafs")!, TIMES, 2), 0); // in a file of its own
+  assert.equal(openingOf(recordingFor("husary", "warsh")!, TIMES, 1), 0);
+});
+
+test("placeBeside: from surah to surah, and nothing past the mushaf's ends", () => {
+  const husary = recordingFor("husary", "hafs")!;
+  const beside = (p: Place, by: 1 | -1) => placeBeside(husary, TIMES, p, by);
+  assert.deepEqual(beside(at(3, 1), 1), at(3, 2));
+  assert.deepEqual(beside(at(3, 2), 1), at(4, 0));
+  assert.deepEqual(beside(at(4, 0), 1), at(4, 1));
+  assert.deepEqual(beside(at(8, 2), 1), at(9, 1)); // no basmala before al-Tawba
+  assert.deepEqual(beside(at(1, 2), 1), at(2, 1));
+  assert.equal(beside(at(114, 2), 1), null);
+  assert.deepEqual(beside(at(4, 1), -1), at(4, 0));
+  assert.deepEqual(beside(at(4, 0), -1), at(3, 2));
+  assert.deepEqual(beside(at(2, 1), -1), at(1, 2)); // not to a basmala that is the first ayah again
+  assert.equal(beside(at(1, 1), -1), null);
+});
+
+test("comparePlaces: the order of the mushaf", () => {
+  assert.ok(comparePlaces(at(2, 5), at(3, 1)) < 0);
+  assert.ok(comparePlaces(at(3, 2), at(3, 1)) > 0);
+  assert.equal(comparePlaces(at(3, 2), at(3, 2)), 0);
 });
 
 test("opensWithBasmala: not al-Tawba, nor al-Fatiha where it is the first ayah", () => {
