@@ -5,19 +5,26 @@
 // It is made to go on with the phone locked, where the browser stops a page that falls silent and may
 // refuse to start one:
 // - it recites on from surah to surah, giving the same element its next file in the very event that ends
-//   the one before (handOver), with nothing to wait for: the times of every surah are loaded already;
+//   the one before (ayahEnded), with nothing to wait for: the times of every surah are loaded already;
 // - a short next file is downloaded ahead, so that not even the network is waited for (fetchAhead);
 // - a file that fails or stalls is loaded again where it stopped, several times, before giving up
 //   (recover);
+// - repeating, and stopping by the sleep timer, happen at an ayah's end, by the element's own time (follow):
+//   no timer of the page's own decides them, which a phone would put off;
 // - the lock screen's buttons (Media Session) work from here, not from a component.
 import { load, peek, type DataMeta } from "./ayah-data.ts";
-import { SETTINGS_KEY, parseSettings, readPref } from "./prefs.ts";
+import { SETTINGS_KEY, parseSettings, readPref, subscribePrefs } from "./prefs.ts";
 import { arNum } from "./quran-text.ts";
 import {
+  FIRST_TIME,
   ayahAt,
+  ayahCount,
   basmalaUrl,
+  inRepeat,
   openingOf,
+  placeAfter,
   placeBeside,
+  repeatStart,
   recitationFile,
   reciterName,
   recordingFor,
@@ -27,6 +34,8 @@ import {
   type Place,
   type RecitationTimes,
   type Recording,
+  type Repeat,
+  type RepeatCount,
   type WordTimes,
 } from "./reciters.ts";
 
@@ -42,9 +51,21 @@ export interface PlayerState {
   status: "loading" | "playing" | "paused";
 }
 
+/** How it recites (<PlayOptions>), until it is stopped. */
+export interface PlayerOptions {
+  /** The ayahs recited over and over, and which time it is. */
+  repeat: Repeat | null;
+  count: RepeatCount;
+  /** The sleep timer: it stops at the end of the ayah being recited at that time (Date.now()), or at the surah's end. */
+  sleep: number | "surah" | null;
+}
+const PLAIN: PlayerOptions = { repeat: null, count: FIRST_TIME, sleep: null };
+
 let state: PlayerState | null = null;
+let options = PLAIN;
 const listeners = new Set<() => void>();
 export const getPlayer = () => state;
+export const getPlayerOptions = () => options;
 export function subscribePlayer(fn: () => void) {
   listeners.add(fn);
   return () => void listeners.delete(fn);
@@ -52,6 +73,10 @@ export function subscribePlayer(fn: () => void) {
 function set(next: PlayerState | null) {
   state = next;
   showOnLockScreen();
+  listeners.forEach((fn) => fn());
+}
+function setOptions(patch: Partial<PlayerOptions>) {
+  options = { ...options, ...patch };
   listeners.forEach((fn) => fn());
 }
 
@@ -62,7 +87,8 @@ export function onPlayerError(fn: () => void) {
 }
 
 const META = "/data/meta.json";
-const chosenReciter = () => parseSettings(readPref(SETTINGS_KEY)).reciter;
+const settings = () => parseSettings(readPref(SETTINGS_KEY));
+const chosenReciter = () => settings().reciter;
 
 let audio: HTMLAudioElement | null = null;
 /** The recording's times, once loaded: what is needed to move from place to place. */
@@ -75,6 +101,8 @@ let seekTo: number | null = null;
 let session = 0;
 /** Whether the reader wants it playing: what tells a stall, to recover from, from a pause. */
 let wanted = false;
+/** Stopped by itself, at an ayah it has still to be moved to (rest). */
+let resting = false;
 
 const titleOf = ({ surah, ayah }: Place) => {
   const name = peek<DataMeta>(META)?.surahs[surah - 1]?.name;
@@ -130,14 +158,23 @@ function element() {
     if (!state || !times || !wanted) return;
     // The connection cut short, not the file's end: it is in its last ayah then.
     if (!inOwnFile(state.recording, state.place) && state.place.ayah < times[state.place.surah - 1].length - 2) recover();
-    else handOver();
+    else ayahEnded();
   });
   a.addEventListener("error", () => {
     if (state && a.getAttribute("src")) recover();
   });
+  // The speed chosen, now and as it changes; a new file starts at the default one.
+  const setSpeed = () => {
+    a.defaultPlaybackRate = a.playbackRate = settings().speed;
+  };
+  setSpeed();
+  subscribePrefs(setSpeed);
   audio = a;
   return a;
 }
+
+/** The next look at whether an ayah has ended, when that is near: "timeupdate" comes four times a second at best. */
+let look: ReturnType<typeof setTimeout> | undefined;
 
 /** Where the recitation has got to: the ayah, the surah's end. */
 function follow() {
@@ -145,14 +182,52 @@ function follow() {
   if (!state || !times || seekTo !== null || a.paused) return;
   moved(a.currentTime);
   if (inOwnFile(state.recording, state.place)) return;
-  const { place, recording } = state;
-  const t = times[place.surah - 1];
+  const t = times[state.place.surah - 1];
   const ms = a.currentTime * 1000;
-  if (ms >= t.at(-1)!) return handOver(); // the surah's end (some files have more after it)
-  // A seek that landed just before its ayah is at that ayah.
-  const ayah = ms < t[place.ayah] && t[place.ayah] - ms < 500 ? place.ayah : ayahAt(t, ms);
-  if (ayah !== place.ayah) set(at({ ...place, ayah }, recording, state.status));
+  // At the surah's end too: some files have more after it.
+  while (ms >= t[state.place.ayah + 1]) if (!ayahEnded()) return;
+  const { place, recording, status } = state;
+  // A seek that landed well before its ayah: what is heard. Not while repeating, which would count from there.
+  if (!options.repeat && t[place.ayah] - ms >= 500) set(at({ ...place, ayah: ayahAt(t, ms) }, recording, status));
+  const left = t[place.ayah + 1] - ms;
+  clearTimeout(look);
+  if (left < 1000) look = setTimeout(follow, left / a.playbackRate);
   if (t.at(-1)! - ms < AHEAD_MS) fetchAhead();
+}
+
+/**
+ * The ayah (or basmala) at `state` has been recited: on to what comes after it. Returns whether that is
+ * simply the ayah after it in the file, which is playing on.
+ */
+function ayahEnded(): boolean {
+  if (!state || !times) return false;
+  const { recording, place, status } = state;
+  const { repeat, sleep } = options;
+  const next = placeAfter(recording, times, place, repeat, options.count);
+  if (next.count.said !== options.count.said || next.count.round !== options.count.round) setOptions({ count: next.count });
+  const surahEnded = place.ayah === ayahCount(times, place.surah) && next.count.said === 1;
+  const asleep = sleep === "surah" ? surahEnded : sleep !== null && Date.now() >= sleep;
+  // Repeated as often as asked, it waits at the first ayah, to be started again.
+  const to = next.place ?? (repeat && repeatStart(recording, times, repeat));
+  if (!to) stop();
+  else if (asleep || !next.place) {
+    if (asleep) setOptions({ sleep: null });
+    rest(to);
+  } else if (to.surah === place.surah && to.ayah === place.ayah + 1 && !inOwnFile(recording, place)) {
+    set(at(to, recording, status));
+    return true;
+  } else goTo(to);
+  return false;
+}
+
+/** Stops by itself, to go on from a place when asked. */
+function rest(place: Place) {
+  if (!state) return;
+  wanted = false;
+  resting = true;
+  clearRetry();
+  element().pause();
+  set(at(place, state.recording, "paused"));
 }
 
 function start() {
@@ -192,7 +267,9 @@ function goTo(place: Place) {
   if (!state || !times) return;
   const { recording } = state;
   clearRetry();
+  clearTimeout(look);
   broken = false;
+  resting = false;
   const url = fileOf(recording, place);
   const seconds = inOwnFile(recording, place) ? 0 : times[place.surah - 1][place.ayah] / 1000;
   const a = element();
@@ -204,14 +281,6 @@ function goTo(place: Place) {
   // Going on in the same status: a pause between two surahs is not worth showing.
   set(at(place, recording, a.paused ? "loading" : state.status));
   start();
-}
-
-/** At the end of a file: on to the next, or done after the last surah. */
-function handOver() {
-  if (!state || !times) return;
-  const next = placeBeside(state.recording, times, state.place, 1);
-  if (next) goTo(next);
-  else stop();
 }
 
 // ---------- the next file, ahead ----------
@@ -234,8 +303,9 @@ function dropCopy(url: string) {
 function fetchAhead() {
   if (!state || !times) return;
   const { recording: r, place } = state;
-  const next = placeBeside(r, times, { ...place, ayah: times[place.surah - 1].length - 2 }, 1);
-  if (!next) return;
+  const next = placeBeside(r, times, { ...place, ayah: ayahCount(times, place.surah) }, 1);
+  // Nor when the ayahs repeated end in this surah.
+  if (!next || (options.repeat && !inRepeat(options.repeat, next))) return;
   const urls = [...new Set([fileOf(r, next), surahUrl(r, next.surah)])];
   for (const url of copies.keys()) if (url !== file && !urls.includes(url)) dropCopy(url);
   for (const url of urls) {
@@ -364,7 +434,7 @@ function tick() {
   frame = requestAnimationFrame(tick);
   follow();
   let at: RecitedWord | null = null;
-  if (state && state.recording.words && state.place.ayah && audio && seekTo === null) {
+  if (state && state.recording.words && state.place.ayah && audio && seekTo === null && !resting) {
     const { place, recording } = state;
     const path = wordsFile(recording.id, place.surah);
     const words = peek<WordTimes>(path);
@@ -423,6 +493,7 @@ export function preparePlay(riwaya: string) {
 export async function play(place: Place) {
   const recording = recordingFor(chosenReciter(), place.riwaya);
   if (!recording) return;
+  setOptions({ repeat: options.repeat && inRepeat(options.repeat, place) ? options.repeat : null, count: FIRST_TIME });
   const id = ++session;
   if (!audio) {
     window.addEventListener("online", retryNow);
@@ -434,6 +505,7 @@ export async function play(place: Place) {
   heard = false;
   broken = false;
   attempts = 0;
+  resting = false;
   const path = recitationFile(recording.id);
   times = peek<RecitationTimes>(path) ?? null;
   set(at(place, recording, "loading"));
@@ -455,7 +527,9 @@ export function resume() {
   if (!state || wanted) return;
   if (!times) return void play(state.place); // what it needs had not loaded
   attempts = 0;
-  if (!file) goTo(state.place); // another reciter since
+  // A sleep timer that ran out in a pause is done with.
+  if (typeof options.sleep === "number" && Date.now() >= options.sleep) setOptions({ sleep: null });
+  if (!file || resting) goTo(state.place); // another reciter since, or stopped by itself
   else if (broken || element().error) reload();
   else start();
 }
@@ -477,12 +551,35 @@ export function toggle() {
 export function step(by: 1 | -1) {
   if (!state || !times) return;
   const to = placeBeside(state.recording, times, state.place, by);
-  if (to) goTo(to);
+  if (!to) return;
+  const { repeat, count } = options;
+  // Out of the ayahs repeated, they are no more.
+  if (repeat) setOptions(inRepeat(repeat, to) ? { count: { ...count, said: 1 } } : { repeat: null, count: FIRST_TIME });
+  goTo(to);
+}
+
+/** Recites ayahs over and over, from the first of them. */
+export function playRepeat(repeat: Repeat) {
+  setOptions({ repeat, count: FIRST_TIME });
+  void play(repeat.from);
+}
+
+/** Changes how often, as it goes on; or, with null, recites on past the ayahs repeated. */
+export function changeRepeat(times: Pick<Repeat, "each" | "rounds"> | null) {
+  const { repeat } = options;
+  if (repeat) setOptions(times ? { repeat: { ...repeat, ...times } } : { repeat: null, count: FIRST_TIME });
+}
+
+/** Sets the sleep timer: in some minutes, at the surah's end, or never. */
+export function sleepAfter(when: number | "surah" | null) {
+  setOptions({ sleep: typeof when === "number" ? Date.now() + when * 60_000 : when });
 }
 
 export function stop() {
   session++;
-  wanted = false;
+  wanted = resting = false;
+  options = PLAIN;
+  clearTimeout(look);
   clearRetry();
   seekTo = null;
   file = "";

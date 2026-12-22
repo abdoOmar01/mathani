@@ -134,6 +134,50 @@ export function placeBeside(r: Recording, all: RecitationTimes, { riwaya, surah,
 /** Which of two places comes first in the mushaf: negative when `a` does. */
 export const comparePlaces = (a: Place, b: Place) => a.surah - b.surah || a.ayah - b.ayah;
 
+// ---------- repeating ----------
+
+/** Ayahs recited over and over, to memorize them: each `each` times, and all of them `rounds` times (or Infinity). */
+export interface Repeat {
+  from: Place;
+  to: Place;
+  each: number;
+  rounds: number;
+}
+/** Which time it is: of the ayah, and of the whole range (from 1). */
+export interface RepeatCount {
+  said: number;
+  round: number;
+}
+export const FIRST_TIME: RepeatCount = { said: 1, round: 1 };
+
+export const inRepeat = ({ from, to }: Repeat, place: Place) => {
+  const at = { ...place, ayah: place.ayah || 1 }; // a basmala goes with its surah's first ayah
+  return place.riwaya === from.riwaya && comparePlaces(at, from) >= 0 && comparePlaces(at, to) <= 0;
+};
+
+/** Where a round starts: with the surah's basmala when it is recited from its first ayah on, but not for that ayah alone. */
+export const repeatStart = (r: Recording, all: RecitationTimes, { from, to }: Repeat): Place =>
+  from.ayah === 1 && comparePlaces(from, to) ? { ...from, ayah: openingOf(r, all, from.surah) } : from;
+
+/**
+ * What is recited once a place has been, and which time that is: the next ayah, the same one again, or the
+ * range's first. Null at the end of the last round, or of the mushaf.
+ */
+export function placeAfter(
+  r: Recording,
+  all: RecitationTimes,
+  place: Place,
+  repeat: Repeat | null,
+  count: RepeatCount,
+): { place: Place | null; count: RepeatCount } {
+  if (!repeat) return { place: placeBeside(r, all, place, 1), count: FIRST_TIME };
+  if (place.ayah && count.said < repeat.each) return { place, count: { ...count, said: count.said + 1 } };
+  const { round } = count;
+  if (comparePlaces(place, repeat.to) < 0) return { place: placeBeside(r, all, place, 1), count: { said: 1, round } };
+  if (round >= repeat.rounds) return { place: null, count: FIRST_TIME };
+  return { place: repeatStart(r, all, repeat), count: { said: 1, round: round + 1 } };
+}
+
 // ---------- the words ----------
 
 /**

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { repeatAyahs } from "@/components/PlayOptions";
 import { copyOrShare } from "@/components/AyahActions";
 import { endSwipe } from "@/components/PageTurn";
 import { ayahParts, cleanText, plainSelection, quranSelection, selectionText } from "@/lib/ayah-dom";
@@ -280,7 +281,7 @@ export function SelectionBar() {
   const page = getReaderPage();
   const riwaya = page?.first.riwaya ?? "hafs";
   const [surah, ayah] = numbers(now.from);
-  const [, lastAyah] = numbers(now.to);
+  const [lastSurah, lastAyah] = numbers(now.to);
   const label = rangeLabel({ surah: nameOf(now.from), ayah }, { surah: nameOf(now.to), ayah: lastAyah });
   // Another riwaya's ayah may be another number in Hafs's count, which the tafsirs go by.
   const hafs = riwaya === "hafs" ? now.from.slice(1).replace("a", ":") : document.querySelector<HTMLElement>(`[data-anchor="${now.from}"] a[data-hafs]`)?.dataset.hafs;
@@ -333,6 +334,11 @@ export function SelectionBar() {
           button("استماع", icon("M8 5v14l11-7z", true), () => {
             preparePlay(riwaya);
             void play({ riwaya, surah, ayah });
+            clear();
+          })}
+        {hasAudio(riwaya) &&
+          button("تكرار", icon("M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"), () => {
+            repeatAyahs({ riwaya, surah, ayah }, { riwaya, surah: lastSurah, ayah: lastAyah });
             clear();
           })}
         {tafsir && (

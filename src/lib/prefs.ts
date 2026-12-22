@@ -63,7 +63,10 @@ export interface Settings {
   reciter: ReciterId;
   /** Mark each word as it is recited, where the recording's words are timed (WordHighlight). */
   words: boolean;
+  /** How fast it is recited, of SPEEDS. */
+  speed: number;
 }
+export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   scale: 1,
@@ -77,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   usul: true,
   reciter: "husary",
   words: true,
+  speed: 1,
 };
 const isFont = (f: unknown): f is QuranFont => QURAN_FONTS.some((x) => x.id === f);
 export const SCALE_MIN = 0.8;
@@ -129,6 +133,7 @@ export function parseSettings(raw: string | null): Settings {
       usul: s.usul !== false,
       reciter: isReciter(s.reciter) ? s.reciter : "husary",
       words: s.words !== false,
+      speed: SPEEDS.includes(s.speed) ? s.speed : 1,
     };
   } catch {
     return DEFAULT_SETTINGS;

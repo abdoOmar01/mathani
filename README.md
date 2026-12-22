@@ -170,6 +170,11 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   reciter did not record it). None of the four recorded al-Bazzi, Qunbul, al-Susi or Shu'ba, so those have no
   bar and no listen buttons. It needs a connection: the recordings (0.4–2.7 GB each) are not in the offline
   download.
+- **Memorizing** (`PlayOptions`, «خيارات التلاوة», a button on the recitation's bar, a sheet on phones): repeats
+  the ayah, the page, the surah or a range of ayahs (also «تكرار» on the ayahs selected), each ayah up to ten
+  times and the whole as often as wanted, then rests at its start; a speed from ½ to 1½, kept in the
+  settings; and a sleep timer (15, 30 or 60 minutes, or the surah's end), which stops at the end of an ayah.
+  What comes next is `placeAfter` in `src/lib/reciters.ts`; the player moves within the same `<audio>` element.
 - **Tajweed colours** (a reading setting, off by default): the rules' letters are coloured in both views
   of the reader, as in a printed tajweed mushaf (silent letters greyed). The places come down to the
   letter (`tajweed_marks.char_from/char_to`, `tajweedRuns` in `src/lib/quran-text.ts`).

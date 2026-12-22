@@ -4,10 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { WordHighlight } from "@/components/WordHighlight";
 import { showToast } from "@/components/AyahActions";
+import { PlayOptions, repeatLabel } from "@/components/PlayOptions";
 import { ReciterPicker } from "@/components/ReaderPickers";
 import { findAnchor } from "@/components/ScrollToHash";
 import { load, riwayaHref, riwayaIndexFile, surahFile, type DataMeta, type RiwayaIndex, type SurahData } from "@/lib/ayah-data";
-import { getPlayer, onPlayerError, play, preparePlay, reciterChanged, step, stop, subscribePlayer, toggle } from "@/lib/player";
+import { getPlayer, getPlayerOptions, onPlayerError, play, preparePlay, reciterChanged, step, stop, subscribePlayer, toggle } from "@/lib/player";
 import { SETTINGS_KEY, parseSettings, readPref, subscribePrefs, writePref } from "@/lib/prefs";
 import { arNum, ayahHref } from "@/lib/quran-text";
 import { getReaderPage, pageHolds, placeAnchor, shownAt, subscribeReaderPage } from "@/lib/reader-page";
@@ -111,19 +112,20 @@ function useFollow(place: Place | undefined) {
   }, [router]);
 }
 
-const ICON = "size-10 grid shrink-0 place-items-center rounded-full hover:bg-accent-soft disabled:opacity-40";
+const ICON = "size-9 min-[380px]:size-10 grid shrink-0 place-items-center rounded-full hover:bg-accent-soft disabled:opacity-40";
 
 /**
  * The recitation's bar, at the bottom of the reader's pages, and of every page while something plays
  * (src/lib/player.ts). Its button plays the page on screen from its top, surah after surah, or goes on
  * with an ayah of that page that was paused. Then it shows the ayah, the ayahs before and after, the
- * reciter, and close. It also marks the ayah in the reader and turns the pages with it. On phones, in the
+ * reciter, the options (<PlayOptions>), and close. It also marks the ayah in the reader and turns the pages with it. On phones, in the
  * page view, it comes and goes with the reader's other bars (ReaderChrome, globals.css).
  */
 export function AudioPlayer() {
   const player = useSyncExternalStore(subscribePlayer, getPlayer, () => null);
   const page = useSyncExternalStore(subscribeReaderPage, getReaderPage, () => null);
   const settings = parseSettings(useSyncExternalStore(subscribePrefs, () => readPref(SETTINGS_KEY), () => null));
+  const options = useSyncExternalStore(subscribePlayer, getPlayerOptions, getPlayerOptions);
   useFollow(player?.place);
 
   useEffect(() => {
@@ -172,7 +174,7 @@ export function AudioPlayer() {
         <style>{`[data-reader="${player.place.riwaya}"] [data-anchor="${placeAnchor(player.place)}"]{background-color:var(--playing);border-radius:.375rem}`}</style>
       )}
       {player && settings.words && <WordHighlight />}
-      <div className="mx-auto flex h-14 max-w-4xl items-center gap-1 px-2 sm:gap-2 sm:px-4">
+      <div className="mx-auto flex h-14 max-w-4xl items-center gap-0.5 px-1.5 min-[380px]:gap-1 sm:gap-2 sm:px-4">
         {now && (
           <button type="button" className={ICON} onClick={() => step(-1)} disabled={!now.before} aria-label="الآية السابقة" title="الآية السابقة">
             <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
@@ -204,12 +206,16 @@ export function AudioPlayer() {
           <p className="truncate font-bold" data-now={now ? `${now.place.riwaya}:${now.place.surah}:${now.place.ayah}` : undefined}>
             {now ? now.title : `استماع من أول الصفحة ${arNum(top!.page)}`}
           </p>
-          {reciters.length > 1 ? (
-            <ReciterPicker riwaya={riwaya} value={reciter} variant="inline" />
-          ) : (
-            <p className="truncate text-xs text-muted">{reciterName(reciter)}</p>
-          )}
+          <div className="flex items-center gap-2">
+            {reciters.length > 1 ? (
+              <ReciterPicker riwaya={riwaya} value={reciter} variant="inline" />
+            ) : (
+              <p className="truncate text-xs text-muted">{reciterName(reciter)}</p>
+            )}
+            {now && options.repeat && <span className="shrink-0 text-xs text-accent" data-repeat>{repeatLabel(options.repeat, options.count)}</span>}
+          </div>
         </div>
+        <PlayOptions riwaya={riwaya} now={now} page={top} />
         {player && (
           <button type="button" className={ICON} onClick={stop} aria-label="إنهاء التلاوة" title="إنهاء التلاوة">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>

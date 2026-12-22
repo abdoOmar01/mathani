@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RIWAYAT, parseSettings } from "./prefs.ts";
-import { RECITERS, RECORDINGS, ayahAt, basmalaUrl, comparePlaces, hasAudio, openingOf, opensWithBasmala, parsePlayKey, placeBeside, playKey, recitersOf, recordingFor, surahUrl, type Place, type RecitationTimes } from "./reciters.ts";
+import { FIRST_TIME, RECITERS, RECORDINGS, inRepeat, placeAfter, repeatStart, ayahAt, basmalaUrl, comparePlaces, hasAudio, openingOf, opensWithBasmala, parsePlayKey, placeBeside, playKey, recitersOf, recordingFor, surahUrl, type Place, type RecitationTimes, type Repeat } from "./reciters.ts";
 
 test("recordings: known reciters and riwayat, one of each at most", () => {
   for (const r of RECORDINGS) {
@@ -91,4 +91,41 @@ test("settings: an unknown reciter is the default one", () => {
   assert.equal(parseSettings('{"reciter":"banna"}').reciter, "banna");
   assert.equal(parseSettings('{"reciter":"x"}').reciter, "husary");
   assert.equal(parseSettings(null).reciter, "husary");
+});
+
+/** Every place recited, from a start, until it stops (or `most` of them). */
+function recited(repeat: Repeat | null, from: Place, most = 30) {
+  const r = recordingFor("husary", "hafs")!;
+  const out: string[] = [];
+  let count = FIRST_TIME;
+  for (let place: Place | null = from; place && out.length < most; ) {
+    out.push(`${place.surah}:${place.ayah}`);
+    ({ place, count } = placeAfter(r, TIMES, place, repeat, count));
+  }
+  return out.join(" ");
+}
+
+test("placeAfter: on through the mushaf when nothing is repeated", () => {
+  assert.equal(recited(null, at(3, 1), 5), "3:1 3:2 4:0 4:1 4:2");
+  assert.equal(recited(null, at(114, 1)), "114:1 114:2");
+});
+
+test("placeAfter: each ayah, then the whole of them, as often as asked", () => {
+  const repeat = { from: at(3, 1), to: at(3, 2), each: 2, rounds: 2 };
+  // The basmala goes with each round, but is not repeated with the ayahs.
+  assert.equal(recited(repeat, at(3, 0)), "3:0 3:1 3:1 3:2 3:2 3:0 3:1 3:1 3:2 3:2");
+  assert.equal(recited({ from: at(3, 2), to: at(4, 1), each: 1, rounds: 2 }, at(3, 2)), "3:2 4:0 4:1 3:2 4:0 4:1");
+  assert.equal(recited({ from: at(3, 2), to: at(3, 2), each: 1, rounds: Infinity }, at(3, 2), 4), "3:2 3:2 3:2 3:2");
+});
+
+test("repeatStart: without the basmala for the first ayah alone", () => {
+  const r = recordingFor("husary", "hafs")!;
+  assert.equal(repeatStart(r, TIMES, { from: at(3, 1), to: at(3, 1), each: 1, rounds: 3 }).ayah, 1);
+  assert.equal(repeatStart(r, TIMES, { from: at(3, 1), to: at(3, 2), each: 1, rounds: 3 }).ayah, 0);
+});
+
+test("inRepeat: the basmala goes with the surah's first ayah", () => {
+  const repeat = { from: at(3, 1), to: at(4, 1), each: 1, rounds: 1 };
+  assert.ok(inRepeat(repeat, at(3, 0)) && inRepeat(repeat, at(4, 0)) && inRepeat(repeat, at(4, 1)));
+  assert.ok(!inRepeat(repeat, at(4, 2)) && !inRepeat(repeat, at(2, 2)) && !inRepeat(repeat, at(3, 1, "warsh")));
 });
