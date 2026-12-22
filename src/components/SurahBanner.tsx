@@ -54,6 +54,8 @@ interface Props {
   as?: "h1" | "h2";
   /** Makes the banner a link. */
   href?: string;
+  /** Adds a listen button for the surah: its first ayah (playKey in src/lib/reciters.ts). */
+  play?: string;
 }
 
 /**
@@ -61,14 +63,14 @@ interface Props {
  * name in a lobed cartouche, and star medallions giving the number of ayahs and where it was
  * revealed. Colours come from the theme, so it works in dark mode.
  */
-export function SurahBanner({ surah, variant, as: Tag = "h2", href }: Props) {
+export function SurahBanner({ surah, variant, as: Tag = "h2", href, play }: Props) {
   const name = `سورة ${surah.name_ar}`;
   const svg = (
     <svg viewBox={`0 0 ${W} ${H}`} className="surah-banner-svg" aria-hidden>
       {/* band */}
       <rect className="sb-band" x="3" y="9" width={W - 6} height={H - 18} rx="10" />
       <rect className="sb-rule" x="11" y="16" width={W - 22} height={H - 32} rx="6" />
-      <Lozenges from={110} to={CX - HW - 52} />
+      {!play && <Lozenges from={110} to={CX - HW - 52} />}
       <Lozenges from={CX + HW + 52} to={W - 110} />
       {/* medallions: ayah count at the start (right), Meccan/Medinan at the end (left) */}
       {[W - 62, 62].map((cx, i) => (
@@ -90,6 +92,14 @@ export function SurahBanner({ surah, variant, as: Tag = "h2", href }: Props) {
   );
   return (
     <Tag className={`surah-banner surah-banner-${variant}`}>
+      {/* In the band, in place of its lozenges; the click is AyahActionsHandler's. */}
+      {play && (
+        <button type="button" className="surah-play" data-ayah-action="play" data-play={play} aria-label={`استماع إلى ${name}`} title={`استماع إلى ${name}`}>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+            <path d="M9 6.5v11l9-5.5z" />
+          </svg>
+        </button>
+      )}
       {href ? (
         <Link href={href} aria-label={name}>
           {svg}

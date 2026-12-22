@@ -5,10 +5,10 @@ import { RECORDINGS } from "@/lib/reciters";
 export const dynamic = "force-static";
 export const dynamicParams = false;
 
-// out/data/audio/<recording>.json: when each ayah starts in a recording that is one file per surah
+// out/data/audio/<recording>.json: when each ayah starts in a recording
 // (RecitationTimes in src/lib/reciters.ts; written by pipeline/recitations.ts).
 export function generateStaticParams() {
-  return RECORDINGS.filter((r) => r.kind === "surah").map((r) => ({ file: `${r.id}.json` }));
+  return RECORDINGS.map((r) => ({ file: `${r.id}.json` }));
 }
 
 export async function GET(_: Request, { params }: RouteContext<"/data/audio/[file]">) {

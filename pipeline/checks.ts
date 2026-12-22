@@ -395,7 +395,7 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
 }
 
 // The recordings' times (pipeline/recitations.ts): as many ayahs in each surah as the riwaya has.
-for (const r of RECORDINGS.filter((x) => x.kind === "surah")) {
+for (const r of RECORDINGS) {
   const counts = (
     r.riwaya === "hafs"
       ? all("SELECT ayah_count n FROM surahs ORDER BY id")

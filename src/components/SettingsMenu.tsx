@@ -172,7 +172,7 @@ export function SettingsMenu() {
           <p className="text-sm font-bold mb-1">القارئ</p>
           {reciters.length ? (
             <>
-              <p className="text-xs text-muted mb-2">تلاوة مرتلة: اضغط على رقم الآية ثم «استماع». تحتاج إلى اتصال بالإنترنت.</p>
+              <p className="text-xs text-muted mb-2">تلاوة مرتلة: من أول الصفحة بزر التشغيل أسفلها، أو من أول السورة بزر عنوانها، أو من أي آية بالضغط على رقمها. تحتاج إلى اتصال بالإنترنت.</p>
               <select
                 value={recordingFor(settings.reciter, settings.riwaya)!.reciter}
                 onChange={(e) => chooseReciter(e.target.value as ReciterId)}

@@ -530,8 +530,13 @@ insSource.run(
   "يتيح الموقع لكل زائر أو مطور استخدام مواده", "https://www.mp3quran.net/ar", null, null,
 );
 insSource.run(
-  "everyayah", "recitation", "تلاوة عبد الباسط عبد الصمد من EveryAyah", "عبد الباسط عبد الصمد", null,
-  "المصحف المرتل برواية حفص، ملفًا لكل آية. يُشغَّل من الموقع مباشرة",
+  "quranicaudio", "recitation", "تلاوة عبد الباسط عبد الصمد من Quran.com", "عبد الباسط عبد الصمد", null,
+  "المصحف المرتل برواية حفص، ملفًا لكل سورة، مع توقيت بداية كل آية. يُشغَّل من موقع QuranicAudio مباشرة",
+  "لا تذكر واجهة البيانات ترخيصًا للتلاوة", "https://quranicaudio.com", null, null,
+);
+insSource.run(
+  "everyayah", "recitation", "بسملات تلاوة عبد الباسط عبد الصمد من EveryAyah", "عبد الباسط عبد الصمد", null,
+  "البسملة قبل كل سورة في المصحف المرتل برواية حفص. تُشغَّل من الموقع مباشرة",
   "لا يذكر الموقع ترخيصًا للتلاوة", "https://everyayah.com", null, null,
 );
 insSource.run(

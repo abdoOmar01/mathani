@@ -37,7 +37,7 @@ pipeline/asseraj.ts   → pipeline/sources/    غريب القرآن from «ال
 pipeline/sahih-musnad.ts, nawasikh.ts         أسباب النزول and الناسخ والمنسوخ from two books on Shamela, the same way
 pipeline/badur.ts                            القراءات العشر from «البدور الزاهرة» on Shamela, placed word by word, the same way
 pipeline/riwayat.ts   → data/raw/riwayat/    seven other riwayat (KFGQPC via Quran.ws, Qunbul from another repo), aligned to Hafs's words
-pipeline/recitations.ts                      when each ayah starts in the recordings (mp3quran.net), fetched once; the JSON is committed
+pipeline/recitations.ts                      when each ayah starts in the recordings (mp3quran.net, Quran.com), fetched once; the JSON is committed
 pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
 pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks, 15-line pages…
 src/app/**                                   Next.js pages and /data/*.json files read the DB at build time (no runtime backend)
@@ -65,7 +65,7 @@ data files, so each tafsir is stored once, not once per ayah page.
   it falls in and the غريب entries on it); `nav.json` (where its surahs, juz and hizb parts start) and
   `index.json` (where each Hafs ayah is in it). `/data/riwaya/<riwaya>/<surah>.json`: the surah in that
   riwaya Hafs ayah by Hafs ayah, for the ayah page. All loaded only when that riwaya is chosen.
-- `/data/audio/<recording>.json`: when each ayah starts in a recording that is one file per surah (loaded
+- `/data/audio/<recording>.json`: when each ayah starts in a recording's files, one per surah (loaded
   when a listen button is used; the sound itself streams from its publisher).
 - `/data/manifest.json`: every file and its size, for the offline download page.
 
@@ -142,15 +142,21 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   shows a short confirmation, read out by screen readers).
 - **Ayah menu** (`AyahMenu`, page view): a tap on an ayah's end sign opens a small menu by it (tafsir,
   listen, save, copy, share); the sign is still a link to the tafsir (a new tab, a middle click).
-- **Recitation** (`AudioPlayer`, `src/lib/player.ts`, `src/lib/reciters.ts`): «استماع» on every ayah (its menu
-  in the page view, its row in the ayahs view, the ayah page) recites from it to the end of the surah, murattal,
-  by al-Husary, Abdul Basit, al-Banna or al-Minshawi («القارئ» in the settings, or in the player's bar). The
-  ayah being recited is marked in the reader, which scrolls and turns its pages with it, unless the reader has
-  gone elsewhere; the bar has the ayahs before and after, and the phone's lock screen the same (Media
-  Session). In another riwaya's mushaf it recites that riwaya, by its own ayah numbers: Warsh (al-Husary,
-  Abdul Basit), Qalun and al-Duri (al-Husary; he stands in when the chosen reciter did not record it). None
-  of the four recorded al-Bazzi, Qunbul, al-Susi or Shu'ba, so those have no listen button. It needs a
-  connection: the recordings (0.4–2.3 GB each) are not in the offline download.
+- **Recitation** (`AudioPlayer`, `src/lib/player.ts`, `src/lib/reciters.ts`): murattal, by al-Husary, Abdul
+  Basit, al-Banna or al-Minshawi («القارئ» in the settings, or in the bar), surah after surah until stopped.
+  The bar at the bottom of every reader page plays the page from its top; a button on each surah's title
+  plays the surah, and «استماع» on every ayah (its menu in the page view, its row in the ayahs view, the ayah
+  page) plays from it. On phones, in the page view, the bar shows and hides with the reader's other bars.
+  Paused, it goes on from the same ayah if that is on the page on screen, and otherwise plays that page.
+  The ayah being recited is marked in the reader, which scrolls and turns its pages with it, unless the
+  reader has gone elsewhere; the bar has the ayahs before and after, and the phone's lock screen the same
+  (Media Session). To go on with the phone locked, the next surah follows in the same `<audio>` element at
+  once, downloaded ahead when it is short (12 MB at most), and a file that fails or stalls is loaded again
+  where it stopped, for about two minutes. In another riwaya's mushaf it recites that riwaya, by its own ayah
+  numbers: Warsh (al-Husary, Abdul Basit), Qalun and al-Duri (al-Husary; he stands in when the chosen
+  reciter did not record it). None of the four recorded al-Bazzi, Qunbul, al-Susi or Shu'ba, so those have no
+  bar and no listen buttons. It needs a connection: the recordings (0.4–2.7 GB each) are not in the offline
+  download.
 - **Tajweed colours** (a reading setting, off by default): the rules' letters are coloured in both views
   of the reader, as in a printed tajweed mushaf (silent letters greyed). The places come down to the
   letter (`tajweed_marks.char_from/char_to`, `tajweedRuns` in `src/lib/quran-text.ts`).
@@ -376,9 +382,13 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   `pipeline/sources/recitations/`, committed, and stops unless every surah has the riwaya's own number of
   ayahs, in order. Compared with the sound, the ayahs start on a pause in all but 16 of the 4836
   places checked in the first six (14 surahs of each) and 29 of 5443 in Abdul Basit's Warsh (all but surahs
-  2–4); a place off a pause may be two ayahs read together. From [EveryAyah](https://everyayah.com), a file per ayah: Abdul Basit
-  (Hafs), at 192 kbps where MP3Quran's copy is 32; the site states no license. EveryAyah's Abdul Basit in Warsh
-  is clearer than MP3Quran's but not used: it numbers surahs 26 and 67 differently and lacks 67:31.
+  2–4); a place off a pause may be two ayahs read together. From
+  Quran.com ([QuranicAudio](https://quranicaudio.com)), a file per surah with its API's times: Abdul Basit
+  (Hafs), at 192 kbps where MP3Quran's copy is 32. In 11 surahs compared with the sound, all but 3 of 385
+  ayahs start on a pause. Its surahs have no basmala before them: that is played first, from
+  [EveryAyah](https://everyayah.com), whose file per ayah is the same recording. Neither Quran.com's
+  API nor EveryAyah states a license for it. EveryAyah's Abdul Basit in Warsh is clearer than MP3Quran's but not used: it numbers surahs
+  26 and 67 differently and lacks 67:31.
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to
   the Tanzil words and letters by `pipeline/tajweed.ts` (the two texts write some letters differently,

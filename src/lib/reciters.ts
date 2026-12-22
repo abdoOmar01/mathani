@@ -1,11 +1,10 @@
 // The reciters the reader can listen to, and where each recording is. All are murattal, streamed
 // from the site that publishes them: nothing is hosted here, and nothing is in the offline download.
 //
-// A recording is one of two kinds:
-// - `surah`: a file per surah (mp3quran.net), with the time each ayah starts. The times are fetched
-//   once by pipeline/recitations.ts, committed in pipeline/sources/recitations/ and served as
-//   /data/audio/<id>.json (RecitationTimes). It plays without a break from ayah to ayah.
-// - `ayah`: a file per ayah (everyayah.com), and one for the basmala before a surah (SSS000.mp3).
+// A recording is a file per surah, with the time each ayah starts: it plays without a break from ayah to
+// ayah, also with the phone locked, where every new file is a chance for the browser to stop. The times
+// are fetched once by pipeline/recitations.ts, committed in pipeline/sources/recitations/ and served as
+// /data/audio/<id>.json (RecitationTimes).
 //
 // Ayah numbers are the riwaya's own (Warsh counts 6214), as the riwaya reader shows them.
 
@@ -23,24 +22,37 @@ export interface Recording {
   id: string;
   reciter: ReciterId;
   riwaya: string; // a RiwayaKey (src/lib/prefs.ts)
-  kind: "surah" | "ayah";
   base: string; // the files' folder
-  /** Its number in mp3quran's timing API (kind `surah`). */
-  read?: number;
+  /** Where its times come from (pipeline/recitations.ts), and its number there. */
+  timing: { from: "mp3quran" | "quran.com"; read: number };
+  /** Its files are named 2.mp3, not 002.mp3. */
+  unpadded?: boolean;
+  /** Its surahs start at their first ayah: the folder of the basmalas to play before them (002000.mp3). */
+  basmala?: string;
 }
 
 const MP3QURAN = "https://cdn.mp3quran.net/audio";
+const mp3quran = (read: number) => ({ from: "mp3quran" as const, read });
 export const RECORDINGS: Recording[] = [
-  { id: "husary-hafs", reciter: "husary", riwaya: "hafs", kind: "surah", base: `${MP3QURAN}/mahmoud-husary/r1`, read: 118 },
-  { id: "husary-warsh", reciter: "husary", riwaya: "warsh", kind: "surah", base: `${MP3QURAN}/mahmoud-husary/r3`, read: 120 },
-  { id: "husary-qalun", reciter: "husary", riwaya: "qalun", kind: "surah", base: `${MP3QURAN}/mahmoud-husary/r5`, read: 270 },
-  { id: "husary-duri", reciter: "husary", riwaya: "duri", kind: "surah", base: `${MP3QURAN}/mahmoud-husary/r4`, read: 269 },
-  // mp3quran's copy of this one is 32 kbps; everyayah's is 192.
-  { id: "abdulbasit-hafs", reciter: "abdulbasit", riwaya: "hafs", kind: "ayah", base: "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps" },
+  { id: "husary-hafs", reciter: "husary", riwaya: "hafs", base: `${MP3QURAN}/mahmoud-husary/r1`, timing: mp3quran(118) },
+  { id: "husary-warsh", reciter: "husary", riwaya: "warsh", base: `${MP3QURAN}/mahmoud-husary/r3`, timing: mp3quran(120) },
+  { id: "husary-qalun", reciter: "husary", riwaya: "qalun", base: `${MP3QURAN}/mahmoud-husary/r5`, timing: mp3quran(270) },
+  { id: "husary-duri", reciter: "husary", riwaya: "duri", base: `${MP3QURAN}/mahmoud-husary/r4`, timing: mp3quran(269) },
+  // mp3quran's copy of this one is 32 kbps. Quran.com's is 192: everyayah.com's file per ayah, joined, so
+  // without the basmalas, which are played from there.
+  {
+    id: "abdulbasit-hafs",
+    reciter: "abdulbasit",
+    riwaya: "hafs",
+    base: "https://download.quranicaudio.com/qdc/abdul_baset/murattal",
+    timing: { from: "quran.com", read: 2 },
+    unpadded: true,
+    basmala: "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps",
+  },
   // everyayah's copy is clearer, but numbers some ayahs wrongly (surahs 26 and 67; 67:31 is missing).
-  { id: "abdulbasit-warsh", reciter: "abdulbasit", riwaya: "warsh", kind: "surah", base: `${MP3QURAN}/abdulbasit-abdulsamad/r2`, read: 52 },
-  { id: "banna-hafs", reciter: "banna", riwaya: "hafs", kind: "surah", base: `${MP3QURAN}/mahmoud-banna/r1`, read: 121 },
-  { id: "minshawi-hafs", reciter: "minshawi", riwaya: "hafs", kind: "surah", base: `${MP3QURAN}/muhammad-minshawi/r1`, read: 112 },
+  { id: "abdulbasit-warsh", reciter: "abdulbasit", riwaya: "warsh", base: `${MP3QURAN}/abdulbasit-abdulsamad/r2`, timing: mp3quran(52) },
+  { id: "banna-hafs", reciter: "banna", riwaya: "hafs", base: `${MP3QURAN}/mahmoud-banna/r1`, timing: mp3quran(121) },
+  { id: "minshawi-hafs", reciter: "minshawi", riwaya: "hafs", base: `${MP3QURAN}/muhammad-minshawi/r1`, timing: mp3quran(112) },
 ];
 
 /** The reciters who recorded a riwaya, in order; none for al-Bazzi, Qunbul, al-Susi and Shu'ba. */
@@ -61,9 +73,8 @@ export type RecitationTimes = number[][];
 export const recitationFile = (id: string) => `/data/audio/${id}.json`;
 
 const three = (n: number) => String(n).padStart(3, "0");
-export const surahUrl = (r: Recording, surah: number) => `${r.base}/${three(surah)}.mp3`;
-/** Ayah 0 is the basmala before the surah. */
-export const ayahUrl = (r: Recording, surah: number, ayah: number) => `${r.base}/${three(surah)}${three(ayah)}.mp3`;
+export const surahUrl = (r: Recording, surah: number) => `${r.base}/${r.unpadded ? surah : three(surah)}.mp3`;
+export const basmalaUrl = (r: Recording, surah: number) => `${r.basmala}/${three(surah)}000.mp3`;
 
 /**
  * Whether the surah opens with a basmala that is not one of its ayahs: every surah but al-Tawba, and
@@ -90,3 +101,27 @@ export function parsePlayKey(key: string | undefined): Place | null {
   const m = /^([a-z]+):(\d+):(\d+)$/.exec(key ?? "");
   return m ? { riwaya: m[1], surah: Number(m[2]), ayah: Number(m[3]) } : null;
 }
+
+/** The surah's ayahs, as the recording counts them. */
+export const ayahCount = (all: RecitationTimes, surah: number) => all[surah - 1].length - 2;
+
+/**
+ * Where a surah starts in a recording: 0, its basmala, or 1 when it has none, or its time in the
+ * recording is not known apart from the first ayah's.
+ */
+export function openingOf(r: Recording, all: RecitationTimes, surah: number): 0 | 1 {
+  const t = all[surah - 1];
+  return opensWithBasmala(r.riwaya, surah) && (r.basmala || t[0] < t[1]) ? 0 : 1;
+}
+
+/** What is recited after a place (`by` 1) or before it (-1), across surahs; null at the mushaf's ends. */
+export function placeBeside(r: Recording, all: RecitationTimes, { riwaya, surah, ayah }: Place, by: 1 | -1): Place | null {
+  const to = ayah + by;
+  if (to >= openingOf(r, all, surah) && to <= ayahCount(all, surah)) return { riwaya, surah, ayah: to };
+  const next = surah + by;
+  if (next < 1 || next > all.length) return null;
+  return { riwaya, surah: next, ayah: by === 1 ? openingOf(r, all, next) : ayahCount(all, next) };
+}
+
+/** Which of two places comes first in the mushaf: negative when `a` does. */
+export const comparePlaces = (a: Place, b: Place) => a.surah - b.surah || a.ayah - b.ayah;

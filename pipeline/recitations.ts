@@ -1,6 +1,6 @@
-// Builds pipeline/sources/recitations/<id>.json: when each ayah starts in the recordings that are one
-// file per surah (src/lib/reciters.ts), from mp3quran.net's timing API. Run it only to refresh those
-// files, which are committed: the site build reads them and never contacts mp3quran.
+// Builds pipeline/sources/recitations/<id>.json: when each ayah starts in the recordings
+// (src/lib/reciters.ts), from the timing APIs of mp3quran.net and Quran.com. Run it only to refresh those
+// files, which are committed: the site build reads them and never contacts either.
 // Usage: node pipeline/recitations.ts [id…]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,7 +10,8 @@ import { quranWords } from "./quote.ts";
 import { readMushaf } from "./riwayat.ts";
 
 export const RECITATIONS_DIR = join(ROOT, "pipeline/sources/recitations");
-const API = "https://www.mp3quran.net/api/v3/ayat_timing";
+const MP3QURAN_API = "https://www.mp3quran.net/api/v3/ayat_timing";
+const QURAN_COM_API = "https://api.quran.com/api/qdc/audio/reciters";
 
 /** An entry of the API; ayah 0, when there is one, is what is recited before the first ayah. */
 export interface Timing {
@@ -34,15 +35,25 @@ export function surahTimes(entries: Timing[], riwaya: string, surah: number, cou
   return times;
 }
 
-async function fetchTimings(read: number, surah: number, attempt = 1): Promise<Timing[]> {
+/** Quran.com's answer for a surah, as entries like mp3quran's. */
+export interface QuranComTimings {
+  audio_files: { verse_timings: { verse_key: string; timestamp_from: number; timestamp_to: number }[] }[];
+}
+export const fromQuranCom = (answer: QuranComTimings): Timing[] =>
+  answer.audio_files[0].verse_timings.map((v) => ({ ayah: Number(v.verse_key.split(":")[1]), start_time: v.timestamp_from, end_time: v.timestamp_to }));
+
+async function fetchTimings({ from, read }: Recording["timing"], surah: number, attempt = 1): Promise<Timing[]> {
+  // Quran.com leaves the ayahs' times out unless the words' (segments) are asked for.
+  const url = from === "mp3quran" ? `${MP3QURAN_API}?surah=${surah}&read=${read}` : `${QURAN_COM_API}/${read}/audio_files?chapter=${surah}&segments=true`;
   try {
-    const res = await fetch(`${API}?surah=${surah}&read=${read}`, { headers: { "User-Agent": "quran-sciences-app/0.1" }, signal: AbortSignal.timeout(20_000) });
+    const res = await fetch(url, { headers: { "User-Agent": "quran-sciences-app/0.1" }, signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as Timing[];
+    const answer: unknown = await res.json();
+    return from === "mp3quran" ? (answer as Timing[]) : fromQuranCom(answer as QuranComTimings);
   } catch (e) {
-    if (attempt >= 4) throw new Error(`timings of read ${read}, surah ${surah}: ${e}`);
+    if (attempt >= 4) throw new Error(`${from}'s timings of read ${read}, surah ${surah}: ${e}`);
     await new Promise((r) => setTimeout(r, 1000 * attempt));
-    return fetchTimings(read, surah, attempt + 1);
+    return fetchTimings({ from, read }, surah, attempt + 1);
   }
 }
 
@@ -56,7 +67,7 @@ async function build(r: Recording) {
   const worker = async () => {
     while (next < 114) {
       const s = next++;
-      times[s] = surahTimes(await fetchTimings(r.read!, s + 1), r.riwaya, s + 1, counts[s]);
+      times[s] = surahTimes(await fetchTimings(r.timing, s + 1), r.riwaya, s + 1, counts[s]);
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker));
@@ -68,5 +79,5 @@ async function build(r: Recording) {
 
 if (import.meta.main) {
   const only = process.argv.slice(2);
-  for (const r of RECORDINGS) if (r.kind === "surah" && (!only.length || only.includes(r.id))) await build(r);
+  for (const r of RECORDINGS) if (!only.length || only.includes(r.id)) await build(r);
 }
