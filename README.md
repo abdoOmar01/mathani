@@ -38,6 +38,7 @@ pipeline/sahih-musnad.ts, nawasikh.ts         أسباب النزول and الن
 pipeline/badur.ts                            القراءات العشر from «البدور الزاهرة» on Shamela, placed word by word, the same way
 pipeline/riwayat.ts   → data/raw/riwayat/    seven other riwayat (KFGQPC via Quran.ws, Qunbul from another repo), aligned to Hafs's words
 pipeline/recitations.ts                      when each ayah starts in the recordings (mp3quran.net, Quran.com), fetched once; the JSON is committed
+pipeline/recitation-sound.ts, -words.ts     when each word is recited, for three recordings (Quran.com), fetched once; the JSON is committed
 pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
 pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks, 15-line pages…
 src/app/**                                   Next.js pages and /data/*.json files read the DB at build time (no runtime backend)
@@ -65,6 +66,7 @@ data files, so each tafsir is stored once, not once per ayah page.
   it falls in and the غريب entries on it); `nav.json` (where its surahs, juz and hizb parts start) and
   `index.json` (where each Hafs ayah is in it). `/data/riwaya/<riwaya>/<surah>.json`: the surah in that
   riwaya Hafs ayah by Hafs ayah, for the ayah page. All loaded only when that riwaya is chosen.
+- `/data/audio/words/<recording>/<surah>.json`: when each word is recited (loaded as the surah is played).
 - `/data/audio/<recording>.json`: when each ayah starts in a recording's files, one per surah (loaded
   when a listen button is used; the sound itself streams from its publisher).
 - `/data/manifest.json`: every file and its size, for the offline download page.
@@ -158,8 +160,10 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   page) plays from it. On phones, in the page view, the bar shows and hides with the reader's other bars.
   Paused, it goes on from the same ayah if that is on the page on screen, and otherwise plays that page.
   The ayah being recited is marked in the reader, which scrolls and turns its pages with it, unless the
-  reader has gone elsewhere; the bar has the ayahs before and after, and the phone's lock screen the same
-  (Media Session). To go on with the phone locked, the next surah follows in the same `<audio>` element at
+  reader has gone elsewhere; within it the word being recited is marked too («تتبّع الكلمات», on by default)
+  for al-Husary, Abdul Basit and al-Minshawi in Hafs, going back with the reciter when he repeats
+  (`WordHighlight`: a CSS highlight over the text, timed from the audio's clock). The bar has the ayahs
+  before and after, and the phone's lock screen the same (Media Session). To go on with the phone locked, the next surah follows in the same `<audio>` element at
   once, downloaded ahead when it is short (12 MB at most), and a file that fails or stalls is loaded again
   where it stopped, for about two minutes. In another riwaya's mushaf it recites that riwaya, by its own ayah
   numbers: Warsh (al-Husary, Abdul Basit), Qalun and al-Duri (al-Husary; he stands in when the chosen
@@ -393,11 +397,22 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   places checked in the first six (14 surahs of each) and 29 of 5443 in Abdul Basit's Warsh (all but surahs
   2–4); a place off a pause may be two ayahs read together. From
   Quran.com ([QuranicAudio](https://quranicaudio.com)), a file per surah with its API's times: Abdul Basit
-  (Hafs), at 192 kbps where MP3Quran's copy is 32. In 11 surahs compared with the sound, all but 3 of 385
-  ayahs start on a pause. Its surahs have no basmala before them: that is played first, from
+  (Hafs), at 192 kbps where MP3Quran's copy is 32. Its times fall behind the sound by 5 ms an ayah, which is
+  corrected, and those of al-Baqara are wrong (by 17 minutes at its end), so that surah is timed from the
+  lengths of EveryAyah's files, and played from QuranicAudio's other copy of it, which browsers can seek in
+  exactly. Its surahs have no basmala before them: that is played first, from
   [EveryAyah](https://everyayah.com), whose file per ayah is the same recording. Neither Quran.com's
   API nor EveryAyah states a license for it. EveryAyah's Abdul Basit in Warsh is clearer than MP3Quran's but not used: it numbers surahs
   26 and 67 differently and lacks 67:31.
+- **When each word is recited:** the word times (segments) of the Quran.com API, which states no license for
+  them, for al-Husary, Abdul Basit and al-Minshawi in Hafs; it has none for
+  al-Banna or for the recordings of the other riwayat, which are followed by ayah. Two scripts build `pipeline/sources/recitations/words/`, committed.
+  Abdul Basit's are for the very file played. The other two are timed on another copy of the recording, off by
+  up to 25 seconds, with a drift and cuts of its own; so `pipeline/recitation-sound.ts` (needs ffmpeg) finds
+  where a few seconds of that copy lie in the one played, at some 8,300 places, and
+  `pipeline/recitation-words.ts` moves the times by them. An ayah is left without word times, and followed as an
+  ayah, where they are missing, or do not agree with where the ayah itself starts and ends: 48 of al-Husary's
+  (32 of them in al-Anbiya), 79 of al-Minshawi's (36 in al-Ra'd) and 127 of Abdul Basit's (surahs 30–37).
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to
   the Tanzil words and letters by `pipeline/tajweed.ts` (the two texts write some letters differently,

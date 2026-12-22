@@ -743,6 +743,10 @@ input:focus-visible {
 :root[data-audio] {
   --bottom-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom));
 }
+/* The word being recited (<WordHighlight>), over its ayah's tint. */
+::highlight(recited-word) {
+  background-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
 .audio-bar {
   position: fixed;
   inset-inline: 0;

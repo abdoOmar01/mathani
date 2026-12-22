@@ -163,6 +163,14 @@ export function SettingsMenu() {
             <>
               <p className="text-xs text-muted mb-2">تلاوة مرتلة: من أول الصفحة بزر التشغيل أسفلها، أو من أول السورة بزر عنوانها، أو من أي آية بالضغط على رقمها. تحتاج إلى اتصال بالإنترنت.</p>
               <ReciterPicker riwaya={settings.riwaya} value={settings.reciter} />
+              <div className="mt-2">
+                <Toggle
+                  label="تتبّع الكلمات"
+                  hint="تمييز كل كلمة حين تُتلى، في التلاوات التي وُقِّتت كلماتها: الحصري وعبد الباسط والمنشاوي برواية حفص. وفي غيرها تُميَّز الآية"
+                  on={settings.words}
+                  onChange={(words) => update({ words })}
+                />
+              </div>
             </>
           ) : (
             <p className="text-xs text-muted">لا توجد تلاوة بهذه الرواية لأحد من قراء التطبيق. التلاوات المتاحة: حفص وورش وقالون والدوري عن أبي عمرو.</p>

@@ -27,7 +27,8 @@ test("recordingFor: the chosen reciter, or who recorded the riwaya, or none", ()
 test("file addresses", () => {
   assert.equal(surahUrl(recordingFor("husary", "hafs")!, 2), "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/002.mp3");
   const abdulbasit = recordingFor("abdulbasit", "hafs")!;
-  assert.equal(surahUrl(abdulbasit, 2), "https://download.quranicaudio.com/qdc/abdul_baset/murattal/2.mp3");
+  assert.equal(surahUrl(abdulbasit, 3), "https://download.quranicaudio.com/qdc/abdul_baset/murattal/3.mp3");
+  assert.equal(surahUrl(abdulbasit, 2), "https://download.quranicaudio.com/quran/abdul_basit_murattal/002.mp3"); // one that can be sought in
   assert.equal(basmalaUrl(abdulbasit, 2), "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/002000.mp3");
 });
 

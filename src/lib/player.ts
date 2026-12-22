@@ -22,9 +22,12 @@ import {
   reciterName,
   recordingFor,
   surahUrl,
+  wordAt,
+  wordsFile,
   type Place,
   type RecitationTimes,
   type Recording,
+  type WordTimes,
 } from "./reciters.ts";
 
 export interface PlayerState {
@@ -106,19 +109,7 @@ function element() {
   a.addEventListener("seeked", () => {
     seekTo = null;
   });
-  a.addEventListener("timeupdate", () => {
-    if (!state || !times || seekTo !== null || a.paused) return;
-    moved(a.currentTime);
-    if (inOwnFile(state.recording, state.place)) return;
-    const { place, recording } = state;
-    const t = times[place.surah - 1];
-    const ms = a.currentTime * 1000;
-    if (ms >= t.at(-1)!) return handOver(); // the surah's end (some files have more after it)
-    // A seek that landed just before its ayah is at that ayah.
-    const ayah = ms < t[place.ayah] && t[place.ayah] - ms < 500 ? place.ayah : ayahAt(t, ms);
-    if (ayah !== place.ayah) set(at({ ...place, ayah }, recording, state.status));
-    if (t.at(-1)! - ms < AHEAD_MS) fetchAhead();
-  });
+  a.addEventListener("timeupdate", follow);
   a.addEventListener("playing", () => setStatus("playing"));
   // Still arriving, however slowly: not stalled.
   a.addEventListener("progress", () => {
@@ -146,6 +137,22 @@ function element() {
   });
   audio = a;
   return a;
+}
+
+/** Where the recitation has got to: the ayah, the surah's end. */
+function follow() {
+  const a = element();
+  if (!state || !times || seekTo !== null || a.paused) return;
+  moved(a.currentTime);
+  if (inOwnFile(state.recording, state.place)) return;
+  const { place, recording } = state;
+  const t = times[place.surah - 1];
+  const ms = a.currentTime * 1000;
+  if (ms >= t.at(-1)!) return handOver(); // the surah's end (some files have more after it)
+  // A seek that landed just before its ayah is at that ayah.
+  const ayah = ms < t[place.ayah] && t[place.ayah] - ms < 500 ? place.ayah : ayahAt(t, ms);
+  if (ayah !== place.ayah) set(at({ ...place, ayah }, recording, state.status));
+  if (t.at(-1)! - ms < AHEAD_MS) fetchAhead();
 }
 
 function start() {
@@ -322,6 +329,60 @@ function reload() {
 /** The connection is back, or the reader is: no need to wait longer. */
 function retryNow() {
   if (retry && wanted) reload();
+}
+
+// ---------- the word ----------
+
+/** The word being recited, by its number in its ayah (from 0). */
+export interface RecitedWord {
+  place: Place;
+  word: number;
+}
+let onWord: ((word: RecitedWord | null) => void) | null = null;
+let shownWord = "";
+let frame = 0;
+
+/**
+ * Tells `fn` the word being recited, as it changes, where the recording's words are timed (null otherwise),
+ * until the function returned is called. Apart from the player's state, which changes once an ayah: this is
+ * timed frame by frame, from the element's own clock, and only while the page can be seen.
+ */
+export function followWords(fn: (word: RecitedWord | null) => void) {
+  onWord = fn;
+  shownWord = "";
+  frame ||= requestAnimationFrame(tick);
+  return () => {
+    if (onWord !== fn) return;
+    onWord = null;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    fn(null);
+  };
+}
+
+function tick() {
+  frame = requestAnimationFrame(tick);
+  follow();
+  let at: RecitedWord | null = null;
+  if (state && state.recording.words && state.place.ayah && audio && seekTo === null) {
+    const { place, recording } = state;
+    const path = wordsFile(recording.id, place.surah);
+    const words = peek<WordTimes>(path);
+    if (!words) void loadWords(path);
+    const word = wordAt(words?.[place.ayah - 1], audio.currentTime * 1000);
+    if (word !== null) at = { place, word };
+  }
+  const key = at ? `${at.place.surah}:${at.place.ayah}:${at.word}` : "";
+  if (key === shownWord) return;
+  shownWord = key;
+  onWord?.(at);
+}
+
+/** Loads a surah's word times once; after a failure, not again before a while. */
+let failedAt = -Infinity;
+async function loadWords(path: string) {
+  if (performance.now() - failedAt < 30_000) return;
+  if (!(await load(path)).ok) failedAt = performance.now();
 }
 
 // ---------- the lock screen ----------

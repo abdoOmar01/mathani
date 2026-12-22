@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { DB_PATH, TAFSIRS, TAJWEED_RULES } from "./common.ts";
 
+import { WORDS_DIR } from "./recitation-words.ts";
 import { RECITATIONS_DIR } from "./recitations.ts";
 import { isWordToken } from "./common.ts";
 import { auditMutashabihat } from "./mutashabihat-audit.ts";
 import { auditQiraat, staleExplanations } from "./qiraat-audit.ts";
-import { RECORDINGS, type RecitationTimes } from "../src/lib/reciters.ts";
+import { RECORDINGS, type RecitationTimes, type WordTimes } from "../src/lib/reciters.ts";
 import { KNOWN_TAFSIR_GAPS } from "./tafsir-gaps.ts";
 
 const db = new DatabaseSync(DB_PATH, { readOnly: true });
@@ -404,6 +405,30 @@ for (const r of RECORDINGS) {
   const times = JSON.parse(readFileSync(join(RECITATIONS_DIR, `${r.id}.json`), "utf8")) as RecitationTimes;
   const bad = counts.flatMap((n, i) => (times[i]?.length === n + 2 ? [] : [i + 1]));
   check(`recitations: ${r.id} has a time for every ayah`, counts.length === 114 && times.length === 114 && !bad.length, bad.join(","));
+  if (!r.words) continue;
+  // Its words' (pipeline/recitation-words.ts): in order, none that is not in the ayah, all of them, and about where the ayah is.
+  const lengths = all("SELECT surah, ayah, text_uthmani t FROM ayahs ORDER BY id").map((x) => [Number(x.surah), Number(x.ayah), String(x.t).split(" ").filter((t) => t && isWordToken(t)).length]);
+  const words = JSON.parse(readFileSync(join(WORDS_DIR, `${r.id}.json`), "utf8")) as WordTimes[];
+  const wrong: string[] = [];
+  let timed = 0;
+  for (const [s, a, n] of lengths) {
+    const entries = words[s - 1]?.[a - 1];
+    if (entries?.length === 0) continue; // followed as an ayah
+    timed++;
+    let word = -1;
+    let last = -Infinity;
+    const said = new Set<number>();
+    let ok = !!entries;
+    for (const e of entries ?? []) {
+      const [w, t] = typeof e === "number" ? [word + 1, e] : e;
+      ok &&= w >= 0 && w < n && t > last;
+      said.add((word = w));
+      last = t;
+    }
+    ok &&= said.size === n && last > times[s - 1][a] - 3000 && last < times[s - 1][a + 1] + 1000;
+    if (!ok) wrong.push(`${s}:${a}`);
+  }
+  check(`recitations: ${r.id}'s words`, !wrong.length && timed > 6000, `${timed} ayahs${wrong.length ? `; wrong: ${wrong.length}: ${wrong.slice(0, 20).join(", ")}` : ""}`);
 }
 
 db.close();

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { WordHighlight } from "@/components/WordHighlight";
 import { showToast } from "@/components/AyahActions";
 import { ReciterPicker } from "@/components/ReaderPickers";
 import { findAnchor } from "@/components/ScrollToHash";
@@ -170,6 +171,7 @@ export function AudioPlayer() {
       {player && player.place.ayah > 0 && (
         <style>{`[data-reader="${player.place.riwaya}"] [data-anchor="${placeAnchor(player.place)}"]{background-color:var(--playing);border-radius:.375rem}`}</style>
       )}
+      {player && settings.words && <WordHighlight />}
       <div className="mx-auto flex h-14 max-w-4xl items-center gap-1 px-2 sm:gap-2 sm:px-4">
         {now && (
           <button type="button" className={ICON} onClick={() => step(-1)} disabled={!now.before} aria-label="الآية السابقة" title="الآية السابقة">

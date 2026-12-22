@@ -61,6 +61,8 @@ export interface Settings {
   usul: boolean;
   /** Who recites (AudioPlayer), where he recorded the riwaya read in (recordingFor). */
   reciter: ReciterId;
+  /** Mark each word as it is recited, where the recording's words are timed (WordHighlight). */
+  words: boolean;
 }
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   riwaya: "hafs",
   usul: true,
   reciter: "husary",
+  words: true,
 };
 const isFont = (f: unknown): f is QuranFont => QURAN_FONTS.some((x) => x.id === f);
 export const SCALE_MIN = 0.8;
@@ -125,6 +128,7 @@ export function parseSettings(raw: string | null): Settings {
       riwaya: isRiwaya(s.riwaya) ? s.riwaya : "hafs",
       usul: s.usul !== false,
       reciter: isReciter(s.reciter) ? s.reciter : "husary",
+      words: s.words !== false,
     };
   } catch {
     return DEFAULT_SETTINGS;

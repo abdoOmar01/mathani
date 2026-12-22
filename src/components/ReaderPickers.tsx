@@ -24,8 +24,8 @@ const riwayatOf = (reciter: ReciterId) =>
     .map((r) => rawiOf(r.label))
     .join("، ");
 
-/** Who recites a riwaya, among those who recorded it. */
+/** Who recites a riwaya, among those who recorded it; those whose words are followed as they recite are marked. */
 export function ReciterPicker({ riwaya, value, variant }: { riwaya: string; value: ReciterId; variant?: "field" | "inline" }) {
-  const options = recitersOf(riwaya).map((r) => ({ value: r.id, title: r.name, sub: riwayatOf(r.id) }));
+  const options = recitersOf(riwaya).map((r) => ({ value: r.id, title: r.name, sub: riwayatOf(r.id), badge: recordingFor(r.id, riwaya)?.words ? "كلمة بكلمة" : undefined }));
   return <Picker label="القارئ" value={recordingFor(value, riwaya)?.reciter ?? value} options={options} onChange={chooseReciter} variant={variant} />;
 }
