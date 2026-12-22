@@ -153,8 +153,8 @@ export function PageTurn({ prev, next, ahead, shallow }: { prev?: string; next?:
     const onTouchStart = (e: TouchEvent) => {
       const t = e.touches[0];
       // One finger only (pinch-zoom is not a page turn), not while text is being selected, and not
-      // in an open popover (the sidebar, the settings).
-      const inPopover = (e.target as Element).closest?.("[popover]") || [...document.querySelectorAll(":popover-open")].some(shown);
+      // in an open popover (the sidebar, the settings) or on the recitation's bar.
+      const inPopover = (e.target as Element).closest?.("[popover]") || [...document.querySelectorAll(":popover-open")].some(shown) || (e.target as Element).closest?.(".audio-bar");
       start =
         e.touches.length === 1 && !inPopover && !getSelection()?.toString()
           ? { x: t.clientX, y: t.clientY, t: e.timeStamp }

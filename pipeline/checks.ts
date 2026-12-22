@@ -1,10 +1,14 @@
 // Sanity checks for data/quran.db. Usage: node pipeline/checks.ts
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { DB_PATH, TAFSIRS, TAJWEED_RULES } from "./common.ts";
 
+import { RECITATIONS_DIR } from "./recitations.ts";
 import { isWordToken } from "./common.ts";
 import { auditMutashabihat } from "./mutashabihat-audit.ts";
 import { auditQiraat, staleExplanations } from "./qiraat-audit.ts";
+import { RECORDINGS, type RecitationTimes } from "../src/lib/reciters.ts";
 import { KNOWN_TAFSIR_GAPS } from "./tafsir-gaps.ts";
 
 const db = new DatabaseSync(DB_PATH, { readOnly: true });
@@ -388,6 +392,18 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
     one(`SELECT w.kind FROM riwaya_words w JOIN ayahs a ON a.id = w.hafs_ayah_id WHERE riwaya = ? AND a.surah = ? AND a.ayah = ? AND hafs_form = ?`, riwaya, s, a, text)?.kind;
   check("riwayat: Qalun's «مَلِكِ» (1:4) is farsh", kindOn("qalun", 1, 4, "مَٰلِكِ") === "farsh");
   check("riwayat: Warsh's «يُومِنُونَ» (2:3) is usul", kindOn("warsh", 2, 3, "يُؤۡمِنُونَ") === "usul");
+}
+
+// The recordings' times (pipeline/recitations.ts): as many ayahs in each surah as the riwaya has.
+for (const r of RECORDINGS.filter((x) => x.kind === "surah")) {
+  const counts = (
+    r.riwaya === "hafs"
+      ? all("SELECT ayah_count n FROM surahs ORDER BY id")
+      : all("SELECT max(ayah) n FROM riwaya_words WHERE riwaya = ? GROUP BY surah ORDER BY surah", r.riwaya)
+  ).map((x) => Number(x.n));
+  const times = JSON.parse(readFileSync(join(RECITATIONS_DIR, `${r.id}.json`), "utf8")) as RecitationTimes;
+  const bad = counts.flatMap((n, i) => (times[i]?.length === n + 2 ? [] : [i + 1]));
+  check(`recitations: ${r.id} has a time for every ayah`, counts.length === 114 && times.length === 114 && !bad.length, bad.join(","));
 }
 
 db.close();

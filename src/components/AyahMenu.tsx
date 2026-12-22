@@ -5,7 +5,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { markSaved } from "@/components/AyahActions";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
 import { placePopover } from "@/lib/popover";
+import { preparePlay } from "@/lib/player";
 import { arNum, ayahAnchor, ayahInfoHref } from "@/lib/quran-text";
+import { parsePlayKey, playKey } from "@/lib/reciters";
 
 // When the menu last closed: a tap outside it closes it, and that tap is not also a tap on the page
 // (ReaderChrome would show or hide the bars).
@@ -19,14 +21,15 @@ interface Open {
   target: string; // the id of the text the copy and share buttons copy
   refLabel: string;
   bookmark: { key: string; label: string; href: string };
+  play?: string; // what the listen button plays; none where the riwaya has no recording
   anchor: DOMRect;
   keyboard: boolean;
 }
 
 /**
  * The ayah menu of the mushaf page view: a tap on an ayah's end sign (a link to its tafsir page,
- * rendered by AyahText with `menu`) opens a small menu by the sign instead, with the tafsir, save,
- * copy and share. The link still works as a link (a new tab, a middle click, before the page's
+ * rendered by AyahText with `menu`) opens a small menu by the sign instead, with the tafsir, listen,
+ * save, copy and share. The link still works as a link (a new tab, a middle click, before the page's
  * scripts have loaded). The buttons are the usual data-ayah-action buttons, handled by
  * AyahActionsHandler; the text they copy is the ayah's row in the ayahs view (in the page, hidden).
  */
@@ -50,6 +53,9 @@ export function AyahMenu() {
       const [surah, ayah] = d.hafs ? d.hafs.split(":").map(Number) : [Number(at[1]), Number(at[2])];
       const name = d.name ?? "";
       const label = d.menuLabel ?? `سورة ${name} · الآية ${arNum(ayah)}`;
+      const play = d.hafs ? d.play : playKey("hafs", surah, ayah);
+      const recited = parsePlayKey(play);
+      if (recited) preparePlay(recited.riwaya); // so that a tap on «استماع» starts at once
       setOpen({
         surah,
         ayah,
@@ -61,6 +67,7 @@ export function AyahMenu() {
           label,
           href: d.bmHref ?? `/page/${page}#${ayahAnchor(surah, ayah)}`,
         },
+        play,
         anchor: link.getBoundingClientRect(),
         keyboard: e.detail === 0, // Enter on the focused link
       });
@@ -116,7 +123,7 @@ export function AyahMenu() {
           التفسير وعلوم الآية
         </Link>
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted">
-          <AyahActionButtons target={open.target} refLabel={open.refLabel} href={tafsir} bookmark={open.bookmark} />
+          <AyahActionButtons target={open.target} refLabel={open.refLabel} href={tafsir} bookmark={open.bookmark} play={open.play} />
         </div>
       </div>
     </div>

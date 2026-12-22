@@ -3,6 +3,7 @@ import { AyahActionButtons } from "@/components/AyahActionButtons";
 import { AyahText } from "@/components/AyahText";
 import type { Ayah, WaqfType } from "@/lib/db";
 import { arNum, ayahAnchor, ayahInfoHref, type TajweedRun } from "@/lib/quran-text";
+import { playKey } from "@/lib/reciters";
 
 /** The marks of an ayah with أسباب النزول / الناسخ والمنسوخ entries: links to those sections. */
 const MARK = "rounded-full border border-accent/40 px-2.5 py-0.5 text-accent hover:bg-accent-soft";
@@ -58,6 +59,7 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, mutash
                 refLabel={`${name}: ${arNum(a.ayah)}`}
                 href={ayahInfoHref(a.surah, a.ayah)}
                 bookmark={{ key: `${a.surah}:${a.ayah}`, label, href: readHref }}
+                play={playKey("hafs", a.surah, a.ayah)}
               />
               {asbab > 0 && (
                 <Link href={`${ayahInfoHref(a.surah, a.ayah)}#asbab`} className={MARK}>

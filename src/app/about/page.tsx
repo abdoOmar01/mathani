@@ -21,6 +21,7 @@ const KIND_LABEL: Record<string, string> = {
   qiraat: "القراءات",
   mutashabih: "المتشابه اللفظي",
   riwaya: "نص الروايات",
+  recitation: "التلاوات",
 };
 
 export default function AboutPage() {

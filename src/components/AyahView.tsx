@@ -21,6 +21,7 @@ import { TajweedSection } from "@/components/TajweedSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
 import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
 import { arNum, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
+import { playKey } from "@/lib/reciters";
 
 const META = "/data/meta.json";
 /**
@@ -249,7 +250,7 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
           </p>
           <RiwayaAyahBox surah={s} ayah={a} of="ayah-text" />
           <div className="mt-3 flex justify-center gap-2 text-xs text-muted">
-            <AyahActionButtons target="ayah-text" refLabel={`${surah.name}: ${arNum(a)}`} href={self} bookmark={place} />
+            <AyahActionButtons target="ayah-text" refLabel={`${surah.name}: ${arNum(a)}`} href={self} bookmark={place} play={playKey("hafs", s, a)} />
           </div>
           <nav aria-label="أقسام الصفحة" className="mt-4 flex flex-wrap justify-center gap-1.5 text-sm">
             {jumps.map(([id, title]) => (
