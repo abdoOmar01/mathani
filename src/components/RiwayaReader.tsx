@@ -8,7 +8,7 @@ import { QuranWord } from "@/components/AyahText";
 import { GharibData } from "@/components/GharibData";
 import { MushafFit } from "@/components/MushafFit";
 import { OpeningFrame } from "@/components/OpeningFrame";
-import { PageTurn } from "@/components/PageTurn";
+import { PageTurn, onReturn } from "@/components/PageTurn";
 import { TrackReading, TrackVisibleAyahs } from "@/components/ReadingProgress";
 import { RiwayaSwitch } from "@/components/RiwayaRedirect";
 import { ScrollToHash } from "@/components/ScrollToHash";
@@ -81,11 +81,16 @@ export function RiwayaReader() {
       } else setFailed(key);
     });
     // The pages either side, and the one after next (reading on), so that turning to them is instant.
-    if (n < PAGES) void load(riwayaPageFile(riwaya, n + 1));
-    if (n > 1) void load(riwayaPageFile(riwaya, n - 1));
-    if (n + 1 < PAGES) void load(riwayaPageFile(riwaya, n + 2));
+    const preload = () => {
+      if (n < PAGES) void load(riwayaPageFile(riwaya, n + 1));
+      if (n > 1) void load(riwayaPageFile(riwaya, n - 1));
+      if (n + 1 < PAGES) void load(riwayaPageFile(riwaya, n + 2));
+    };
+    preload();
+    const stop = onReturn(preload); // load() starts again only what failed
     return () => {
       live = false;
+      stop();
     };
   }, [riwaya, n, valid, key]);
 

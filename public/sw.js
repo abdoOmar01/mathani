@@ -1,6 +1,9 @@
 // Offline support: pages and data are cached as they are visited, or all at once from /offline.
 // - Build assets (/_next/static, fonts, icons) are immutable → cache first.
 // - Pages, RSC payloads and /data/ files → network first, falling back to the cache when offline.
+//   What a page turn waits for (the mushaf pages' RSC payloads, and /data/ but for the tafsirs) also
+//   falls back to it when the network is slow (SLOW_MS), and the cached copy is replaced when the
+//   answer comes.
 //   A page's search part is read in the browser (the ayah page is one page for every ayah:
 //   /ayah/?s=2&a=255), so offline any cached copy of the same page serves.
 //
@@ -82,18 +85,55 @@ async function cacheFirst(request) {
   return response;
 }
 
-async function networkFirst(event) {
-  const { request } = event;
+// Pages read their search part in the browser (/ayah/?s=2&a=255, /search/?q=…): any cached copy of
+// the same page serves.
+const cachedCopy = async (request) => (await caches.match(request)) ?? caches.match(request, { ignoreSearch: true });
+
+// How long the network has before a cached copy is served in its place: less once it has been slow, as
+// a page's preload is several requests, one after the other.
+const SLOW_MS = 1000;
+const STILL_SLOW_MS = 200;
+let slowAt = -Infinity;
+/** The network's answer, or undefined if it is slow. Rejects if there is no network. */
+async function unlessSlow(fetched) {
+  let timer;
+  const slow = new Promise((resolve) => {
+    timer = setTimeout(
+      () => {
+        slowAt = Date.now();
+        resolve();
+      },
+      Date.now() - slowAt < 30_000 ? STILL_SLOW_MS : SLOW_MS,
+    );
+  });
   try {
-    const response = await fetch(request);
-    if (response.ok) {
-      event.waitUntil(putStamped(request, response.clone()).then(refreshExpired));
+    return await Promise.race([fetched, slow]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Whether a cached copy may be served while the network is slow, not only when it fails. */
+const notWorthWaiting = ({ pathname }, request) =>
+  request.cache === "default" && // not the offline download, which is there to fetch new copies
+  ((pathname.startsWith(`${BASE}page/`) && pathname.endsWith(".txt")) ||
+    (pathname.startsWith(`${BASE}data/`) && !pathname.startsWith(EXPIRING)));
+
+async function networkFirst(event, url) {
+  const { request } = event;
+  const fetched = fetch(request);
+  // Stored even if the cached copy has been served by then: the worker is kept alive for it.
+  event.waitUntil(
+    fetched.then((response) => (response.ok ? putStamped(request, response.clone()).then(refreshExpired) : undefined)).catch(() => {}),
+  );
+  try {
+    if (notWorthWaiting(url, request)) {
+      const response = (await unlessSlow(fetched)) ?? (await cachedCopy(request));
+      if (response) return response;
     }
-    return response;
+    return await fetched;
   } catch (err) {
-    // Pages read their search part in the browser (/ayah/?s=2&a=255, /search/?q=…): any cached
-    // copy of the same page serves.
-    const cached = (await caches.match(request)) ?? (await caches.match(request, { ignoreSearch: true }));
+    const cached = await cachedCopy(request);
     if (cached) return cached;
     if (request.mode === "navigate") {
       const home = await caches.match(BASE);
@@ -103,9 +143,28 @@ async function networkFirst(event) {
   }
 }
 
+/**
+ * Next.js starts a page's preload with a HEAD request, to learn whether the page is there or has moved.
+ * With the network slow or gone, the answer is yes (every mushaf page is there), so that it goes on to
+ * ask for the page's payloads, which may be cached.
+ */
+async function pageExists(request) {
+  try {
+    const response = await unlessSlow(fetch(request));
+    if (response) return response;
+  } catch {
+    // offline
+  }
+  return new Response(null, { status: 200 });
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  if (request.method === "HEAD" && url.origin === self.location.origin && url.pathname.startsWith(`${BASE}page/`)) {
+    event.respondWith(pageExists(request));
+    return;
+  }
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  event.respondWith(isStatic(url) ? cacheFirst(request) : networkFirst(event));
+  event.respondWith(isStatic(url) ? cacheFirst(request) : networkFirst(event, url));
 });

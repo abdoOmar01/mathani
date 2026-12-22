@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true, // /page/3/ → page/3/index.html, which every static host resolves
   basePath,
+  experimental: {
+    // How long the browser keeps a page it has preloaded, in memory (seconds). The default, 5 minutes,
+    // is less than a reader may take over two mushaf pages: the next one was then downloaded again as it
+    // was turned to (PageTurn). The pages never change within a build, and hold no tafsir.
+    staleTimes: { static: 24 * 60 * 60 },
+  },
   turbopack: {
     rules: {
       "*.css": {

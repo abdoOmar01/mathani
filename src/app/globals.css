@@ -281,9 +281,10 @@ input:focus-visible {
 :root[data-riwaya-hold] .riwaya-redirect {
   display: none;
 }
-/* Switching riwaya (RiwayaRedirect): the page stays until the new one has loaded, dimmed if that
-   takes more than a moment. */
-:root[data-switching] .turn-page {
+/* Switching riwaya (RiwayaRedirect), or turning to a page still downloading (PageTurn): the page stays
+   until the new one has loaded, dimmed if that takes more than a moment. */
+:root[data-switching] .turn-page,
+:root[data-turn-wait] .turn-page {
   opacity: 0.55;
   transition: opacity 0.2s 0.15s;
 }
