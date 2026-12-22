@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { arNum, ayahHref, hafsWord, hizbLabel, surahHref, tajweedRuns, tokenize } from "./quran-text.ts";
+import { arNum, ayahHref, hafsWord, hizbLabel, quotation, rangeLabel, surahHref, tajweedRuns, tokenize } from "./quran-text.ts";
 
 describe("tokenize", () => {
   test("numbers words and attaches pause marks to the word before them", () => {
@@ -77,5 +77,19 @@ describe("tajweedRuns", () => {
       ),
       { 0: [[3, 6, "idgham_ghunnah"]], 1: [[0, 1, "idgham_ghunnah"]], 2: [[1, 3, "madda_munfasil"]] },
     );
+  });
+});
+
+describe("quoted ayahs", () => {
+  const baqara = (ayah: number) => ({ surah: "البقرة", ayah });
+  test("names one ayah, several, and across surahs", () => {
+    assert.equal(rangeLabel(baqara(255), baqara(255)), "البقرة: ٢٥٥");
+    assert.equal(rangeLabel(baqara(255), baqara(257)), "البقرة: ٢٥٥–٢٥٧");
+    assert.equal(rangeLabel({ surah: "الفلق", ayah: 5 }, { surah: "الناس", ayah: 2 }), "الفلق: ٥ – الناس: ٢");
+  });
+  test("puts the reference after the text, with the riwaya when it is not Hafs", () => {
+    assert.equal(quotation("نص", "البقرة: ٢"), "نص ﴿البقرة: ٢﴾");
+    assert.equal(quotation("نص ﴿٢﴾ نص ﴿٣﴾", "البقرة: ٢–٣", { several: true }), "نص ﴿٢﴾ نص ﴿٣﴾ [البقرة: ٢–٣]");
+    assert.equal(quotation("نص", "البقرة: ٢", { riwaya: "ورش عن نافع" }), "نص ﴿البقرة: ٢﴾ برواية ورش عن نافع");
   });
 });

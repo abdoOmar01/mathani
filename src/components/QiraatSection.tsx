@@ -163,7 +163,7 @@ function ReaderFilter({ meta, chosen }: { meta: Meta; chosen: string }) {
       aria-pressed={chosen === key}
       onClick={() => writePref(QIRAAT_READER_KEY, key)}
       className={`rounded-full border px-2.5 py-0.5 text-xs ${
-        chosen === key ? "border-accent bg-accent text-white" : "border-border hover:border-accent hover:text-accent"
+        chosen === key ? "border-accent bg-accent text-surface" : "border-border hover:border-accent hover:text-accent"
       }`}
     >
       {label}

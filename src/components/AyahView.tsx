@@ -20,7 +20,7 @@ import { RiwayaAyahBox } from "@/components/RiwayaText";
 import { TajweedSection } from "@/components/TajweedSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
 import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
-import { arNum, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
+import { arNum, ayahAnchor, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
 import { playKey } from "@/lib/reciters";
 
 const META = "/data/meta.json";
@@ -245,7 +245,7 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
             تفسير سورة {surah.name} الآية {arNum(a)}
           </h1>
           <p className="q-hero">
-            <AyahText id="ayah-text" text={ayah.text} number={a} waqfTypes={waqfTypes} wordSpans gharib={gharib} />
+            <AyahText id="ayah-text" anchor={ayahAnchor(s, a)} text={ayah.text} number={a} waqfTypes={waqfTypes} wordSpans gharib={gharib} />
             <GharibData data={gharibData} />
           </p>
           <RiwayaAyahBox surah={s} ayah={a} of="ayah-text" />

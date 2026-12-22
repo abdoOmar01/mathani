@@ -6,6 +6,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { BookmarkButton, AyahActionButtons } from "@/components/AyahActionButtons";
 import { QuranWord } from "@/components/AyahText";
 import { GharibData } from "@/components/GharibData";
+import { WirdDone } from "@/components/Khatma";
 import { MushafFit } from "@/components/MushafFit";
 import { OpeningFrame } from "@/components/OpeningFrame";
 import { PageTurn, onReturn } from "@/components/PageTurn";
@@ -30,7 +31,7 @@ import {
   type RiwayaPageWord,
 } from "@/lib/ayah-data";
 import type { Surah } from "@/lib/db";
-import { markWordPopupClosed, placePopover } from "@/lib/popover";
+import { markPopupClosed, placePopover } from "@/lib/popover";
 import { RIWAYAT } from "@/lib/prefs";
 import { arNum, ayahAnchor, ayahInfoHref, revelationLabel, surahAnchor } from "@/lib/quran-text";
 import { hasAudio, playKey } from "@/lib/reciters";
@@ -364,6 +365,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
         })}
       </div>
 
+      <WirdDone page={n} />
       <Pager riwaya={r} page={n} prev={prev} next={next} bottom />
       <p className="reader-hint text-center text-xs text-muted">
         <span className="view-page">الكلمات المسطَّرة تخالف فيها الروايةُ حفصًا: اضغط عليها لترى كلمة حفص وحكمها · </span>
@@ -601,7 +603,7 @@ function WordPopup({ words }: { words: RiwayaPageWord[] }) {
       aria-label={`الكلمة ${text}`}
       className="ayah-menu rw-popup"
       onBeforeToggle={(e) => {
-        if (e.newState === "closed") markWordPopupClosed();
+        if (e.newState === "closed") markPopupClosed();
       }}
       onToggle={(e) => {
         if (e.newState === "closed") setOpen(null);

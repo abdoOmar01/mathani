@@ -8,6 +8,7 @@ import { AudioPlayer } from "@/components/AudioPlayer";
 import { GharibPopup } from "@/components/GharibPopup";
 import { Logo } from "@/components/Logo";
 import { NavDrawer } from "@/components/NavDrawer";
+import { SelectionBar } from "@/components/SelectionBar";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { fitBootScript } from "@/lib/mushaf-fit";
@@ -119,6 +120,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/" className="hover:text-foreground">السور</Link>
               <Link href="/#juz" className="hover:text-foreground">الأجزاء</Link>
               <Link href="/bookmarks" className="hover:text-foreground">المحفوظات</Link>
+              <Link href="/khatma" className="hover:text-foreground">الختمة</Link>
               <Link href="/about" className="hover:text-foreground hidden sm:inline">المصادر</Link>
             </div>
             <div className="ms-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
@@ -158,6 +160,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <WaqfTooltip />
         <AyahActionsHandler />
         <AudioPlayer />
+        <SelectionBar />
         <GharibPopup />
         <ServiceWorkerRegister />
       </body>

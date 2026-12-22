@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { showToast } from "@/components/AyahActions";
 import { readPref, subscribePrefs } from "@/lib/prefs";
 import {
   BOOKMARKS_KEY,
@@ -79,7 +80,8 @@ export function SavedList({ limit }: { limit?: number }) {
                 <button
                   type="button"
                   onClick={() => {
-                    if (!e.note || confirm("حذف هذا الموضع مع ملاحظته؟")) forget(e.key);
+                    const undo = forget(e.key);
+                    showToast(e.note ? "حُذف الموضع مع ملاحظته" : "أُزيلت من المحفوظات", { label: "تراجع", run: undo });
                   }}
                   aria-label={`حذف ${e.label}`}
                   className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-accent-soft hover:text-foreground"
@@ -114,7 +116,7 @@ export function SavedBackup() {
   const upload = async (f: File | undefined) => {
     if (!f) return;
     const r = importSaved(await f.text());
-    setStatus(r ? `تم الاستيراد: المواضع المحفوظة ${arNum(r.bookmarks)}، والملاحظات ${arNum(r.notes)}.` : "هذا الملف ليس نسخة من محفوظات هذا التطبيق.");
+    setStatus(r ? `تم الاستيراد: المواضع المحفوظة ${arNum(r.bookmarks)}، والملاحظات ${arNum(r.notes)}${r.khatma ? "، والختمة" : ""}.` : "هذا الملف ليس نسخة من محفوظات هذا التطبيق.");
     if (file.current) file.current.value = "";
   };
 
@@ -123,7 +125,7 @@ export function SavedBackup() {
     <section className="space-y-2 text-sm">
       <h2 className="font-bold">نسخة احتياطية</h2>
       <p className="text-muted">
-        المحفوظات والملاحظات على هذا الجهاز وهذا المتصفح فقط، وقد تضيع بمسح بيانات المتصفح. احفظ منها نسخة في ملف،
+        المحفوظات والملاحظات والختمة على هذا الجهاز وهذا المتصفح فقط، وقد تضيع بمسح بيانات المتصفح. احفظ منها نسخة في ملف،
         واستوردها على جهاز آخر (تُدمج مع الموجود).
       </p>
       <div className="flex flex-wrap items-center gap-2">

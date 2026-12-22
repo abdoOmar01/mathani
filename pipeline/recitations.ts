@@ -57,6 +57,39 @@ async function fetchTimings({ from, read }: Recording["timing"], surah: number, 
   }
 }
 
+// Quran.com's recording of Abdul Basit is everyayah.com's files, one per ayah, joined end to end, and its times
+// are the lengths of those files at 192 kbps, 24 bytes a ms, added up. Each file ends in a tag that is not
+// sound, though, so the times fall behind by 5 ms an ayah: 1.2 s by the end of a surah of 227. Checked against the
+// sound of nine ayahs across three surahs, they are right to 80 ms with the tags taken out.
+const BYTES_PER_MS = 24;
+const TAG_BYTES = 128;
+const withoutTags = (times: number[]) => times.map((t, ayah) => (ayah > 1 ? t - Math.round(((ayah - 1) * TAG_BYTES) / BYTES_PER_MS) : t));
+
+/**
+ * al-Baqara by Abdul Basit, whose times Quran.com has wrong from its 13th ayah on: some fifty ayahs, short or
+ * long, are given about ten seconds each, so that by the last the times are 17 minutes behind. The file played
+ * (Recording.files) is the same recording, with the basmala; so each ayah starts where the lengths of those before
+ * it add up to, from where the first starts. Checked against the sound of all 286: right to 10 ms.
+ */
+const BAQARA_START = 4470;
+async function baqaraTimes(r: Recording): Promise<number[]> {
+  const lengths: number[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < 286) {
+      const i = next++;
+      const url = `${r.basmala}/002${String(i + 1).padStart(3, "0")}.mp3`;
+      const res = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+      lengths[i] = (Number(res.headers.get("content-length")) - TAG_BYTES) / BYTES_PER_MS;
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
+  const times = [0, BAQARA_START];
+  for (const ms of lengths) times.push(times.at(-1)! + ms);
+  return times.map(Math.round);
+}
+
 /** The ayah count of each surah in a riwaya's own numbering. */
 const countsOf = (riwaya: string) => (riwaya === "hafs" ? quranWords().counts : readMushaf(riwaya).surahs.map((s) => s.ayah_count));
 
@@ -67,7 +100,11 @@ async function build(r: Recording) {
   const worker = async () => {
     while (next < 114) {
       const s = next++;
-      times[s] = surahTimes(await fetchTimings(r.timing, s + 1), r.riwaya, s + 1, counts[s]);
+      if (r.files?.[s + 1]) times[s] = await baqaraTimes(r);
+      else {
+        const published = surahTimes(await fetchTimings(r.timing, s + 1), r.riwaya, s + 1, counts[s]);
+        times[s] = r.timing.from === "quran.com" ? withoutTags(published) : published;
+      }
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker));

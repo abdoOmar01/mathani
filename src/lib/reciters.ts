@@ -27,6 +27,10 @@ export interface Recording {
   timing: { from: "mp3quran" | "quran.com"; read: number };
   /** Its files are named 2.mp3, not 002.mp3. */
   unpadded?: boolean;
+  /** Surahs played from another file than the others', whose addresses follow one rule. */
+  files?: Record<number, string>;
+  /** Its words are timed too (WordTimes). */
+  words?: true;
   /** Its surahs start at their first ayah: the folder of the basmalas to play before them (002000.mp3). */
   basmala?: string;
 }
@@ -34,7 +38,7 @@ export interface Recording {
 const MP3QURAN = "https://cdn.mp3quran.net/audio";
 const mp3quran = (read: number) => ({ from: "mp3quran" as const, read });
 export const RECORDINGS: Recording[] = [
-  { id: "husary-hafs", reciter: "husary", riwaya: "hafs", base: `${MP3QURAN}/mahmoud-husary/r1`, timing: mp3quran(118) },
+  { id: "husary-hafs", reciter: "husary", riwaya: "hafs", base: `${MP3QURAN}/mahmoud-husary/r1`, timing: mp3quran(118), words: true },
   { id: "husary-warsh", reciter: "husary", riwaya: "warsh", base: `${MP3QURAN}/mahmoud-husary/r3`, timing: mp3quran(120) },
   { id: "husary-qalun", reciter: "husary", riwaya: "qalun", base: `${MP3QURAN}/mahmoud-husary/r5`, timing: mp3quran(270) },
   { id: "husary-duri", reciter: "husary", riwaya: "duri", base: `${MP3QURAN}/mahmoud-husary/r4`, timing: mp3quran(269) },
@@ -47,12 +51,16 @@ export const RECORDINGS: Recording[] = [
     base: "https://download.quranicaudio.com/qdc/abdul_baset/murattal",
     timing: { from: "quran.com", read: 2 },
     unpadded: true,
+    // Its al-Baqara is of a varying bitrate: a browser asked for a time in it lands up to 17 seconds away.
+    // This is the same recording at a steady 192 kbps (see baqaraTimes in pipeline/recitations.ts).
+    files: { 2: "https://download.quranicaudio.com/quran/abdul_basit_murattal/002.mp3" },
+    words: true,
     basmala: "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps",
   },
   // everyayah's copy is clearer, but numbers some ayahs wrongly (surahs 26 and 67; 67:31 is missing).
   { id: "abdulbasit-warsh", reciter: "abdulbasit", riwaya: "warsh", base: `${MP3QURAN}/abdulbasit-abdulsamad/r2`, timing: mp3quran(52) },
   { id: "banna-hafs", reciter: "banna", riwaya: "hafs", base: `${MP3QURAN}/mahmoud-banna/r1`, timing: mp3quran(121) },
-  { id: "minshawi-hafs", reciter: "minshawi", riwaya: "hafs", base: `${MP3QURAN}/muhammad-minshawi/r1`, timing: mp3quran(112) },
+  { id: "minshawi-hafs", reciter: "minshawi", riwaya: "hafs", base: `${MP3QURAN}/muhammad-minshawi/r1`, timing: mp3quran(112), words: true },
 ];
 
 /** The reciters who recorded a riwaya, in order; none for al-Bazzi, Qunbul, al-Susi and Shu'ba. */
@@ -73,7 +81,7 @@ export type RecitationTimes = number[][];
 export const recitationFile = (id: string) => `/data/audio/${id}.json`;
 
 const three = (n: number) => String(n).padStart(3, "0");
-export const surahUrl = (r: Recording, surah: number) => `${r.base}/${r.unpadded ? surah : three(surah)}.mp3`;
+export const surahUrl = (r: Recording, surah: number) => r.files?.[surah] ?? `${r.base}/${r.unpadded ? surah : three(surah)}.mp3`;
 export const basmalaUrl = (r: Recording, surah: number) => `${r.basmala}/${three(surah)}000.mp3`;
 
 /**
@@ -125,3 +133,72 @@ export function placeBeside(r: Recording, all: RecitationTimes, { riwaya, surah,
 
 /** Which of two places comes first in the mushaf: negative when `a` does. */
 export const comparePlaces = (a: Place, b: Place) => a.surah - b.surah || a.ayah - b.ayah;
+
+// ---------- repeating ----------
+
+/** Ayahs recited over and over, to memorize them: each `each` times, and all of them `rounds` times (or Infinity). */
+export interface Repeat {
+  from: Place;
+  to: Place;
+  each: number;
+  rounds: number;
+}
+/** Which time it is: of the ayah, and of the whole range (from 1). */
+export interface RepeatCount {
+  said: number;
+  round: number;
+}
+export const FIRST_TIME: RepeatCount = { said: 1, round: 1 };
+
+export const inRepeat = ({ from, to }: Repeat, place: Place) => {
+  const at = { ...place, ayah: place.ayah || 1 }; // a basmala goes with its surah's first ayah
+  return place.riwaya === from.riwaya && comparePlaces(at, from) >= 0 && comparePlaces(at, to) <= 0;
+};
+
+/** Where a round starts: with the surah's basmala when it is recited from its first ayah on, but not for that ayah alone. */
+export const repeatStart = (r: Recording, all: RecitationTimes, { from, to }: Repeat): Place =>
+  from.ayah === 1 && comparePlaces(from, to) ? { ...from, ayah: openingOf(r, all, from.surah) } : from;
+
+/**
+ * What is recited once a place has been, and which time that is: the next ayah, the same one again, or the
+ * range's first. Null at the end of the last round, or of the mushaf.
+ */
+export function placeAfter(
+  r: Recording,
+  all: RecitationTimes,
+  place: Place,
+  repeat: Repeat | null,
+  count: RepeatCount,
+): { place: Place | null; count: RepeatCount } {
+  if (!repeat) return { place: placeBeside(r, all, place, 1), count: FIRST_TIME };
+  if (place.ayah && count.said < repeat.each) return { place, count: { ...count, said: count.said + 1 } };
+  const { round } = count;
+  if (comparePlaces(place, repeat.to) < 0) return { place: placeBeside(r, all, place, 1), count: { said: 1, round } };
+  if (round >= repeat.rounds) return { place: null, count: FIRST_TIME };
+  return { place: repeatStart(r, all, repeat), count: { said: 1, round: round + 1 } };
+}
+
+// ---------- the words ----------
+
+/**
+ * When each word of a surah is recited, by ayah: its words in the order recited, as the time (ms, in the
+ * surah's file) of the word that follows the one before, or [word, time] of another: the reciter went back.
+ * An ayah without them is empty. Written by pipeline/recitation-words.ts for the recordings
+ * whose words are timed (Recording.words), and served by surah as /data/audio/words/<id>/<surah>.json.
+ */
+export type WordTimes = (number | [word: number, time: number])[][];
+export const wordsFile = (id: string, surah: number) => `/data/audio/words/${id}/${surah}.json`;
+
+/** The word of an ayah being recited at a time (ms), by its number in the ayah (from 0); null when it has no times. */
+export function wordAt(ayah: WordTimes[number] | undefined, ms: number): number | null {
+  if (!ayah?.length) return null;
+  let word = -1;
+  for (const [i, entry] of ayah.entries()) {
+    const [w, time] = typeof entry === "number" ? [word + 1, entry] : entry;
+    // The first from the ayah's own start on, which is not to the ms where its first word is; but what the
+    // reciter says before it (أعوذ بالله) is none.
+    if (time > ms + (i ? 0 : 1500)) break;
+    word = w;
+  }
+  return word < 0 ? null : word;
+}

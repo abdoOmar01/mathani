@@ -158,6 +158,21 @@ input:focus-visible {
     opacity 0.2s,
     translate 0.2s;
 }
+/* With something to do (undo): it can be tapped. */
+.toast[data-action]:not([data-hidden]) {
+  pointer-events: auto;
+}
+.toast button {
+  margin-inline-start: 0.75rem;
+  padding: 0.35rem 0.25rem;
+  margin-block: -0.35rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.toast[data-hidden] button {
+  visibility: hidden;
+}
 .toast:empty,
 .toast[data-hidden] {
   opacity: 0;
@@ -167,6 +182,83 @@ input:focus-visible {
   .toast {
     transition: none;
   }
+}
+
+/* ---------- Selected text (<SelectionBar>) ---------- */
+:root {
+  --selected: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+::selection {
+  background: var(--selected);
+}
+/* Where a finger is the pointer, a long press on the mushaf page picks the whole ayah, not a word. */
+@media (pointer: coarse) {
+  .view-page {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+.selection-bar {
+  position: absolute; /* beside the words, moving with them */
+  z-index: 25;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+.selection-actions {
+  display: flex;
+  gap: 0.1rem;
+}
+.selection-action {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.6rem;
+  font-size: 0.8125rem;
+}
+.selection-action svg {
+  width: 1rem;
+  height: 1rem;
+}
+.selection-action:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+/* Ayahs picked on the page: at the bottom of the screen, over the reader's other bars. */
+.selection-bar[data-kind="ayahs"] {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 45;
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
+  border-bottom: 0;
+  border-radius: 1rem 1rem 0 0;
+
+  & .selection-action {
+    flex: 1;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.45rem 0.1rem;
+    font-size: 0.75rem;
+  }
+  & .selection-action svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+/* The page can be scrolled clear of it, to reach its last lines. */
+:root[data-selecting] body {
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom)) !important;
+}
+:root[data-selecting] .toast {
+  bottom: calc(7.5rem + env(safe-area-inset-bottom));
 }
 
 /* ---------- Quran text ---------- */
@@ -555,6 +647,26 @@ input:focus-visible {
       display: block;
       margin-top: 0.35rem;
     }
+    /* Over the page's number, and above the bars while they show. */
+    & .wird-done {
+      position: fixed;
+      inset-inline: 0;
+      bottom: calc(0.2rem + env(safe-area-inset-bottom));
+      z-index: 20;
+      margin: 0;
+      pointer-events: none;
+    }
+    & .wird-done button {
+      min-height: 2rem;
+      box-shadow: 0 2px 10px rgb(0 0 0 / 0.15);
+      pointer-events: auto;
+    }
+    &.chrome-shown .wird-done {
+      bottom: calc(4rem + var(--bottom-bar));
+    }
+    &[data-selecting] .wird-done {
+      display: none;
+    }
     & .pager-bottom {
       bottom: 0;
       width: auto;
@@ -650,6 +762,10 @@ input:focus-visible {
 }
 :root[data-audio] {
   --bottom-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+}
+/* The word being recited (<WordHighlight>), over its ayah's tint. */
+::highlight(recited-word) {
+  background-color: color-mix(in srgb, var(--accent) 38%, transparent);
 }
 .audio-bar {
   position: fixed;
@@ -1166,6 +1282,190 @@ input:focus-visible {
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
 }
 
+/* ---------- A panel of settings (the reader's, the recitation's) ----------
+   On a phone, a sheet along the bottom of the screen; elsewhere, by its button. */
+.sheet {
+  visibility: visible; /* whatever the bar it is in is, on a phone */
+  position: fixed;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+  @media (max-width: 639px) {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 85dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+    transition: translate 0.2s ease-out;
+    &::backdrop {
+      background: rgb(0 0 0 / 0.3);
+    }
+    @starting-style {
+      &:popover-open {
+        translate: 0 100%;
+      }
+    }
+  }
+  @media (min-width: 640px) {
+    width: 20rem;
+    max-height: calc(100dvh - 5rem);
+    border-radius: 1rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+/* The recitation's options, over its bar, at the end its button is. */
+@media (min-width: 640px) {
+  .play-options {
+    inset: auto auto calc(var(--bottom-bar) + 0.5rem) max(1rem, (100vw - 56rem) / 2 + 1rem);
+    max-height: calc(100dvh - var(--bottom-bar) - 5rem);
+  }
+}
+
+/* ---------- A list to choose from (<Picker>) ---------- */
+.picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  text-align: start;
+}
+.picker-field {
+  width: 100%;
+  min-height: 2.75rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--background);
+  font-size: 0.875rem;
+}
+.picker-field:hover,
+.picker[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.picker-inline {
+  gap: 0.15rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.picker-inline:hover,
+.picker-inline[aria-expanded="true"] {
+  color: var(--foreground);
+}
+.picker svg {
+  transition: rotate 0.15s;
+}
+.picker[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+.picker-value {
+  display: grid;
+  min-width: 0;
+}
+.picker-box {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+.picker-box:popover-open {
+  display: flex;
+}
+.picker-filter {
+  margin: 0.4rem 0.4rem 0;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--background);
+  font-size: 1rem; /* under 16px, iOS zooms the page into the field */
+  outline: none;
+}
+.picker-filter:focus {
+  border-color: var(--accent);
+}
+.picker-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem;
+  outline: none;
+}
+.picker-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.65rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.picker-option[data-active] {
+  background: var(--accent-soft);
+}
+.picker-option[aria-selected="true"] {
+  font-weight: 700;
+  color: var(--accent);
+}
+.picker-check {
+  visibility: hidden;
+}
+.picker-option[aria-selected="true"] .picker-check {
+  visibility: visible;
+}
+.picker-badge {
+  flex-shrink: 0;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--gold);
+}
+@media (prefers-reduced-motion: reduce) {
+  .picker svg {
+    transition: none;
+  }
+}
+
+/* ---------- «أتممت ورد اليوم» (<WirdDone>), under the last page of today's wird ---------- */
+.wird-done {
+  display: flex;
+  justify-content: center;
+
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    padding-inline: 1.1rem;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--accent);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+}
+
 /* ---------- Navigation sidebar (<NavDrawer>) ----------
    A popover along the right edge (the start side in RTL), full height, sliding in. */
 .nav-drawer {
@@ -1218,15 +1518,40 @@ input:focus-visible {
   }
 }
 
-/* Reader settings popover, under the header's settings button (left end in RTL). */
+/* Reader settings, under the header's settings button (left end in RTL), or a sheet on a phone (.sheet). */
 .settings-popover {
-  position: fixed;
-  inset: 3.75rem auto auto 1rem;
+  padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
 }
-@media (min-width: 56rem) {
+@media (min-width: 640px) {
   .settings-popover {
-    left: calc((100vw - 56rem) / 2 + 1rem);
+    inset: 3.75rem auto auto max(1rem, (100vw - 56rem) / 2 + 1rem);
   }
+}
+.settings-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  margin: 0 -1rem 1rem;
+  padding: 0.5rem 1rem 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+
+  & button {
+    flex: 1;
+    min-height: 2.75rem;
+    border-bottom: 2px solid transparent;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  & button[aria-selected="true"] {
+    border-color: var(--accent);
+    font-weight: 700;
+    color: var(--foreground);
+  }
+}
+.settings-popover > a {
+  margin-top: 1rem;
 }
 
 /* ---------- Tafsir HTML (sanitized in pipeline/build-db.ts) ---------- */

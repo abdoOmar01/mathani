@@ -156,7 +156,8 @@ const SWIPE_PX = 50;
 const SWIPE_MS = 800;
 
 function onKey(e: KeyboardEvent) {
-  if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  // Taken already: moving along a row of tabs or choices.
+  if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const el = e.target as HTMLElement;
   // Typing, or moving around an open popover (the sidebar, the settings).
   if (el.closest("input, textarea, select, [contenteditable], [popover]")) return;
@@ -178,7 +179,8 @@ const selected = () => getSelection()?.toString() ?? "";
 /** The swipe being made: where and when it began, on what, and the text selected then. */
 let swipe: { x: number; y: number; t: number; el: EventTarget; text: string } | null = null;
 
-function endSwipe() {
+/** Drops the swipe being made: the finger is doing something else (a long press, SelectionBar). */
+export function endSwipe() {
   swipe?.el.removeEventListener("touchmove", onTouchMove as EventListener);
   swipe?.el.removeEventListener("touchend", endSwipe);
   swipe?.el.removeEventListener("touchcancel", endSwipe);
