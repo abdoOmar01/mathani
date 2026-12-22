@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { markSaved } from "@/components/AyahActions";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
+import { selectAyah } from "@/components/SelectionBar";
 import { markPopupClosed, placePopover } from "@/lib/popover";
 import { preparePlay } from "@/lib/player";
 import { arNum, ayahAnchor, ayahInfoHref } from "@/lib/quran-text";
@@ -17,6 +18,7 @@ interface Open {
   refLabel: string;
   bookmark: { key: string; label: string; href: string };
   play?: string; // what the listen button plays; none where the riwaya has no recording
+  at: string; // its place on the page (data-anchor)
   anchor: DOMRect;
   keyboard: boolean;
 }
@@ -63,6 +65,7 @@ export function AyahMenu() {
           href: d.bmHref ?? `/page/${page}#${ayahAnchor(surah, ayah)}`,
         },
         play,
+        at: at[0],
         anchor: link.getBoundingClientRect(),
         keyboard: e.detail === 0, // Enter on the focused link
       });
@@ -119,6 +122,14 @@ export function AyahMenu() {
         </Link>
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted">
           <AyahActionButtons target={open.target} refLabel={open.refLabel} href={tafsir} bookmark={open.bookmark} play={open.play} />
+          {/* The way to several ayahs, also for those who do not know the long press, or cannot make it. */}
+          <button
+            type="button"
+            className="rounded-full border border-border px-3 py-1 hover:border-accent hover:text-accent"
+            onClick={() => selectAyah(open.at, open.keyboard)}
+          >
+            تحديد آيات
+          </button>
         </div>
       </div>
     </div>

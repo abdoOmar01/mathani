@@ -2,9 +2,11 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { cleanText } from "@/lib/ayah-dom";
 import { withBase } from "@/lib/base-path";
 import { play } from "@/lib/player";
 import { readPref, subscribePrefs } from "@/lib/prefs";
+import { quotation } from "@/lib/quran-text";
 import { parsePlayKey } from "@/lib/reciters";
 import { BOOKMARKS_KEY, parseBookmarks, toggleBookmark } from "@/lib/saved";
 
@@ -41,6 +43,23 @@ export function showToast(message: string, action?: { label: string; run: () => 
     toastTimer = setTimeout(() => (el.matches(":hover, :focus-within") ? wait() : hide()), action ? 6000 : 1800);
   };
   wait();
+}
+
+/** Copies a text, or opens the device's share sheet with it and a link (copies both where there is none). */
+export async function copyOrShare(share: boolean, { text, title, href, several }: { text: string; title: string; href: string; several?: boolean }) {
+  const url = new URL(withBase(href), location.origin).toString();
+  const what = several ? "الآيات" : "الآية";
+  try {
+    if (share && navigator.share) {
+      await navigator.share({ title, text, url });
+      return;
+    }
+    await navigator.clipboard.writeText(share ? `${text}\n${url}` : text);
+    showToast(share ? `نُسخت ${what} مع رابطها` : `نُسخت ${what}`);
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") return; // the share sheet was dismissed
+    showToast(share ? "تعذّرت المشاركة" : "تعذّر النسخ");
+  }
 }
 
 /**
@@ -106,23 +125,8 @@ export function AyahActionsHandler() {
         : document.documentElement.dataset.riwaya && target
           ? document.querySelector<HTMLElement>(`.riwaya-text[data-riwaya-of="${CSS.escape(target)}"]`)
           : null;
-      const clone = (riwaya ?? el).cloneNode(true) as HTMLElement;
-      clone.querySelectorAll(".ayah-end, .qf-hafs, .rw-note").forEach((n) => n.remove()); // the text only
-      const ayahText = (clone.textContent ?? "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
-      const text = `${ayahText} ﴿${ref}﴾${riwaya ? ` برواية ${riwaya.dataset.name}` : ""}`;
-      const url = new URL(withBase(href), location.origin).toString();
-
-      try {
-        if (ayahAction === "share" && navigator.share) {
-          await navigator.share({ title: ref, text, url });
-          return;
-        }
-        await navigator.clipboard.writeText(ayahAction === "share" ? `${text}\n${url}` : text);
-        showToast(ayahAction === "share" ? "نُسخت الآية مع رابطها" : "نُسخت الآية");
-      } catch (e) {
-        if (e instanceof DOMException && e.name === "AbortError") return; // the share sheet was dismissed
-        showToast(ayahAction === "share" ? "تعذّرت المشاركة" : "تعذّر النسخ");
-      }
+      const text = quotation(cleanText(riwaya ?? el), ref, { riwaya: riwaya?.dataset.name });
+      await copyOrShare(ayahAction === "share", { text, title: ref, href });
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);

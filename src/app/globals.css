@@ -184,6 +184,83 @@ input:focus-visible {
   }
 }
 
+/* ---------- Selected text (<SelectionBar>) ---------- */
+:root {
+  --selected: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+::selection {
+  background: var(--selected);
+}
+/* Where a finger is the pointer, a long press on the mushaf page picks the whole ayah, not a word. */
+@media (pointer: coarse) {
+  .view-page {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+.selection-bar {
+  position: absolute; /* beside the words, moving with them */
+  z-index: 25;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+.selection-actions {
+  display: flex;
+  gap: 0.1rem;
+}
+.selection-action {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.6rem;
+  font-size: 0.8125rem;
+}
+.selection-action svg {
+  width: 1rem;
+  height: 1rem;
+}
+.selection-action:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+/* Ayahs picked on the page: at the bottom of the screen, over the reader's other bars. */
+.selection-bar[data-kind="ayahs"] {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 45;
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
+  border-bottom: 0;
+  border-radius: 1rem 1rem 0 0;
+
+  & .selection-action {
+    flex: 1;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.45rem 0.1rem;
+    font-size: 0.75rem;
+  }
+  & .selection-action svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+/* The page can be scrolled clear of it, to reach its last lines. */
+:root[data-selecting] body {
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom)) !important;
+}
+:root[data-selecting] .toast {
+  bottom: calc(7.5rem + env(safe-area-inset-bottom));
+}
+
 /* ---------- Quran text ---------- */
 .quran {
   font-family: var(--quran-font), serif;

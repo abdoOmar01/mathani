@@ -20,6 +20,23 @@ export function hizbLabel(quarter: number) {
   return `${part}الحزب ${arNum(hizb)}`;
 }
 
+/** An ayah as a reference names it. */
+export interface AyahRef {
+  surah: string; // the surah's name
+  ayah: number;
+}
+
+/** «البقرة: ٢٥٥», «البقرة: ٢٥٥–٢٥٧», «الفلق: ٥ – الناس: ٢». */
+export function rangeLabel(from: AyahRef, to: AyahRef) {
+  const one = (r: AyahRef) => `${r.surah}: ${arNum(r.ayah)}`;
+  if (from.surah !== to.surah) return `${one(from)} – ${one(to)}`;
+  return from.ayah === to.ayah ? one(from) : `${one(from)}–${arNum(to.ayah)}`;
+}
+
+/** Copied text with its reference, naming a riwaya other than Hafs. Ayahs with their numbers in them (`several`) take it in brackets. */
+export const quotation = (text: string, ref: string, { several = false, riwaya }: { several?: boolean; riwaya?: string } = {}) =>
+  `${text} ${several ? `[${ref}]` : `﴿${ref}﴾`}${riwaya ? ` برواية ${riwaya}` : ""}`;
+
 export const WAQF_CODES = new Set(["ۖ", "ۗ", "ۘ", "ۙ", "ۚ", "ۛ", "ۜ"]);
 const RUB_EL_HIZB = "۞";
 const SAJDA_MARK = "۩";

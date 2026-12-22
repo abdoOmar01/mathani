@@ -8,6 +8,7 @@ import { AudioPlayer } from "@/components/AudioPlayer";
 import { GharibPopup } from "@/components/GharibPopup";
 import { Logo } from "@/components/Logo";
 import { NavDrawer } from "@/components/NavDrawer";
+import { SelectionBar } from "@/components/SelectionBar";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { fitBootScript } from "@/lib/mushaf-fit";
@@ -158,6 +159,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <WaqfTooltip />
         <AyahActionsHandler />
         <AudioPlayer />
+        <SelectionBar />
         <GharibPopup />
         <ServiceWorkerRegister />
       </body>

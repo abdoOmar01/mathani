@@ -179,7 +179,8 @@ const selected = () => getSelection()?.toString() ?? "";
 /** The swipe being made: where and when it began, on what, and the text selected then. */
 let swipe: { x: number; y: number; t: number; el: EventTarget; text: string } | null = null;
 
-function endSwipe() {
+/** Drops the swipe being made: the finger is doing something else (a long press, SelectionBar). */
+export function endSwipe() {
   swipe?.el.removeEventListener("touchmove", onTouchMove as EventListener);
   swipe?.el.removeEventListener("touchend", endSwipe);
   swipe?.el.removeEventListener("touchcancel", endSwipe);

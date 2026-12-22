@@ -144,7 +144,13 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
 - **Copy / share** each ayah with its reference (one delegated handler: `AyahActionsHandler`, which also
   shows a short confirmation, read out by screen readers).
 - **Ayah menu** (`AyahMenu`, page view): a tap on an ayah's end sign opens a small menu by it (tafsir,
-  listen, save, copy, share); the sign is still a link to the tafsir (a new tab, a middle click).
+  listen, save, copy, share, select several); the sign is still a link to the tafsir (a new tab, a middle
+  click).
+- **Selecting text** (`SelectionBar`, `src/lib/ayah-dom.ts`): on a phone's mushaf page a long press picks the
+  whole ayah, and a tap on another the ayahs up to it, with a bar to copy, share, listen or open the tafsir;
+  with a mouse, the same bar comes beside the words selected. The phone's own selection, by word, is kept in
+  the ayahs view. Copied text is in whole words, in Tanzil's letters whatever the font shows, with the
+  number of each ayah (drawn by CSS on the page), and with «نسخ» its reference and riwaya.
 - **Recitation** (`AudioPlayer`, `src/lib/player.ts`, `src/lib/reciters.ts`): murattal, by al-Husary, Abdul
   Basit, al-Banna or al-Minshawi («القارئ» in the settings, or in the bar), surah after surah until stopped.
   The bar at the bottom of every reader page plays the page from its top; a button on each surah's title
