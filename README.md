@@ -103,7 +103,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
 - **Search** (`src/lib/search.ts`, client-side over `/search-index.json`, works offline once loaded): ignores
   diacritics and hamza/ta-marbuta/alef-maqsura variants; references like `2:255`, `البقرة 255`, `الكهف`,
   `صفحة 50` jump directly; exact-phrase matches rank first; 1–2 letter words match whole words only.
-- **Reading settings** (header): Quran font (the Madinah mushaf's own, KFGQPC Uthmanic Script HAFS, by
+- **Reading settings** (header; a panel in three tabs, a sheet at the bottom of the screen on phones): Quran font (the Madinah mushaf's own, KFGQPC Uthmanic Script HAFS, by
   default; Amiri Quran, Scheherazade New, Noto Naskh), text size, theme (system, light, sepia, dark; a
   picked theme also sets the browser bar's colour), tajweed colours, غريب words, similar places and keeping the screen on while
   reading (Screen Wake Lock, where supported), saved in localStorage and applied before first paint
@@ -175,6 +175,10 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   times and the whole as often as wanted, then rests at its start; a speed from ½ to 1½, kept in the
   settings; and a sleep timer (15, 30 or 60 minutes, or the surah's end), which stops at the end of an ayah.
   What comes next is `placeAfter` in `src/lib/reciters.ts`; the player moves within the same `<audio>` element.
+- **Khatma** (`/khatma`, `src/lib/khatma.ts`, `Khatma.tsx`): reading the mushaf through, in so many days or so
+  many pages a day. The day's wird is on the home page; what is left is spread over the days left, so a
+  day missed does not double the next. Pages count only when the reader says so («أتممت ورد اليوم», on the last
+  page of the wird or on `/khatma`), not as they are turned. Kept on the device, and in the backup file.
 - **Tajweed colours** (a reading setting, off by default): the rules' letters are coloured in both views
   of the reader, as in a printed tajweed mushaf (silent letters greyed). The places come down to the
   letter (`tajweed_marks.char_from/char_to`, `tajweedRuns` in `src/lib/quran-text.ts`).

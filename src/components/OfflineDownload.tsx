@@ -16,7 +16,7 @@ interface Item {
 }
 
 // Pages that hold no data of their own, so that every part of the app opens offline.
-const SHELLS = ["/", "/ayah/", "/search/", "/bookmarks/", "/tajweed/", "/about/", "/offline/"];
+const SHELLS = ["/", "/ayah/", "/search/", "/bookmarks/", "/khatma/", "/tajweed/", "/about/", "/offline/"];
 
 const mb = (bytes: number) => `${arNum(Math.max(0.1, Math.round(bytes / 1e5) / 10))} ميغابايت`;
 

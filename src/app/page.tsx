@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { KhatmaCard } from "@/components/Khatma";
 import { ContinueReading } from "@/components/ReadingProgress";
 import { SavedList } from "@/components/SavedList";
 import { SurahFilter } from "@/components/SurahFilter";
@@ -58,7 +59,10 @@ export default function Home() {
 
   return (
     <div className="space-y-10">
-      <ContinueReading />
+      <div className="space-y-3">
+        <ContinueReading />
+        <KhatmaCard />
+      </div>
       <SavedList limit={5} />
       <InstallPrompt />
       {/* id="juz": the header's «الأجزاء» (/#juz) lands here, and SurahFilter opens the juz tab. */}

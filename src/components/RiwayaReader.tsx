@@ -6,6 +6,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { BookmarkButton, AyahActionButtons } from "@/components/AyahActionButtons";
 import { QuranWord } from "@/components/AyahText";
 import { GharibData } from "@/components/GharibData";
+import { WirdDone } from "@/components/Khatma";
 import { MushafFit } from "@/components/MushafFit";
 import { OpeningFrame } from "@/components/OpeningFrame";
 import { PageTurn, onReturn } from "@/components/PageTurn";
@@ -364,6 +365,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
         })}
       </div>
 
+      <WirdDone page={n} />
       <Pager riwaya={r} page={n} prev={prev} next={next} bottom />
       <p className="reader-hint text-center text-xs text-muted">
         <span className="view-page">الكلمات المسطَّرة تخالف فيها الروايةُ حفصًا: اضغط عليها لترى كلمة حفص وحكمها · </span>

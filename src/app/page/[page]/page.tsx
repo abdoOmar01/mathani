@@ -6,6 +6,7 @@ import { BookmarkButton } from "@/components/AyahActionButtons";
 import { AyahList } from "@/components/AyahList";
 import { AyahText } from "@/components/AyahText";
 import { GharibData } from "@/components/GharibData";
+import { WirdDone } from "@/components/Khatma";
 import { MushafFit } from "@/components/MushafFit";
 import { OpeningFrame } from "@/components/OpeningFrame";
 import { PageTurn } from "@/components/PageTurn";
@@ -259,6 +260,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
         })}
       </div>
 
+      <WirdDone page={page} />
       {pager("bottom")}
       <p className="reader-hint text-center text-xs text-muted">
         <span className="view-page">اضغط على رقم الآية لعرض تفسيرها أو الاستماع إليها أو حفظها أو نسخها · </span>

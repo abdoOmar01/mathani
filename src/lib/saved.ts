@@ -1,5 +1,6 @@
 // Bookmarks and notes, kept on the device (localStorage, through prefs.ts so every view of them
 // updates together). Pure parsing helpers are exported for tests.
+import { KHATMA_KEY, parseKhatma, readKhatma, type Khatma } from "./khatma.ts";
 import { readPref, writePref } from "./prefs.ts"; // relative, so node --test can load this module
 
 export const BOOKMARKS_KEY = "bookmarks";
@@ -136,15 +137,17 @@ export interface Backup {
   version: 1;
   bookmarks: Bookmark[];
   notes: Record<string, Note>;
+  /** The khatma being read; files from before there was one have none. */
+  khatma?: Khatma;
 }
 
-export const exportSaved = (): Backup => ({ app: "quran-sciences", version: 1, bookmarks: readBookmarks(), notes: readNotes() });
+export const exportSaved = (): Backup => ({ app: "quran-sciences", version: 1, bookmarks: readBookmarks(), notes: readNotes(), khatma: readKhatma() ?? undefined });
 
 /**
- * Merges a backup into what is saved here: places in both keep the more recent copy. Returns how
- * many bookmarks and notes the file held, or null if it is not a backup of this app.
+ * Merges a backup into what is saved here: places in both keep the more recent copy, as does
+ * the khatma. Returns how many bookmarks and notes the file held, and whether a khatma, or null if it is not a backup of this app.
  */
-export function importSaved(json: string): { bookmarks: number; notes: number } | null {
+export function importSaved(json: string): { bookmarks: number; notes: number; khatma: boolean } | null {
   let data: Partial<Backup>;
   try {
     data = JSON.parse(json);
@@ -162,5 +165,8 @@ export function importSaved(json: string): { bookmarks: number; notes: number } 
   const notes = readNotes();
   for (const [k, n] of Object.entries(incomingNotes)) if ((notes[k]?.at ?? -1) < n.at) notes[k] = n;
   writePref(NOTES_KEY, JSON.stringify(notes));
-  return { bookmarks: incoming.length, notes: Object.keys(incomingNotes).length };
+
+  const khatma = parseKhatma(JSON.stringify(data.khatma ?? null));
+  if (khatma && khatma.at > (readKhatma()?.at ?? -1)) writePref(KHATMA_KEY, JSON.stringify(khatma));
+  return { bookmarks: incoming.length, notes: Object.keys(incomingNotes).length, khatma: !!khatma };
 }
