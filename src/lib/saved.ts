@@ -74,14 +74,24 @@ export function toggleBookmark(place: Omit<Bookmark, "at">): boolean {
   return !saved;
 }
 
-/** Removes a place's bookmark and its note. */
-export function forget(key: string) {
-  writePref(BOOKMARKS_KEY, JSON.stringify(readBookmarks().filter((b) => b.key !== key)));
-  const notes = readNotes();
-  if (notes[key]) {
+/** Removes a place's bookmark and its note; what it returns puts them back. */
+export function forget(key: string): () => void {
+  const bookmark = readBookmarks().find((b) => b.key === key);
+  const note = readNotes()[key];
+  const put = (list: Bookmark[], notes: Record<string, Note>) => {
+    if (bookmark) writePref(BOOKMARKS_KEY, JSON.stringify(list));
+    if (note) writePref(NOTES_KEY, JSON.stringify(notes));
+  };
+  const without = () => {
+    const notes = readNotes();
     delete notes[key];
-    writePref(NOTES_KEY, JSON.stringify(notes));
-  }
+    return [readBookmarks().filter((b) => b.key !== key), notes] as const;
+  };
+  put(...without());
+  return () => {
+    const [list, notes] = without();
+    put(bookmark ? [bookmark, ...list].sort((a, b) => b.at - a.at) : list, note ? { ...notes, [key]: note } : notes);
+  };
 }
 
 /** Saves the note on an ayah; an empty note is removed. */

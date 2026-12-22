@@ -30,7 +30,7 @@ import {
   type RiwayaPageWord,
 } from "@/lib/ayah-data";
 import type { Surah } from "@/lib/db";
-import { markWordPopupClosed, placePopover } from "@/lib/popover";
+import { markPopupClosed, placePopover } from "@/lib/popover";
 import { RIWAYAT } from "@/lib/prefs";
 import { arNum, ayahAnchor, ayahInfoHref, revelationLabel, surahAnchor } from "@/lib/quran-text";
 import { hasAudio, playKey } from "@/lib/reciters";
@@ -601,7 +601,7 @@ function WordPopup({ words }: { words: RiwayaPageWord[] }) {
       aria-label={`الكلمة ${text}`}
       className="ayah-menu rw-popup"
       onBeforeToggle={(e) => {
-        if (e.newState === "closed") markWordPopupClosed();
+        if (e.newState === "closed") markPopupClosed();
       }}
       onToggle={(e) => {
         if (e.newState === "closed") setOpen(null);

@@ -158,6 +158,21 @@ input:focus-visible {
     opacity 0.2s,
     translate 0.2s;
 }
+/* With something to do (undo): it can be tapped. */
+.toast[data-action]:not([data-hidden]) {
+  pointer-events: auto;
+}
+.toast button {
+  margin-inline-start: 0.75rem;
+  padding: 0.35rem 0.25rem;
+  margin-block: -0.35rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.toast[data-hidden] button {
+  visibility: hidden;
+}
 .toast:empty,
 .toast[data-hidden] {
   opacity: 0;
@@ -1164,6 +1179,123 @@ input:focus-visible {
   border-radius: 1rem;
   background: var(--surface);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+
+/* ---------- A list to choose from (<Picker>) ---------- */
+.picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  text-align: start;
+}
+.picker-field {
+  width: 100%;
+  min-height: 2.75rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--background);
+  font-size: 0.875rem;
+}
+.picker-field:hover,
+.picker[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.picker-inline {
+  gap: 0.15rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.picker-inline:hover,
+.picker-inline[aria-expanded="true"] {
+  color: var(--foreground);
+}
+.picker svg {
+  transition: rotate 0.15s;
+}
+.picker[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+.picker-value {
+  display: grid;
+  min-width: 0;
+}
+.picker-box {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+.picker-box:popover-open {
+  display: flex;
+}
+.picker-filter {
+  margin: 0.4rem 0.4rem 0;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--background);
+  font-size: 1rem; /* under 16px, iOS zooms the page into the field */
+  outline: none;
+}
+.picker-filter:focus {
+  border-color: var(--accent);
+}
+.picker-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem;
+  outline: none;
+}
+.picker-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.65rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.picker-option[data-active] {
+  background: var(--accent-soft);
+}
+.picker-option[aria-selected="true"] {
+  font-weight: 700;
+  color: var(--accent);
+}
+.picker-check {
+  visibility: hidden;
+}
+.picker-option[aria-selected="true"] .picker-check {
+  visibility: visible;
+}
+.picker-badge {
+  flex-shrink: 0;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--gold);
+}
+@media (prefers-reduced-motion: reduce) {
+  .picker svg {
+    transition: none;
+  }
 }
 
 /* ---------- Navigation sidebar (<NavDrawer>) ----------

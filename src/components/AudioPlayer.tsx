@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { showToast } from "@/components/AyahActions";
+import { ReciterPicker } from "@/components/ReaderPickers";
 import { findAnchor } from "@/components/ScrollToHash";
 import { load, riwayaHref, riwayaIndexFile, surahFile, type DataMeta, type RiwayaIndex, type SurahData } from "@/lib/ayah-data";
 import { getPlayer, onPlayerError, play, preparePlay, reciterChanged, step, stop, subscribePlayer, toggle } from "@/lib/player";
@@ -202,18 +203,7 @@ export function AudioPlayer() {
             {now ? now.title : `استماع من أول الصفحة ${arNum(top!.page)}`}
           </p>
           {reciters.length > 1 ? (
-            <select
-              value={reciter}
-              onChange={(e) => chooseReciter(e.target.value as ReciterId)}
-              aria-label="القارئ"
-              className="max-w-full cursor-pointer truncate bg-transparent text-xs text-muted hover:text-foreground"
-            >
-              {reciters.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+            <ReciterPicker riwaya={riwaya} value={reciter} variant="inline" />
           ) : (
             <p className="truncate text-xs text-muted">{reciterName(reciter)}</p>
           )}

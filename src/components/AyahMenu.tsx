@@ -4,15 +4,10 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { markSaved } from "@/components/AyahActions";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
-import { placePopover } from "@/lib/popover";
+import { markPopupClosed, placePopover } from "@/lib/popover";
 import { preparePlay } from "@/lib/player";
 import { arNum, ayahAnchor, ayahInfoHref } from "@/lib/quran-text";
 import { parsePlayKey, playKey } from "@/lib/reciters";
-
-// When the menu last closed: a tap outside it closes it, and that tap is not also a tap on the page
-// (ReaderChrome would show or hide the bars).
-let closedAt = -Infinity;
-export const ayahMenuJustClosed = () => performance.now() - closedAt < 500;
 
 interface Open {
   surah: number; // the Hafs ayah (its tafsir page)
@@ -107,7 +102,7 @@ export function AyahMenu() {
       aria-label={label}
       className="ayah-menu"
       onBeforeToggle={(e) => {
-        if (e.newState === "closed") closedAt = performance.now();
+        if (e.newState === "closed") markPopupClosed();
       }}
       onToggle={(e) => {
         if (e.newState === "closed") setOpen(null);

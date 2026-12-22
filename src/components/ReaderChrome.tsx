@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { ayahMenuJustClosed } from "@/components/AyahMenu";
-import { gharibPopupJustClosed } from "@/components/GharibPopup";
-import { waqfTipJustClosed, wordPopupJustClosed } from "@/lib/popover";
+import { popupJustClosed } from "@/lib/popover";
 import { SETTINGS_KEY, parseSettings, readPref, subscribePrefs, writePref } from "@/lib/prefs";
 
 /** Set once the reader has hidden the bars themselves: until then a reader page opens with them shown. */
@@ -33,7 +31,7 @@ export function ReaderChrome() {
       const el = e.target as Element;
       // Anywhere on the page or beside it (landscape), but not on the bars themselves.
       if (!el.closest?.("main") || el.closest(".reader-topbar, .mushaf-pager") || root.dataset.view === "ayahs") return;
-      if (el.closest("a, button, input, .waqf, .ayah-menu, .rw-diff") || ayahMenuJustClosed() || gharibPopupJustClosed() || wordPopupJustClosed() || waqfTipJustClosed()) return;
+      if (el.closest("a, button, input, .waqf, .ayah-menu, .rw-diff") || popupJustClosed()) return;
       // A غريب word, while they are marked (Settings.gharib): the tap opens its meaning.
       if ("gharib" in root.dataset && el.closest("[data-gh]")) return;
       if (getSelection()?.toString()) return; // selecting text, not tapping
@@ -45,7 +43,8 @@ export function ReaderChrome() {
       if (!readPref(TIP_KEY)) writePref(TIP_KEY, "1");
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && root.classList.contains("chrome-shown")) {
+      // With a menu open, Escape is for the menu alone.
+      if (e.key === "Escape" && !document.querySelector(":popover-open") && root.classList.contains("chrome-shown")) {
         root.classList.remove("chrome-shown");
         seen();
       }

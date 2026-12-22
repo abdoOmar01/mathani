@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSaved, parseBookmarks, parseNotes, tafsirHrefOf } from "./saved.ts";
+import { BOOKMARKS_KEY, NOTES_KEY, forget, mergeSaved, parseBookmarks, parseNotes, tafsirHrefOf } from "./saved.ts";
 
 const b = (key: string, at: number) => ({ key, href: `/page/1#${key}`, label: key, at });
 
@@ -34,4 +34,24 @@ describe("mergeSaved", () => {
 test("tafsir links only for ayahs", () => {
   assert.equal(tafsirHrefOf("2:255"), "/ayah/?s=2&a=255");
   assert.equal(tafsirHrefOf("p50"), undefined);
+});
+
+test("forget: what it returns puts the bookmark and the note back, beside what was saved since", () => {
+  const store = new Map<string, string>();
+  const globals = globalThis as { localStorage?: unknown; window?: unknown };
+  Object.defineProperty(globals, "localStorage", {
+    configurable: true,
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) },
+  });
+  globals.window = new EventTarget();
+  const note = { ...b("2:255", 3), text: "ن" };
+  store.set(BOOKMARKS_KEY, JSON.stringify([b("p3", 20), b("2:255", 10)]));
+  store.set(NOTES_KEY, JSON.stringify({ "2:255": note }));
+  const undo = forget("2:255");
+  assert.deepEqual(parseBookmarks(store.get(BOOKMARKS_KEY)!).map((x) => x.key), ["p3"]);
+  assert.deepEqual(parseNotes(store.get(NOTES_KEY)!), {});
+  store.set(BOOKMARKS_KEY, JSON.stringify([b("p9", 30), b("p3", 20)]));
+  undo();
+  assert.deepEqual(parseBookmarks(store.get(BOOKMARKS_KEY)!).map((x) => x.key), ["p9", "p3", "2:255"]);
+  assert.equal(parseNotes(store.get(NOTES_KEY)!)["2:255"].text, "ن");
 });

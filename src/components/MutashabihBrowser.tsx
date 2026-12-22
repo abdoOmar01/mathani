@@ -5,16 +5,19 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useSyncExternalStore } from "react";
 import { MarkedWords } from "@/components/MarkedWords";
 import { PairRow, NoteText } from "@/components/MutashabihSection";
+import { Picker } from "@/components/Picker";
+import { Segmented } from "@/components/Segmented";
 import { Credit, Loading, useDataFile } from "@/components/NuzulSections";
 import { mutashabihFile, surahFile, type DataMeta, type MutashabihData, type SurahData } from "@/lib/ayah-data";
 import { placesCount } from "@/lib/mutashabih";
 import { readPref, subscribePrefs, writePref } from "@/lib/prefs";
 import { arNum, ayahInfoHref, tokenize } from "@/lib/quran-text";
+import { surahMatcher } from "@/lib/search";
 
 /** The saved filter: "all", or (by default) only the places whose wording differs. */
 export const MUTASHABIH_FILTER_KEY = "mutashabih-filter";
 
-const FILTERS: [string, string][] = [
+const FILTERS: ["diff" | "all", string][] = [
   ["diff", "ما اختلف لفظه"],
   ["all", "كل المواضع"],
 ];
@@ -39,38 +42,35 @@ function Browser({ meta }: { meta: DataMeta }) {
   const similar = useDataFile<MutashabihData>(mutashabihFile(surah), true);
   const text = useDataFile<SurahData>(surahFile(surah), true);
   const name = meta.surahs[surah - 1].name;
+  const surahs = meta.surahs.map((x, i) => ({ value: String(i + 1), title: `${arNum(i + 1)}. ${x.name}` }));
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">
+        <div className="flex min-w-56 items-center gap-2 text-sm">
           <span className="text-muted">السورة</span>
-          <select
-            value={surah}
-            onChange={(e) => router.push(`/mutashabihat/?s=${e.target.value}`)}
-            className="rounded-lg border border-border bg-surface px-3 py-1.5"
-          >
-            {meta.surahs.map((x, i) => (
-              <option key={i} value={i + 1}>
-                {arNum(i + 1)}. {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div role="radiogroup" aria-label="المواضع المعروضة" className="flex rounded-full border border-border p-0.5 text-sm">
-          {FILTERS.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={filter === key}
-              onClick={() => writePref(MUTASHABIH_FILTER_KEY, key)}
-              className={`rounded-full px-3 py-1 ${filter === key ? "bg-accent text-white" : "text-muted hover:text-accent"}`}
-            >
-              {label}
-            </button>
-          ))}
+          <Picker
+            label="السورة"
+            value={String(surah)}
+            options={surahs}
+            onChange={(n) => router.push(`/mutashabihat/?s=${n}`)}
+            filter={{
+              placeholder: "اسم السورة أو رقمها",
+              matcher: (q) => {
+                const matches = surahMatcher(q);
+                return ({ value }) => matches(Number(value), meta.surahs[Number(value) - 1].name, meta.surahs[Number(value) - 1].translit);
+              },
+            }}
+          />
         </div>
+        <Segmented
+          label="المواضع المعروضة"
+          value={filter === "all" ? "all" : "diff"}
+          options={FILTERS}
+          onChange={(key) => writePref(MUTASHABIH_FILTER_KEY, key)}
+          className="flex rounded-full border border-border p-0.5 text-sm"
+          itemClass={(on) => `rounded-full px-3 py-1 ${on ? "bg-accent text-surface" : "text-muted hover:text-accent"}`}
+        />
       </div>
 
       {similar.status !== "done" || text.status !== "done" ? (

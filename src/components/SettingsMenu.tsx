@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import { chooseReciter } from "@/components/AudioPlayer";
+import { ReciterPicker, RiwayaPicker } from "@/components/ReaderPickers";
 import { holdHafsPage } from "@/components/RiwayaRedirect";
+import { Segmented } from "@/components/Segmented";
 import { arNum } from "@/lib/quran-text";
 import {
   QURAN_FONTS,
-  RIWAYAT,
   SCALE_MAX,
   SCALE_MIN,
   SETTINGS_KEY,
@@ -16,11 +16,10 @@ import {
   readPref,
   subscribePrefs,
   writePref,
-  type RiwayaKey,
   type Settings,
   type Theme,
 } from "@/lib/prefs";
-import { recitersOf, recordingFor, type ReciterId } from "@/lib/reciters";
+import { hasAudio } from "@/lib/reciters";
 
 const THEMES: [Theme, string][] = [
   ["system", "تلقائي"],
@@ -64,6 +63,19 @@ const FONT_VAR: Record<string, string> = {
   naskh: "var(--font-naskh)",
 };
 
+const FONTS = QURAN_FONTS.map(
+  (f) =>
+    [
+      f.id,
+      <span key={f.id}>
+        <span className="block text-xl leading-10" style={{ fontFamily: FONT_VAR[f.id] }}>
+          ٱلْحَمْدُ لِلَّهِ
+        </span>
+        <span className="block text-xs text-muted">{f.label}</span>
+      </span>,
+    ] as const,
+);
+
 /** Reader settings (Quran font and text size, theme) in a popover in the header. */
 export function SettingsMenu() {
   const raw = useSyncExternalStore(subscribePrefs, () => readPref(SETTINGS_KEY), () => null);
@@ -79,8 +91,6 @@ export function SettingsMenu() {
     applySettings(next);
     writePref(SETTINGS_KEY, JSON.stringify(next));
   };
-
-  const reciters = recitersOf(settings.riwaya);
 
   const btn = "size-9 grid place-items-center rounded-lg border border-border hover:border-accent disabled:opacity-40";
 
@@ -123,40 +133,19 @@ export function SettingsMenu() {
         </div>
         <div>
           <p className="text-sm font-bold mb-2">خط المصحف</p>
-          <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label="خط المصحف">
-            {QURAN_FONTS.map((f) => (
-              <button
-                key={f.id}
-                role="radio"
-                aria-checked={settings.font === f.id}
-                onClick={() => update({ font: f.id })}
-                className={`rounded-xl border px-1 pt-1 pb-1.5 ${
-                  settings.font === f.id ? "border-accent bg-accent-soft" : "border-border hover:border-accent"
-                }`}
-              >
-                <span className="block text-xl leading-10" style={{ fontFamily: FONT_VAR[f.id] }}>
-                  ٱلْحَمْدُ لِلَّهِ
-                </span>
-                <span className="block text-xs text-muted">{f.label}</span>
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="خط المصحف"
+            value={settings.font}
+            options={FONTS}
+            onChange={(font) => update({ font })}
+            className="grid grid-cols-2 gap-1"
+            itemClass={(on) => `rounded-xl border px-1 pt-1 pb-1.5 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`}
+          />
         </div>
         <div>
           <p className="text-sm font-bold mb-1">الرواية</p>
           <p className="text-xs text-muted mb-2">تفتح صفحات المصحف في مصحف الرواية، ويظهر نصها في صفحة الآية.</p>
-          <select
-            value={settings.riwaya}
-            onChange={(e) => update({ riwaya: e.target.value as RiwayaKey })}
-            aria-label="الرواية"
-            className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
-          >
-            {RIWAYAT.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+          <RiwayaPicker value={settings.riwaya} onChange={(riwaya) => update({ riwaya })} />
           {settings.riwaya !== "hafs" && (
             <div className="mt-2">
               <Toggle
@@ -170,21 +159,10 @@ export function SettingsMenu() {
         </div>
         <div>
           <p className="text-sm font-bold mb-1">القارئ</p>
-          {reciters.length ? (
+          {hasAudio(settings.riwaya) ? (
             <>
               <p className="text-xs text-muted mb-2">تلاوة مرتلة: من أول الصفحة بزر التشغيل أسفلها، أو من أول السورة بزر عنوانها، أو من أي آية بالضغط على رقمها. تحتاج إلى اتصال بالإنترنت.</p>
-              <select
-                value={recordingFor(settings.reciter, settings.riwaya)!.reciter}
-                onChange={(e) => chooseReciter(e.target.value as ReciterId)}
-                aria-label="القارئ"
-                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
-              >
-                {reciters.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
+              <ReciterPicker riwaya={settings.riwaya} value={settings.reciter} />
             </>
           ) : (
             <p className="text-xs text-muted">لا توجد تلاوة بهذه الرواية لأحد من قراء التطبيق. التلاوات المتاحة: حفص وورش وقالون والدوري عن أبي عمرو.</p>
@@ -192,19 +170,14 @@ export function SettingsMenu() {
         </div>
         <div>
           <p className="text-sm font-bold mb-2">المظهر</p>
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-background p-1" role="radiogroup" aria-label="المظهر">
-            {THEMES.map(([value, label]) => (
-              <button
-                key={value}
-                role="radio"
-                aria-checked={settings.theme === value}
-                onClick={() => update({ theme: value })}
-                className={`rounded-lg py-1.5 text-sm ${settings.theme === value ? "bg-surface shadow font-bold" : "text-muted"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="المظهر"
+            value={settings.theme}
+            options={THEMES}
+            onChange={(theme) => update({ theme })}
+            className="grid grid-cols-4 gap-1 rounded-xl bg-background p-1"
+            itemClass={(on) => `rounded-lg py-1.5 text-sm ${on ? "bg-surface shadow font-bold" : "text-muted"}`}
+          />
         </div>
         <div className="space-y-2">
           <Toggle

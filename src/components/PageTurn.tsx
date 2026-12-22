@@ -156,7 +156,8 @@ const SWIPE_PX = 50;
 const SWIPE_MS = 800;
 
 function onKey(e: KeyboardEvent) {
-  if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  // Taken already: moving along a row of tabs or choices.
+  if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const el = e.target as HTMLElement;
   // Typing, or moving around an open popover (the sidebar, the settings).
   if (el.closest("input, textarea, select, [contenteditable], [popover]")) return;

@@ -11,16 +11,36 @@ import { BOOKMARKS_KEY, parseBookmarks, toggleBookmark } from "@/lib/saved";
 const TOAST_ID = "ayah-toast";
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** A short message in the toast (rendered by AyahActionsHandler), also read out by screen readers. */
-export function showToast(message: string) {
+/**
+ * A short message in the toast (rendered by AyahActionsHandler), also read out by screen readers. With
+ * an `action` (undo), a button for it, and longer to reach it: until the pointer or the focus is off it.
+ */
+export function showToast(message: string, action?: { label: string; run: () => void }) {
   const el = document.getElementById(TOAST_ID);
   if (!el) return;
   clearTimeout(toastTimer);
   el.textContent = message;
   delete el.dataset.hidden;
-  toastTimer = setTimeout(() => {
+  delete el.dataset.action;
+  const hide = () => {
     el.dataset.hidden = "";
-  }, 1800);
+  };
+  if (action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = action.label;
+    button.onclick = () => {
+      clearTimeout(toastTimer);
+      hide();
+      action.run();
+    };
+    el.dataset.action = "";
+    el.append(button);
+  }
+  const wait = () => {
+    toastTimer = setTimeout(() => (el.matches(":hover, :focus-within") ? wait() : hide()), action ? 6000 : 1800);
+  };
+  wait();
 }
 
 /**
@@ -99,8 +119,9 @@ export function AyahActionsHandler() {
         }
         await navigator.clipboard.writeText(ayahAction === "share" ? `${text}\n${url}` : text);
         showToast(ayahAction === "share" ? "نُسخت الآية مع رابطها" : "نُسخت الآية");
-      } catch {
-        // share sheet dismissed or clipboard blocked: nothing to do
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return; // the share sheet was dismissed
+        showToast(ayahAction === "share" ? "تعذّرت المشاركة" : "تعذّر النسخ");
       }
     };
     document.addEventListener("click", onClick);

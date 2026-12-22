@@ -8,14 +8,9 @@ import { parseGharibKey, type GharibPopupData } from "@/lib/gharib";
 import { MarkedWords } from "@/components/MarkedWords";
 import { load, mutashabihFile, type DataMeta, type MutashabihData } from "@/lib/ayah-data";
 import { parseMutashabihKey, placesCount } from "@/lib/mutashabih";
-import { placePopover } from "@/lib/popover";
+import { markPopupClosed, placePopover } from "@/lib/popover";
 import { SETTINGS_KEY, parseSettings, readPref, subscribePrefs } from "@/lib/prefs";
 import { arNum, ayahInfoHref } from "@/lib/quran-text";
-
-// When the popup last closed: the tap outside that closes it is not also a tap on the page
-// (ReaderChrome would show or hide the bars).
-let closedAt = -Infinity;
-export const gharibPopupJustClosed = () => performance.now() - closedAt < 500;
 
 /** The marked words: غريب (data-gh) and in a span another ayah shares (data-mt), the latter outside. */
 const GH = "[data-gh]";
@@ -253,7 +248,7 @@ export function GharibPopup() {
       aria-label={open.keys.length ? "معنى الكلمة" : "المتشابه اللفظي"}
       className="ayah-menu gharib-popup"
       onBeforeToggle={(e) => {
-        if (e.newState === "closed") closedAt = performance.now();
+        if (e.newState === "closed") markPopupClosed();
       }}
       onToggle={(e) => {
         if (e.newState !== "closed") return;

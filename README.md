@@ -113,6 +113,9 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   text stays Tanzil's. The same goes for the open tanween (U+0657, U+065E, U+0656 in this font; U+08F0–U+08F2,
   which it lacks, in the Complex's newer Hafs text that the riwayat are compared with and that «حفص:»
   shows beside a riwaya's word).
+- **Choices**: lists to choose from (the riwaya, the reciter, a surah) are `Picker`, a popover list in place
+  of the browser's `<select>`, with a second line, a badge and, for the surahs, a filter; rows of a few
+  choices (theme, font, view) are `Segmented`, a radio group moved along with the arrows.
 - **Navigation sidebar** (`NavDrawer`, the ☰ button in the header): go to a page number, or to any
   surah (filter by name or number), juz or hizb quarter, with the current one highlighted. Its data is
   `/nav-index.json` (~6 KB, fetched on first use), not repeated in every exported page.
@@ -131,7 +134,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   downloads the whole mushaf with every ayah page (~80 MB), and each tafsir separately, and can remove them.
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
 - **Bookmarks & notes** (`src/lib/saved.ts`): «حفظ» on every ayah and on each mushaf page (top bar), a note
-  per ayah on its page; listed on the home page and `/bookmarks`, with export/import of a JSON backup. Kept
+  per ayah on its page; listed on the home page and `/bookmarks`, with export/import of a JSON backup; removing one can be undone for a few seconds. Kept
   in localStorage only.
 - **Tajweed** (`TajweedSection`, `/tajweed`): each ayah page lists its tajweed rules (Hafs), one row per rule
   with its words and a short explanation; the four very common ones (hamzat al-wasl, lam shamsiyya, madd

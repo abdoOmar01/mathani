@@ -1,4 +1,4 @@
-// Placing a small popover (the ayah menu, a غريب word's meaning) by what was tapped.
+// Placing small popovers (the ayah menu, a غريب word's meaning, a picker's list) by what was tapped.
 
 const GAP = 6;
 const MARGIN = 8;
@@ -13,18 +13,33 @@ export function placePopover(el: HTMLElement, anchor: DOMRect) {
   el.style.top = `${below + height <= vh - MARGIN ? below : Math.max(anchor.top - GAP - height, MARGIN)}px`;
 }
 
-// When a riwaya word's popup (RiwayaReader) last closed: the tap that closed it is not also a tap on
-// the page (ReaderChrome would show or hide the bars).
-let wordPopupClosedAt = -Infinity;
-export const markWordPopupClosed = () => {
-  wordPopupClosedAt = performance.now();
-};
-export const wordPopupJustClosed = () => performance.now() - wordPopupClosedAt < 500;
+const LIST_MIN_WIDTH = 224;
+const LIST_MAX_HEIGHT = 352;
+/** A list with less room than this below its button opens above it, if there is more room there. */
+const LIST_ROOM = 240;
 
-// When a tapped pause mark's explanation (WaqfTooltip) last closed: the tap elsewhere that closes it
-// is not also a tap on the page.
-let waqfTipClosedAt = -Infinity;
-export const markWaqfTipClosed = () => {
-  waqfTipClosedAt = performance.now();
+/**
+ * Puts a picker's list (<Picker>) by its button: as wide as it, from its start (right) edge, no higher
+ * than the room there is. It is not measured, so this can run before it is shown.
+ */
+export function placeList(el: HTMLElement, anchor: DOMRect) {
+  const vw = document.documentElement.clientWidth;
+  const vh = document.documentElement.clientHeight;
+  const width = Math.min(Math.max(anchor.width, LIST_MIN_WIDTH), vw - 2 * MARGIN);
+  const below = vh - anchor.bottom - GAP - MARGIN;
+  const above = anchor.top - GAP - MARGIN;
+  const down = below >= LIST_ROOM || below >= above;
+  el.style.width = `${width}px`;
+  el.style.left = `${Math.min(Math.max(anchor.right - width, MARGIN), vw - width - MARGIN)}px`;
+  el.style.top = down ? `${anchor.bottom + GAP}px` : "auto";
+  el.style.bottom = down ? "auto" : `${vh - anchor.top + GAP}px`;
+  el.style.maxHeight = `${Math.min(down ? below : above, LIST_MAX_HEIGHT)}px`;
+}
+
+// When a popup over the page (any of the above, or a pause mark's explanation) last closed: the tap
+// outside that closes it is not also a tap on the page (ReaderChrome would show or hide the bars).
+let closedAt = -Infinity;
+export const markPopupClosed = () => {
+  closedAt = performance.now();
 };
-export const waqfTipJustClosed = () => performance.now() - waqfTipClosedAt < 500;
+export const popupJustClosed = () => performance.now() - closedAt < 500;
