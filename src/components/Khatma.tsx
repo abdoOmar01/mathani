@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useState, useSyncExternalStore } from "react";
 import { showToast } from "@/components/AyahActions";
 import { CHIPS, chip } from "@/components/PlayOptions";
+import { ProgressBar } from "@/components/ProgressBar";
 import { Segmented } from "@/components/Segmented";
 import {
   DAYS_MAX,
@@ -71,16 +72,7 @@ function Progress({ k }: { k: Khatma }) {
   const part = progressOf(k);
   return (
     <span className="flex items-center gap-3 text-xs text-muted">
-      <span
-        role="progressbar"
-        aria-label="ما قُرئ من الختمة"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(part * 100)}
-        className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-accent-soft"
-      >
-        <span className="absolute inset-y-0 start-0 rounded-full bg-accent" style={{ width: `${part * 100}%` }} />
-      </span>
+      <ProgressBar part={part} label="ما قُرئ من الختمة" className="flex-1" />
       <span className="tabular-nums">{arNum(Math.floor(part * 100))}٪</span>
     </span>
   );
