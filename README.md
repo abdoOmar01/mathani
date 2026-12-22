@@ -92,7 +92,10 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   drawn fitted from its first frame). On phones the page fills the screen and a swipe turns it.
 - **Page turns** (`PageTurn`): ← → keys, swipes and the pagers turn mushaf pages and ayah pages
   (`/ayah/`), with the neighbours prefetched and a short slide in the direction an Arabic
-  mushaf turns (a view transition; none with reduced motion).
+  mushaf turns (a view transition; none with reduced motion). Prefetched pages are kept for a day
+  (`staleTimes` in `next.config.ts`; Next's 5 minutes is less than two pages can take to read), and fetched
+  again on returning to the app if that failed. A page still downloading after 0.4 s leaves the old one on
+  screen, dimmed, and the reader free to turn again.
 - **Surah banners** (`SurahBanner`): each surah title in a decorated frame (star medallions with the ayah
   count and Meccan/Medinan, lobed cartouche), in both views of the reader.
 - **Search** (`src/lib/search.ts`, client-side over `/search-index.json`, works offline once loaded): ignores
@@ -123,7 +126,8 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
 - **Install as an app**: the site is a PWA (manifest, offline service worker, iOS home-screen meta and
   icon). The home page offers it (`InstallPrompt`): Android/desktop Chromium get an install button, iPhone
   and iPad the steps (Share → Add to Home Screen). Installed, it opens full screen without browser bars.
-- **Offline reading** (`/offline`, also in the settings menu): pages are cached as you read them; this page
+- **Offline reading** (`/offline`, also in the settings menu): pages are cached as you read them (and a page turn is
+  served from there when the network takes over a second to answer: `public/sw.js`); this page
   downloads the whole mushaf with every ayah page (~80 MB), and each tafsir separately, and can remove them.
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
 - **Bookmarks & notes** (`src/lib/saved.ts`): «حفظ» on every ayah and on each mushaf page (top bar), a note

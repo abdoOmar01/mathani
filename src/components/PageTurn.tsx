@@ -12,6 +12,33 @@ type Kind = Dir | "swap";
 let finishTurn: (() => void) | null = null;
 let turnId = 0;
 
+/** What a turn from the page on screen opens, and how (set by its <PageTurn>). */
+interface Turns {
+  prev?: string;
+  next?: string;
+  go: (href: string) => void;
+}
+// Kept here, not in the component: the page is replaced under the finger as it turns, and a swipe
+// begun just before that must go on to turn the page that came in.
+let turns: Turns | null = null;
+/** A turn is waiting for its page: others are ignored, for TURN_WAIT ms at most. */
+let turning = false;
+let lateTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * How long a turn holds the old page still while the new one comes (ms). Preloaded, it takes a small
+ * part of this; if it is still downloading by then, the screen is let go, with the old page dimmed
+ * (html[data-turn-wait]), and the reader can turn again, or back.
+ */
+const TURN_WAIT = 400;
+
+/** The page a turn was waiting for is in, or the reader has gone elsewhere. */
+function settle() {
+  clearTimeout(lateTimer);
+  turning = false;
+  delete document.documentElement.dataset.turnWait;
+}
+
 /** Whether an open popover can be seen: one in bars ReaderChrome has hidden cannot. */
 const shown = (el: Element) => !el.checkVisibility || el.checkVisibility({ visibilityProperty: true });
 
@@ -24,7 +51,7 @@ const pageTop = () =>
  * globals.css). The new page is "in place" when its <PageTurn> mounts (or gets new prev/next),
  * after <MushafFit> (rendered before it) has fitted its lines, so the animation never shows an
  * unfitted page. If it is not in place after `wait` ms (not prefetched, slow to load), the old page
- * is let go and the new one shows when it arrives.
+ * is let go, without an animation, and the new one shows when it arrives.
  *
  * The old page's picture is drawn where the new page is; the new page usually opens scrolled to
  * its top, so --turn-dy moves the old picture back to where the reader saw it.
@@ -45,16 +72,20 @@ function runTransition(kind: Kind, navigate: () => void, wait: number) {
   const transition = document.startViewTransition(
     () =>
       new Promise<void>((resolve) => {
-        const timer = setTimeout(() => finishTurn?.(), wait);
-        finishTurn = () => {
+        const timer = setTimeout(() => {
+          transition.skipTransition(); // or the old page would slide out and in again
+          done();
+        }, wait);
+        const done = () => {
           clearTimeout(timer);
-          finishTurn = null;
+          if (finishTurn === done) finishTurn = null;
           // After the rest of the commit, which scrolls the new page into view.
           queueMicrotask(() => {
             root.style.setProperty("--turn-dy", `${Math.round(oldTop - pageTop())}px`);
             resolve();
           });
         };
+        finishTurn = done;
         navigate();
       }),
   );
@@ -66,8 +97,24 @@ function runTransition(kind: Kind, navigate: () => void, wait: number) {
   });
 }
 
-/** A page turn: if the new page is not in place in 1.5 s, it swaps when it arrives. */
-const animateTurn = (dir: Dir, navigate: () => void) => runTransition(dir, navigate, 1500);
+/** Whether the URL is this page's already: its turn has begun, and only its data is still to come. */
+function isOpen(href: string) {
+  const to = new URL(withBase(href), location.href);
+  return to.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "") && to.search === location.search;
+}
+
+function turn(dir: Dir) {
+  const from = turns;
+  const href = from?.[dir];
+  if (!from || !href || turning || isOpen(href)) return;
+  settle();
+  turning = true;
+  lateTimer = setTimeout(() => {
+    turning = false;
+    document.documentElement.dataset.turnWait = "";
+  }, TURN_WAIT);
+  runTransition(dir, () => from.go(href), TURN_WAIT);
+}
 
 /**
  * Opens the same place in another riwaya's mushaf (or back in Hafs's): the old page stays on screen,
@@ -88,9 +135,86 @@ function whenIdle(fn: () => void) {
   return () => clearTimeout(id);
 }
 
+/**
+ * Runs `fn` when the reader comes back to the app, or the connection does: a neighbouring page whose
+ * preload failed (a weak signal, the phone asleep) is loaded then, rather than when it is turned to.
+ */
+export function onReturn(fn: () => void) {
+  const onVisible = () => {
+    if (document.visibilityState === "visible") fn();
+  };
+  document.addEventListener("visibilitychange", onVisible);
+  window.addEventListener("online", fn);
+  return () => {
+    document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener("online", fn);
+  };
+}
+
 /** How far a finger must move sideways, quickly and mostly sideways, for a swipe to turn the page. */
 const SWIPE_PX = 50;
 const SWIPE_MS = 800;
+
+function onKey(e: KeyboardEvent) {
+  if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const el = e.target as HTMLElement;
+  // Typing, or moving around an open popover (the sidebar, the settings).
+  if (el.closest("input, textarea, select, [contenteditable], [popover]")) return;
+  if (e.key === "ArrowLeft") turn("next");
+  if (e.key === "ArrowRight") turn("prev");
+}
+
+// Before <Link> handles it (capture phase): a plain click on a pager link is a page turn.
+function onClick(e: MouseEvent) {
+  if (e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const link = (e.target as Element).closest?.<HTMLAnchorElement>('a[rel="next"], a[rel="prev"]');
+  if (!link) return;
+  e.preventDefault();
+  turn(link.rel === "next" ? "next" : "prev");
+}
+
+const selected = () => getSelection()?.toString() ?? "";
+
+/** The swipe being made: where and when it began, on what, and the text selected then. */
+let swipe: { x: number; y: number; t: number; el: EventTarget; text: string } | null = null;
+
+function endSwipe() {
+  swipe?.el.removeEventListener("touchmove", onTouchMove as EventListener);
+  swipe?.el.removeEventListener("touchend", endSwipe);
+  swipe?.el.removeEventListener("touchcancel", endSwipe);
+  swipe = null;
+}
+
+function onTouchStart(e: TouchEvent) {
+  endSwipe();
+  const el = e.target as Element;
+  // One finger only (pinch-zoom is not a page turn), and not in an open popover (the sidebar, the
+  // settings) or on the recitation's bar.
+  if (e.touches.length !== 1 || el.closest?.("[popover], .audio-bar") || [...document.querySelectorAll(":popover-open")].some(shown)) return;
+  const { clientX: x, clientY: y } = e.touches[0];
+  swipe = { x, y, t: e.timeStamp, el, text: selected() };
+  // On the element touched, not the window: a touch goes on being sent to it, and to it alone, once
+  // the page it was on has been replaced.
+  el.addEventListener("touchmove", onTouchMove as EventListener, { passive: true });
+  el.addEventListener("touchend", endSwipe, { passive: true });
+  el.addEventListener("touchcancel", endSwipe, { passive: true });
+}
+
+// The page turns while the finger is still moving, once the swipe is clearly one: far enough,
+// mostly sideways, and quick (not a slow drag). The rest of the gesture then does nothing.
+function onTouchMove(e: TouchEvent) {
+  if (!swipe) return;
+  // A second finger, a slow drag, or zoomed in: the reader is panning.
+  if (e.touches.length !== 1 || e.timeStamp - swipe.t > SWIPE_MS || (window.visualViewport?.scale ?? 1) > 1.01) return endSwipe();
+  const dx = e.touches[0].clientX - swipe.x;
+  const dy = e.touches[0].clientY - swipe.y;
+  if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) return endSwipe(); // scrolling
+  if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 2 * Math.abs(dy)) return;
+  // Text being selected by this very drag; a selection left from before does not hold the page.
+  const selecting = selected() !== swipe.text;
+  endSwipe();
+  if (!selecting) turn(dx > 0 ? "next" : "prev");
+}
 
 /**
  * Turns pages like a printed Arabic mushaf, whose next page lies to the left:
@@ -100,7 +224,8 @@ const SWIPE_MS = 800;
  * - the pager's links (rel="next" / rel="prev").
  * The neighbouring pages are prefetched, and the page after next (`ahead`) when the browser is idle,
  * so the new page shows at once, and one turn runs at a time (a held-down key or a double swipe does
- * not skip pages). Used by the mushaf pages and the ayah pages.
+ * not skip pages). They stay loaded for a day (staleTimes in next.config.ts), however long the reader
+ * takes over a page. Used by the mushaf pages and the ayah pages.
  *
  * `shallow`: the pages are one route read from the URL's search part (the riwaya reader), so a turn
  * only changes the URL (history.pushState, which Next.js's router follows) and the page renders from
@@ -109,95 +234,45 @@ const SWIPE_MS = 800;
 export function PageTurn({ prev, next, ahead, shallow }: { prev?: string; next?: string; ahead?: string; shallow?: boolean }) {
   const router = useRouter();
 
-  // This page is in place: let a turn that is waiting for it animate.
+  // This page is in place: turns now start from it, and one that is waiting for it can animate. In
+  // the commit that shows the page, so that no swipe falls between the old page and the new.
   useLayoutEffect(() => {
+    const mine: Turns = { prev, next, go: (href) => (shallow ? history.pushState(null, "", withBase(href)) : router.push(href)) };
+    turns = mine;
+    settle();
     finishTurn?.();
-  }, [prev, next]);
+    return () => {
+      if (turns === mine) turns = null;
+      settle();
+    };
+  }, [router, prev, next, shallow]);
 
   useEffect(() => {
     if (shallow) return;
-    if (next) router.prefetch(next);
-    if (prev) router.prefetch(prev);
-    if (ahead) return whenIdle(() => router.prefetch(ahead));
+    const preload = () => {
+      if (next) router.prefetch(next);
+      if (prev) router.prefetch(prev);
+    };
+    preload();
+    const stop = onReturn(preload); // costs nothing for a page that is still loaded
+    const cancel = ahead ? whenIdle(() => router.prefetch(ahead)) : undefined;
+    return () => {
+      stop();
+      cancel?.();
+    };
   }, [router, prev, next, ahead, shallow]);
 
-  useEffect(() => {
-    // Reset when the next page renders (new prev/next).
-    let turning = false;
-    const turn = (dir: Dir) => {
-      const href = dir === "next" ? next : prev;
-      if (!href || turning) return;
-      turning = true;
-      animateTurn(dir, () => (shallow ? history.pushState(null, "", withBase(href)) : router.push(href)));
-    };
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const el = e.target as HTMLElement;
-      // Typing, or moving around an open popover (the sidebar, the settings).
-      if (el.closest("input, textarea, select, [contenteditable], [popover]")) return;
-      if (e.key === "ArrowLeft") turn("next");
-      if (e.key === "ArrowRight") turn("prev");
-    };
-
-    // Before <Link> handles it (capture phase): a plain click on a pager link is a page turn.
-    const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const link = (e.target as Element).closest?.<HTMLAnchorElement>('a[rel="next"], a[rel="prev"]');
-      if (!link) return;
-      e.preventDefault();
-      turn(link.rel === "next" ? "next" : "prev");
-    };
-
-    let start: { x: number; y: number; t: number } | null = null;
-    const onTouchStart = (e: TouchEvent) => {
-      const t = e.touches[0];
-      // One finger only (pinch-zoom is not a page turn), not while text is being selected, and not
-      // in an open popover (the sidebar, the settings) or on the recitation's bar.
-      const inPopover = (e.target as Element).closest?.("[popover]") || [...document.querySelectorAll(":popover-open")].some(shown) || (e.target as Element).closest?.(".audio-bar");
-      start =
-        e.touches.length === 1 && !inPopover && !getSelection()?.toString()
-          ? { x: t.clientX, y: t.clientY, t: e.timeStamp }
-          : null;
-    };
-    // The page turns while the finger is still moving, once the swipe is clearly one: far enough,
-    // mostly sideways, and quick (not a slow drag). The rest of the gesture then does nothing.
-    const onTouchMove = (e: TouchEvent) => {
-      if (!start) return;
-      if (e.touches.length !== 1 || e.timeStamp - start.t > SWIPE_MS || (window.visualViewport?.scale ?? 1) > 1.01) {
-        start = null; // a second finger, a slow drag, or zoomed in: the reader is panning
-        return;
-      }
-      const t = e.touches[0];
-      const dx = t.clientX - start.x;
-      const dy = t.clientY - start.y;
-      if (Math.abs(dy) > 30 && Math.abs(dy) > Math.abs(dx)) {
-        start = null; // scrolling
-        return;
-      }
-      if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 2 * Math.abs(dy)) return;
-      start = null;
-      turn(dx > 0 ? "next" : "prev");
-    };
-    const onTouchEnd = () => {
-      start = null;
-    };
-
+  useLayoutEffect(() => {
     window.addEventListener("keydown", onKey);
     window.addEventListener("click", onClick, true);
     window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: true });
-    window.addEventListener("touchend", onTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    window.addEventListener("popstate", settle); // back, while a page was still coming
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("click", onClick, true);
       window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchMove);
-      window.removeEventListener("touchend", onTouchEnd);
-      window.removeEventListener("touchcancel", onTouchEnd);
+      window.removeEventListener("popstate", settle);
     };
-  }, [router, prev, next, shallow]);
+  }, []);
   return null;
 }
-

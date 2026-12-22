@@ -127,7 +127,8 @@ export function OfflineDownload() {
     const worker = async () => {
       while (next < urls.length && !stop.current) {
         const u = urls[next++];
-        const ok = await fetch(u.startsWith(BASE_PATH + "/_next/") ? u : withBase(u)).then((r) => r.ok, () => false);
+        // no-cache: from the network, however slow, not the copy the service worker already has.
+        const ok = await fetch(u.startsWith(BASE_PATH + "/_next/") ? u : withBase(u), { cache: "no-cache" }).then((r) => r.ok, () => false);
         progress.done++;
         if (!ok) progress.failed++;
         if (progress.done % 10 === 0 || progress.done === urls.length) setBusy({ id: it.id, progress: { ...progress } });
