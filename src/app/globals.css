@@ -1478,15 +1478,40 @@ input:focus-visible {
   }
 }
 
-/* Reader settings popover, under the header's settings button (left end in RTL). */
+/* Reader settings, under the header's settings button (left end in RTL), or a sheet on a phone (.sheet). */
 .settings-popover {
-  position: fixed;
-  inset: 3.75rem auto auto 1rem;
+  padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
 }
-@media (min-width: 56rem) {
+@media (min-width: 640px) {
   .settings-popover {
-    left: calc((100vw - 56rem) / 2 + 1rem);
+    inset: 3.75rem auto auto max(1rem, (100vw - 56rem) / 2 + 1rem);
   }
+}
+.settings-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  margin: 0 -1rem 1rem;
+  padding: 0.5rem 1rem 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+
+  & button {
+    flex: 1;
+    min-height: 2.75rem;
+    border-bottom: 2px solid transparent;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  & button[aria-selected="true"] {
+    border-color: var(--accent);
+    font-weight: 700;
+    color: var(--foreground);
+  }
+}
+.settings-popover > a {
+  margin-top: 1rem;
 }
 
 /* ---------- Tafsir HTML (sanitized in pipeline/build-db.ts) ---------- */

@@ -5,7 +5,7 @@ import { Picker } from "@/components/Picker";
 import { Segmented } from "@/components/Segmented";
 import { load, peek, type DataMeta } from "@/lib/ayah-data";
 import { changeRepeat, getPlayerOptions, playRepeat, preparePlay, sleepAfter, subscribePlayer, type PlayerState } from "@/lib/player";
-import { markPopupClosed } from "@/lib/popover";
+import { sheetClosed } from "@/lib/popover";
 import { SETTINGS_KEY, SPEEDS, parseSettings, readPref, subscribePrefs, writePref } from "@/lib/prefs";
 import { arNum, rangeLabel } from "@/lib/quran-text";
 import type { ReaderPage } from "@/lib/reader-page";
@@ -248,7 +248,7 @@ export function PlayOptions({ riwaya, now, page }: { riwaya: string; now: Player
         className="sheet play-options"
         onBeforeToggle={(e) => {
           if (e.target !== e.currentTarget) return; // a picker's list, in it
-          if (e.newState === "closed") markPopupClosed();
+          if (e.newState === "closed") sheetClosed(e.currentTarget);
           setOpen(e.newState === "open");
         }}
       >

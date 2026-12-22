@@ -43,3 +43,19 @@ export const markPopupClosed = () => {
   closedAt = performance.now();
 };
 export const popupJustClosed = () => performance.now() - closedAt < 500;
+
+/**
+ * A sheet over the dimmed page of a phone (.sheet) is closing: a tap on what is behind it only closes it.
+ * Browsers close a popover as the finger lifts, and give the click that follows to the page.
+ */
+export function sheetClosed(sheet: HTMLElement) {
+  markPopupClosed();
+  if (!matchMedia("(max-width: 639px)").matches) return;
+  const onClick = (e: MouseEvent) => {
+    if (sheet.contains(e.target as Node)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  window.addEventListener("click", onClick, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", onClick, true), 100);
+}
