@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseUpdates, pendingOf } from "./offline.ts";
+import { mushafFiles, parseUpdates, pendingOf } from "./offline.ts";
 
 const urls = ["/page/1/", "/page/2/", "/page/3/", "/page/4/"];
 const stored = (at: Record<string, number>) => new Map(Object.entries(at));
@@ -14,6 +14,21 @@ describe("what a download has still to fetch", () => {
   });
   test("all stored: nothing", () => {
     assert.deepEqual(pendingOf(urls, stored(Object.fromEntries(urls.map((u) => [u, 0])))), []);
+  });
+});
+
+describe("the mushaf's files", () => {
+  test("each page's HTML, and beside it what a turn to it loads", () => {
+    const files = mushafFiles(["__next._tree.txt", "x.txt"]);
+    assert.equal(files.length, 604 * 3 + 1);
+    assert.deepEqual(files.slice(-4), ["/page/604/", "/page/604/__next._tree.txt", "/page/604/x.txt", "/page/1/__next._index.txt"]);
+  });
+  test("a manifest without payloads: the HTML alone", () => {
+    assert.equal(mushafFiles().length, 604);
+  });
+  test("a download from before the payloads: they alone are missing", () => {
+    const had = stored(Object.fromEntries(mushafFiles().map((u) => [u, 0])));
+    assert.deepEqual(pendingOf(mushafFiles(["x.txt"]), had).slice(0, 2), ["/page/1/x.txt", "/page/2/x.txt"]);
   });
 });
 

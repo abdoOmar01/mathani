@@ -2,9 +2,10 @@
 // 1. The old ayah URLs (/surah/2/255/) from shared links, bookmarks and search engines lead to the
 //    ayah page (/ayah/?s=2&a=255). Each is a tiny HTML file (a redirect, not a Next.js page:
 //    6236 prerendered pages were most of the export's size).
-// 2. /data/manifest.json gets the size of the 604 mushaf pages, for the offline download.
+// 2. /data/manifest.json gets the files of the 604 mushaf pages and their size, for the offline
+//    download: each page's HTML, to open it, and the payloads Next.js preloads, to turn to it.
 // Usage: node pipeline/ayah-redirects.ts   (run by `npm run build` as postbuild)
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { DB_PATH, ROOT } from "./common.ts";
@@ -46,7 +47,21 @@ console.log(`ayah redirects: ${n} files in out/surah/<s>/<a>/`);
 
 const manifestPath = join(OUT, "data", "manifest.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-manifest.pagesBytes = 0;
-for (let p = 1; p <= 604; p++) manifest.pagesBytes += statSync(join(OUT, "page", String(p), "index.html")).size;
+// Next.js's names for them: __next._tree.txt, __next.page.$d$page.__PAGE__.txt… Not the whole payload
+// (index.txt, and its copy _full.txt), which the service worker reads out of the HTML, nor the layout's
+// (_index.txt), which is the same for all and kept once.
+manifest.pagePayloads = readdirSync(join(OUT, "page", "1")).filter((f) => /^__next\..*\.txt$/.test(f) && !/^__next\._(full|index)\.txt$/.test(f));
+if (manifest.pagePayloads.length < 2) throw new Error("out/page/1: the payloads of a page turn are not where they were (Next.js changed?)");
+const layout = readFileSync(join(OUT, "page", "1", "__next._index.txt"), "utf8");
+manifest.pagesBytes = layout.length;
+for (let p = 1; p <= 604; p++) {
+  const dir = join(OUT, "page", String(p));
+  for (const f of ["index.html", ...manifest.pagePayloads]) manifest.pagesBytes += statSync(join(dir, f)).size;
+  if (readFileSync(join(dir, "__next._index.txt"), "utf8") !== layout) throw new Error(`out/page/${p}: its layout is not page 1's, as public/sw.js expects`);
+  // As payloadFromPage in public/sw.js reads it.
+  let payload = "";
+  for (const [, json] of readFileSync(join(dir, "index.html"), "utf8").matchAll(/<script>self\.__next_f\.push\((\[1,.*?\])\)<\/script>/gs)) payload += JSON.parse(json)[1];
+  if (payload !== readFileSync(join(dir, "index.txt"), "utf8")) throw new Error(`out/page/${p}: its payload is not in its HTML as public/sw.js expects (Next.js changed?)`);
+}
 writeFileSync(manifestPath, JSON.stringify(manifest));
 console.log(`manifest: mushaf pages ${(manifest.pagesBytes / 1e6).toFixed(1)} MB`);

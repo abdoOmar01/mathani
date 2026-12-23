@@ -5,19 +5,18 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { load, type DataManifest } from "@/lib/ayah-data";
 import {
   download,
+  mushafFiles,
   offlineServerState,
   offlineState,
   refreshOffline,
   removeOffline,
+  SHELLS,
   stopDownload,
   subscribeOffline,
   type OfflineItem,
   type OfflineState,
 } from "@/lib/offline";
 import { arNum } from "@/lib/quran-text";
-
-// Pages that hold no data of their own, so that every part of the app opens offline.
-const SHELLS = ["/", "/ayah/", "/search/", "/bookmarks/", "/khatma/", "/tajweed/", "/about/", "/offline/"];
 
 const mb = (bytes: number) => `${arNum(Math.max(0.1, Math.round(bytes / 1e5) / 10))} ميغابايت`;
 
@@ -26,15 +25,14 @@ const filesOf = (n: number) =>
   n === 1 ? "ملف واحد" : n === 2 ? "ملفان" : `${arNum(n)} ${n % 100 >= 11 ? "ملفًا" : n % 100 >= 3 ? "ملفات" : "ملف"}`;
 
 function itemsOf(m: DataManifest): OfflineItem[] {
-  const pages = Array.from({ length: 604 }, (_, i) => `/page/${i + 1}/`);
   return [
     {
       id: "quran",
       title: "المصحف وعلوم الآيات",
       description: "صفحات المصحف الـ٦٠٤، وصفحة كل آية بأحكام تجويدها وعلامات الوقف فيها وبياناتها، والبحث.",
-      urls: [...SHELLS, ...m.core, ...pages],
+      urls: [...SHELLS, ...m.core, ...mushafFiles(m.pagePayloads)],
       bytes: m.pagesBytes === undefined ? undefined : m.pagesBytes + m.coreBytes,
-      assetsFrom: ["/page/1/", "/ayah/", "/"],
+      assetsFrom: ["/page/1/", ...SHELLS],
     },
     ...m.tafsirs.map((t) => ({
       id: t.id,
@@ -130,9 +128,9 @@ export function OfflineDownload() {
     // Set from outside React: whether this browser runs the service worker (production builds).
     const sw = "serviceWorker" in navigator && "caches" in window;
     queueMicrotask(() => setReady(sw && !!navigator.serviceWorker.controller));
-    if (sw && !navigator.serviceWorker.controller) {
-      navigator.serviceWorker.ready.then(() => setReady(!!navigator.serviceWorker.controller));
-    }
+    // On a first visit the service worker takes the page over a moment after it is ready.
+    const takenOver = () => setReady(true);
+    if (sw) navigator.serviceWorker.addEventListener("controllerchange", takenOver);
     load<DataManifest>("/data/manifest.json").then(async (r) => {
       if (!r.ok) return setError(true);
       const list = itemsOf(r.data);
@@ -140,6 +138,9 @@ export function OfflineDownload() {
       if (sw) await refreshOffline(list).catch(() => {});
       setItems(list);
     });
+    return () => {
+      if (sw) navigator.serviceWorker.removeEventListener("controllerchange", takenOver);
+    };
   }, []);
 
   if (error) return <p className="text-sm">تعذّر تحميل قائمة الملفات. تحقّق من الاتصال ثم أعد تحميل الصفحة.</p>;

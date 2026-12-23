@@ -285,8 +285,10 @@ export interface DataManifest {
   /** The text in each other riwaya (/data/riwaya/), downloaded on its own as a tafsir is. */
   riwayat: { id: string; title: string; files: string[]; bytes: number }[];
   coreBytes: number;
-  /** Added after the build (pipeline/ayah-redirects.ts): the size of the 604 mushaf pages. */
+  /** Added after the build (pipeline/ayah-redirects.ts): the size of the 604 mushaf pages' files. */
   pagesBytes?: number;
+  /** And the names of what a turn to one of them loads, in its folder beside its HTML. */
+  pagePayloads?: string[];
 }
 
 export const surahFile = (surah: number) => `/data/surah/${surah}.json`;
