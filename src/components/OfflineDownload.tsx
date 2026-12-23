@@ -31,7 +31,7 @@ function itemsOf(m: DataManifest): OfflineItem[] {
       title: "المصحف وعلوم الآيات",
       description: "صفحات المصحف الـ٦٠٤، وصفحة كل آية بأحكام تجويدها وعلامات الوقف فيها وبياناتها، والبحث.",
       urls: [...SHELLS, ...m.core, ...mushafFiles(m.pagePayloads)],
-      bytes: m.pagesBytes === undefined ? undefined : m.pagesBytes + m.coreBytes,
+      bytes: m.pagesBytes === undefined || m.coreBytes === undefined ? undefined : m.pagesBytes + m.coreBytes,
       assetsFrom: ["/page/1/", ...SHELLS],
     },
     ...m.tafsirs.map((t) => ({

@@ -779,67 +779,32 @@ export const getTafsirChunk = (id: string, surah: number, chunk: number): Tafsir
   return c && { passages: c };
 };
 
-/** Every data file, for the offline download (/offline). Sizes are of the JSON as served. */
-const size = (x: unknown) => Buffer.byteLength(JSON.stringify(x));
-
-/** Each tafsir's files (/data/tafsir/<book>/<surah>-<chunk>.json) and their size. */
+/** Each tafsir's files (/data/tafsir/<book>/<surah>-<chunk>.json). */
 export function getTafsirFiles(): DataManifest["tafsirs"] {
   const surahs = Array.from({ length: 114 }, (_, i) => i + 1);
-  return getTafsirSources().map((t) => {
-    const files: string[] = [];
-    let bytes = 0;
-    for (const s of surahs) {
-      tafsirChunksOf(s)
-        .get(t.id)!
-        .chunks.forEach((c, i) => {
-          files.push(tafsirFile(t.id, s, i));
-          bytes += size({ passages: c });
-        });
-    }
-    return { id: t.id, title: t.title, files, bytes };
-  });
+  return getTafsirSources().map((t) => ({
+    id: t.id,
+    title: t.title,
+    files: surahs.flatMap((s) => tafsirChunksOf(s).get(t.id)!.chunks.map((_, i) => tafsirFile(t.id, s, i))),
+  }));
 }
 
-let manifest: DataManifest | undefined;
+/** Every data file, for the offline download (/offline). Their sizes are added after the build, from the files themselves. */
 export function getDataManifest(): DataManifest {
-  // Sizing every file means building it: once per build worker.
-  manifest ??= buildDataManifest();
-  return manifest;
-}
-
-function buildDataManifest(): DataManifest {
   const surahs = Array.from({ length: 114 }, (_, i) => i + 1);
-  const nuzul = getNuzulSurahs();
-  const core = [
-    "/data/meta.json", ...surahs.map(surahFile), ...nuzul.map(nuzulFile), ...surahs.map(qiraatFile), ...surahs.map(mutashabihFile),
-    "/nav-index.json", "/search-index.json",
-  ];
-  const coreBytes =
-    size(getDataMeta()) +
-    surahs.reduce((n, s) => n + size(getSurahData(s)), 0) +
-    nuzul.reduce((n, s) => n + size(getNuzulData(s)), 0) +
-    surahs.reduce((n, s) => n + size(getQiraatData(s)), 0) +
-    surahs.reduce((n, s) => n + size(getMutashabihData(s)), 0) +
-    size(getNavIndex()) +
-    size(getSearchIndex());
+  const pages = Array.from({ length: 604 }, (_, i) => i + 1);
   return {
-    core,
-    coreBytes,
+    core: [
+      "/data/meta.json", ...surahs.map(surahFile), ...getNuzulSurahs().map(nuzulFile), ...surahs.map(qiraatFile), ...surahs.map(mutashabihFile),
+      "/nav-index.json", "/search-index.json",
+    ],
     tafsirs: getTafsirFiles(),
     // A riwaya's own mushaf (its pages, where its surahs start, where each Hafs ayah is in it, and the
     // reader's page) and its text ayah by ayah for the ayah page.
-    riwayat: getReaderRiwayat().map((r) => {
-      const pages = Array.from({ length: 604 }, (_, i) => i + 1);
-      return {
-        id: r.key,
-        title: `مصحف ${r.name}`,
-        files: ["/riwaya/", riwayaNavFile(r.key), riwayaIndexFile(r.key), ...pages.map((p) => riwayaPageFile(r.key, p)), ...surahs.map((s) => riwayaFile(r.key, s))],
-        bytes:
-          size(getRiwayaNav(r.key)) +
-          size(getRiwayaIndex(r.key)) +
-          pages.reduce((n, p) => n + size(getRiwayaPage(r.key, p)), 0) +
-          surahs.reduce((n, s) => n + size(getRiwayaData(r.key, s)), 0),
-      };
-    }),
+    riwayat: getReaderRiwayat().map((r) => ({
+      id: r.key,
+      title: `مصحف ${r.name}`,
+      files: ["/riwaya/", riwayaNavFile(r.key), riwayaIndexFile(r.key), ...pages.map((p) => riwayaPageFile(r.key, p)), ...surahs.map((s) => riwayaFile(r.key, s))],
+    })),
   };
 }

@@ -278,16 +278,19 @@ export interface MutashabihData {
   notes: MutashabihNote[];
 }
 
-/** Everything a full offline copy needs besides the mushaf pages (/data/manifest.json). */
+/**
+ * Everything a full offline copy needs besides the mushaf pages (/data/manifest.json). The sizes, and what
+ * is said of the mushaf pages, are added after the build (pipeline/ayah-redirects.ts).
+ */
 export interface DataManifest {
   core: string[]; // paths under /data/, plus the indexes the app loads
-  tafsirs: { id: string; title: string; files: string[]; bytes: number }[];
+  coreBytes?: number;
+  tafsirs: { id: string; title: string; files: string[]; bytes?: number }[];
   /** The text in each other riwaya (/data/riwaya/), downloaded on its own as a tafsir is. */
-  riwayat: { id: string; title: string; files: string[]; bytes: number }[];
-  coreBytes: number;
-  /** Added after the build (pipeline/ayah-redirects.ts): the size of the 604 mushaf pages' files. */
+  riwayat: { id: string; title: string; files: string[]; bytes?: number }[];
+  /** The size of the 604 mushaf pages' files. */
   pagesBytes?: number;
-  /** And the names of what a turn to one of them loads, in its folder beside its HTML. */
+  /** The names of what a turn to one of them loads, in its folder beside its HTML. */
   pagePayloads?: string[];
 }
 

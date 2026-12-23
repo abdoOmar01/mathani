@@ -151,6 +151,7 @@ db.exec(`
     sajda TEXT,                      -- recommended | obligatory | NULL
     UNIQUE (surah, ayah)
   );
+  CREATE INDEX ayahs_by_page ON ayahs (page);
 
   -- The 15 lines of each page of the Madinah mushaf (1421H print). Text lines cover a run of
   -- positions: (ayah id, word index), where word index = the ayah's word count is its end sign.
@@ -956,6 +957,10 @@ for (const t of TAFSIRS) {
   });
   console.log(`riwayat: ${counts.join("; ")}`);
 
+  // Without statistics SQLite reads all of a riwaya's words, by the table's primary key, for each query
+  // below (90 s in all) and for each page of the site (src/lib/db.ts), rather than use the indexes.
+  db.exec("ANALYZE");
+
   // How each riwaya's text writes the words of a farsh item, grouped: Hafs (as ayah_words writes
   // them) with every riwaya that reads them as Hafs does, then each other reading (by readingKey, so
   // that two fonts' spellings of one reading are one group), in the first riwaya's spelling.
@@ -1029,6 +1034,7 @@ for (const t of TAFSIRS) {
   );
 }
 
+db.exec("ANALYZE"); // again, for the tables filled since: kept in the file, for the site's build
 db.exec("COMMIT");
 db.exec("VACUUM");
 db.close();

@@ -5,9 +5,6 @@ import type { Ayah, WaqfType } from "@/lib/db";
 import { arNum, ayahAnchor, ayahInfoHref, type TajweedRun } from "@/lib/quran-text";
 import { playKey } from "@/lib/reciters";
 
-/** The marks of an ayah with أسباب النزول / الناسخ والمنسوخ entries: links to those sections. */
-const MARK = "rounded-full border border-accent/40 px-2.5 py-0.5 text-accent hover:bg-accent-soft";
-
 interface Props {
   ayahs: Ayah[];
   waqfTypes: Map<string, WaqfType>;
@@ -40,17 +37,17 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, mutash
             key={a.id}
             id={anchor}
             data-anchor={anchor}
-            className="ayah-row px-4 sm:px-6 py-4 scroll-mt-16"
+            className="ayah-row"
             data-read-href={readHref}
             data-read-label={label}
           >
             <p className="q-row">
               <AyahText id={`t${a.id}`} text={a.text_uthmani} number={a.ayah} waqfTypes={waqfTypes} tajweed={tajweed?.get(a.id)} gharib={gharib?.get(a.id)} mutashabih={mutashabih?.get(a.id)} />
             </p>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted">
+            <div className="ayah-links">
               <Link
                 href={ayahInfoHref(a.surah, a.ayah)}
-                className="rounded-full bg-accent-soft text-accent px-3 py-1 font-bold hover:underline"
+                className="ayah-tafsir-link"
               >
                 التفسير وعلوم الآية {arNum(a.surah)}:{arNum(a.ayah)}
               </Link>
@@ -62,19 +59,19 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, mutash
                 play={playKey("hafs", a.surah, a.ayah)}
               />
               {asbab > 0 && (
-                <Link href={`${ayahInfoHref(a.surah, a.ayah)}#asbab`} className={MARK}>
+                <Link href={`${ayahInfoHref(a.surah, a.ayah)}#asbab`} className="ayah-mark">
                   سبب النزول
                 </Link>
               )}
               {naskh > 0 && (
-                <Link href={`${ayahInfoHref(a.surah, a.ayah)}#naskh`} className={MARK}>
+                <Link href={`${ayahInfoHref(a.surah, a.ayah)}#naskh`} className="ayah-mark">
                   الناسخ والمنسوخ
                 </Link>
               )}
               {farsh > 0 && (
                 <Link
                   href={`${ayahInfoHref(a.surah, a.ayah)}#qiraat`}
-                  className="rounded-full border border-gold/40 px-2.5 py-0.5 text-gold hover:bg-gold/10"
+                  className="ayah-mark-qiraat"
                   title="في هذه الآية كلمات قرأها القراء العشرة بأكثر من وجه"
                 >
                   القراءات
@@ -83,7 +80,7 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, mutash
               {mutashabih?.has(a.id) && (
                 <Link
                   href={`${ayahInfoHref(a.surah, a.ayah)}#mutashabih`}
-                  className="similar-mark rounded-full border px-2.5 py-0.5"
+                  className="similar-mark"
                   title="في هذه الآية ألفاظ تشبه ألفاظ آيات أخرى"
                 >
                   المتشابه

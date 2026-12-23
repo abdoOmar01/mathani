@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Fragment } from "react";
+import type { ReactNode } from "react";
 import { arNum, hafsWord, tokenize, type TajweedRun } from "@/lib/quran-text";
 import type { WaqfType } from "@/lib/db";
 
@@ -34,14 +34,14 @@ interface Props {
 }
 
 /** A word's text with its tajweed runs in <span data-tjc> (coloured when html[data-tjcolor]). */
-function withRuns(text: string, runs: TajweedRun[] | undefined) {
-  if (!runs) return text;
-  const out: React.ReactNode[] = [];
+function withRuns(text: string, runs: TajweedRun[] | undefined, key = ""): ReactNode[] {
+  if (!runs) return [text];
+  const out: ReactNode[] = [];
   let at = 0;
   for (const [start, end, rule] of runs) {
     if (start > at) out.push(text.slice(at, start));
     out.push(
-      <span key={start} data-tjc={rule}>
+      <span key={key + start} data-tjc={rule}>
         {text.slice(start, end)}
       </span>,
     );
@@ -55,20 +55,27 @@ function withRuns(text: string, runs: TajweedRun[] | undefined) {
  * A word of Tanzil's text, with its form for the Madinah font where that differs (see hafsWord).
  * The two forms have the same length (one character for another), so the tajweed runs fit both.
  */
-export function QuranWord({ text, runs }: { text: string; runs?: TajweedRun[] }) {
+function wordParts(text: string, runs: TajweedRun[] | undefined, key = ""): ReactNode[] {
   const hafs = hafsWord(text);
-  if (!hafs) return withRuns(text, runs);
-  return (
-    <>
-      <span className="qf-std">{withRuns(text, runs)}</span>
-      <span className="qf-hafs">{withRuns(hafs, runs)}</span>
-    </>
-  );
+  if (!hafs) return withRuns(text, runs, key);
+  return [
+    <span key={`${key}s`} className="qf-std">
+      {withRuns(text, runs)}
+    </span>,
+    <span key={`${key}h`} className="qf-hafs">
+      {withRuns(hafs, runs)}
+    </span>,
+  ];
 }
+
+export const QuranWord = ({ text, runs }: { text: string; runs?: TajweedRun[] }) => <>{wordParts(text, runs)}</>;
 
 /**
  * Renders one ayah in Uthmani script. Pause marks show an explanation on hover/focus; the text
  * comes from <WaqfDefinitions>, which must be on the page.
+ *
+ * Its words go out as bare text, with no element or fragment around each: the 604 mushaf pages hold every
+ * ayah twice, and a wrapper costs more than the word in it.
  */
 export function AyahText({ text, number, waqfTypes, className = "", id, href, anchor, from = 0, to = Infinity, wordSpans, menu, tajweed, gharib, mutashabih }: Props) {
   const tokens = tokenize(text);
@@ -82,75 +89,91 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
     o = Math.max(o, 0);
     return o >= from && o <= to;
   });
-  return (
-    <span id={id} data-anchor={anchor} className={`quran ${className}`}>
-      {tokens.map((t, i) => {
-        if (!inRange[i]) return null;
-        switch (t.kind) {
-          case "word": {
-            // No space before a following mark: the mark's span starts with a no-break space.
-            const next = tokens[i + 1]?.kind;
-            const glued = next === "waqf" || next === "sajda";
-            const plain = <QuranWord text={t.text} runs={tajweed?.[t.index]} />;
-            const keys = gharib?.[t.index];
-            const spans = mutashabih?.[t.index];
-            const inner = keys ? (
-              <span className="gh" data-gh={keys}>
-                {plain}
-              </span>
-            ) : (
-              plain
-            );
-            const word = spans ? (
-              <span className="mt" data-mt={spans}>
-                {inner}
-              </span>
-            ) : (
-              inner
-            );
-            return (
-              <Fragment key={i}>
-                {wordSpans ? <span data-w={t.index}>{word}</span> : word}
-                {glued ? null : " "}
-              </Fragment>
-            );
-          }
-          case "waqf": {
-            const w = waqfTypes.get(t.code);
-            // The mark is a combining character; a no-break space is its base so it never starts a line.
-            return (
-              <Fragment key={i}>
-                <span
-                  className={`waqf waqf-${w?.key ?? "unknown"}`}
-                  tabIndex={0}
-                  role="note"
-                  aria-label={w?.name}
-                  aria-describedby={w ? `waqf-desc-${w.key}` : undefined}
-                >
-                  {" " + t.code}
-                </span>{" "}
-              </Fragment>
-            );
-          }
-          case "rub":
-            return (
-              <span key={i} className="text-gold" title="بداية ربع حزب">
-                ۞{" "}
-              </span>
-            );
-          case "sajda":
-            return (
-              <span key={i} className="waqf sajda-mark" tabIndex={0} role="note" aria-label="موضع سجدة تلاوة">
-                {" ۩"}{" "}
-              </span>
-            );
+  // A piece ends where a word does, and the next begins with the space: in one piece, Amiri's font takes some
+  // words and the space after them as one shape, and the mark of the word recited (WordHighlight) covers both.
+  const out: ReactNode[] = [];
+  const add = (...parts: ReactNode[]) => {
+    for (const p of parts) {
+      const last = out.at(-1);
+      if (p !== " " && typeof p === "string" && typeof last === "string") out[out.length - 1] = last + p;
+      else out.push(p);
+    }
+  };
+  tokens.forEach((t, i) => {
+    if (!inRange[i]) return;
+    switch (t.kind) {
+      case "word": {
+        const keys = gharib?.[t.index];
+        const spans = mutashabih?.[t.index];
+        let parts = wordParts(t.text, tajweed?.[t.index], `${i}.`);
+        if (keys) {
+          parts = [
+            <span key={i} className="gh" data-gh={keys}>
+              {parts}
+            </span>,
+          ];
         }
-      })}
+        if (spans) {
+          parts = [
+            <span key={i} className="mt" data-mt={spans}>
+              {parts}
+            </span>,
+          ];
+        }
+        if (wordSpans) {
+          parts = [
+            <span key={i} data-w={t.index}>
+              {parts}
+            </span>,
+          ];
+        }
+        add(...parts);
+        // No space before a following mark: the mark's span starts with a no-break space.
+        const next = tokens[i + 1]?.kind;
+        if (next !== "waqf" && next !== "sajda") add(" ");
+        break;
+      }
+      case "waqf": {
+        const w = waqfTypes.get(t.code);
+        // The mark is a combining character; a no-break space is its base so it never starts a line.
+        add(
+          <span
+            key={i}
+            className={`waqf waqf-${w?.key ?? "unknown"}`}
+            tabIndex={0}
+            role="note"
+            aria-label={w?.name}
+            aria-describedby={w ? `waqf-desc-${w.key}` : undefined}
+          >
+            {"\u00A0" + t.code}
+          </span>,
+          " ",
+        );
+        break;
+      }
+      case "rub":
+        add(
+          <span key={i} className="text-gold" title="بداية ربع حزب">
+            ۞{" "}
+          </span>,
+        );
+        break;
+      case "sajda":
+        add(
+          <span key={i} className="waqf sajda-mark" tabIndex={0} role="note" aria-label="موضع سجدة تلاوة">
+            {"\u00A0۩"}{" "}
+          </span>,
+        );
+    }
+  });
+  return (
+    <span id={id} data-anchor={anchor} className={className ? `quran ${className}` : "quran"}>
+      {out}
       {to < wordCount ? null : href ? (
         // The sign itself is drawn by CSS from data-n, in the form the chosen font expects (.ayah-end).
         <Link
           href={href}
-          className="ayah-end hover:opacity-70"
+          className="ayah-end"
           data-n={arNum(number)}
           data-ayah-menu={menu?.id}
           data-name={menu?.surahName}

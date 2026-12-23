@@ -1056,6 +1056,50 @@ input:focus-visible {
   fill: var(--accent);
 }
 
+/* What each ayah's row in the ayahs view repeats: classes of its own rather than a list of utilities on every
+   one, as the 604 mushaf pages hold a row for each ayah. In the layer below the utilities, as any of them. */
+@layer components {
+  .ayah-row {
+    @apply px-4 sm:px-6 py-4 scroll-mt-16;
+  }
+  .ayah-links {
+    @apply mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted;
+  }
+  .ayah-tafsir-link {
+    @apply rounded-full bg-accent-soft text-accent px-3 py-1 font-bold hover:underline;
+  }
+  /* A link to a section of the ayah's page: only on the ayahs that have entries there. */
+  .ayah-mark {
+    @apply rounded-full border border-accent/40 px-2.5 py-0.5 text-accent hover:bg-accent-soft;
+  }
+  .ayah-mark-qiraat {
+    @apply rounded-full border border-gold/40 px-2.5 py-0.5 text-gold hover:bg-gold/10;
+  }
+  .ayah-action {
+    @apply rounded-full border border-border px-3 py-1 hover:border-accent hover:text-accent;
+  }
+  .ayah-action-icon {
+    @apply inline-flex items-center gap-1;
+  }
+  a.ayah-end {
+    @apply hover:opacity-70;
+  }
+  /* The icons of <Icons>. */
+  .icon-play,
+  .icon-bookmark {
+    @apply size-3.5;
+  }
+  .icon-play {
+    fill: currentColor;
+  }
+  .icon-bookmark {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+}
+
 /* Long surahs: let the browser skip layout/paint of rows that are off screen. */
 .ayah-row {
   content-visibility: auto;
@@ -1244,6 +1288,7 @@ input:focus-visible {
   outline-offset: 1px;
 }
 .similar-mark {
+  @apply rounded-full border px-2.5 py-0.5;
   color: var(--mt);
   border-color: color-mix(in srgb, var(--mt) 40%, transparent);
 }
