@@ -134,12 +134,18 @@ export function placeBeside(r: Recording, all: RecitationTimes, { riwaya, surah,
 /** Which of two places comes first in the mushaf: negative when `a` does. */
 export const comparePlaces = (a: Place, b: Place) => a.surah - b.surah || a.ayah - b.ayah;
 
-// ---------- repeating ----------
+// ---------- some ayahs alone, and repeating ----------
 
-/** Ayahs recited over and over, to memorize them: each `each` times, and all of them `rounds` times (or Infinity). */
-export interface Repeat {
+/** From one ayah to another, both included. */
+export interface Span {
   from: Place;
   to: Place;
+}
+/** The surah of a place, all of it: its end is past any ayah, as their number is not known until the times are loaded. */
+export const wholeSurah = (place: Place): Span => ({ from: { ...place, ayah: 1 }, to: { ...place, ayah: Infinity } });
+
+/** Ayahs recited over and over, to memorize them: each `each` times, and all of them `rounds` times (or Infinity). */
+export interface Repeat extends Span {
   each: number;
   rounds: number;
 }
@@ -150,7 +156,7 @@ export interface RepeatCount {
 }
 export const FIRST_TIME: RepeatCount = { said: 1, round: 1 };
 
-export const inRepeat = ({ from, to }: Repeat, place: Place) => {
+export const inSpan = ({ from, to }: Span, place: Place) => {
   const at = { ...place, ayah: place.ayah || 1 }; // a basmala goes with its surah's first ayah
   return place.riwaya === from.riwaya && comparePlaces(at, from) >= 0 && comparePlaces(at, to) <= 0;
 };
@@ -161,7 +167,7 @@ export const repeatStart = (r: Recording, all: RecitationTimes, { from, to }: Re
 
 /**
  * What is recited once a place has been, and which time that is: the next ayah, the same one again, or the
- * range's first. Null at the end of the last round, of the mushaf, or of the surah recited alone (`only`).
+ * range's first. Null at the end of the last round, of the mushaf, or of the ayahs recited alone (`only`).
  */
 export function placeAfter(
   r: Recording,
@@ -169,11 +175,12 @@ export function placeAfter(
   place: Place,
   repeat: Repeat | null,
   count: RepeatCount,
-  only: number | null = null,
+  only: Span | null = null,
 ): { place: Place | null; count: RepeatCount } {
   if (!repeat) {
     const next = placeBeside(r, all, place, 1);
-    return { place: only !== null && next?.surah !== only ? null : next, count: FIRST_TIME };
+    // Past their end only: a seek may land a little before the first of them.
+    return { place: only && next && comparePlaces(next, only.to) > 0 ? null : next, count: FIRST_TIME };
   }
   if (place.ayah && count.said < repeat.each) return { place, count: { ...count, said: count.said + 1 } };
   const { round } = count;

@@ -1,10 +1,10 @@
 // The recitation player: one <audio> element for the whole app, outside React, so it plays on while
 // pages turn. Components read its state with subscribePlayer() / getPlayer() (AudioPlayer, the bar) and
-// call play(), toggleSurah(), toggle(), step() and stop(). See src/lib/reciters.ts for the recordings.
+// call play(), playOnly(), toggleSurah(), toggle(), step() and stop(). See src/lib/reciters.ts for the recordings.
 //
 // It is made to go on with the phone locked, where the browser stops a page that falls silent and may
 // refuse to start one:
-// - it recites on from surah to surah (unless one is played alone), giving the same element its next file in the very event that ends
+// - it recites on from surah to surah (unless one, or some ayahs, are played alone), giving the same element its next file in the very event that ends
 //   the one before (ayahEnded), with nothing to wait for: the times of every surah are loaded already;
 // - a short next file is downloaded ahead, so that not even the network is waited for (fetchAhead);
 // - a file that fails or stalls is loaded again where it stopped, several times, before giving up
@@ -21,7 +21,7 @@ import {
   ayahAt,
   ayahCount,
   basmalaUrl,
-  inRepeat,
+  inSpan,
   openingOf,
   placeAfter,
   placeBeside,
@@ -30,6 +30,7 @@ import {
   reciterName,
   recordingFor,
   surahUrl,
+  wholeSurah,
   wordAt,
   wordsFile,
   type Place,
@@ -37,6 +38,7 @@ import {
   type Recording,
   type Repeat,
   type RepeatCount,
+  type Span,
   type WordTimes,
 } from "./reciters.ts";
 
@@ -57,8 +59,8 @@ export interface PlayerOptions {
   /** The ayahs recited over and over, and which time it is. */
   repeat: Repeat | null;
   count: RepeatCount;
-  /** The surah played alone, by the button on its title (toggleSurah): it stops at its end. Never with `repeat`. */
-  only: number | null;
+  /** The ayahs played alone, those selected (playOnly) or a surah (toggleSurah): it stops at their end. Never with `repeat`. */
+  only: Span | null;
   /** The sleep timer: it stops at the end of the ayah being recited at that time (Date.now()), or at the surah's end. */
   sleep: number | "surah" | null;
 }
@@ -307,8 +309,8 @@ function fetchAhead() {
   if (!state || !times) return;
   const { recording: r, place } = state;
   const next = placeBeside(r, times, { ...place, ayah: ayahCount(times, place.surah) }, 1);
-  // Nor when the ayahs repeated end in this surah, or it is played alone.
-  if (!next || (options.repeat && !inRepeat(options.repeat, next)) || (options.only !== null && next.surah !== options.only)) return;
+  // Nor when the ayahs repeated end in this surah, or those played alone.
+  if (!next || (options.repeat && !inSpan(options.repeat, next)) || (options.only && !inSpan(options.only, next))) return;
   const urls = [...new Set([fileOf(r, next), surahUrl(r, next.surah)])];
   for (const url of copies.keys()) if (url !== file && !urls.includes(url)) dropCopy(url);
   for (const url of urls) {
@@ -495,6 +497,9 @@ export function preparePlay(riwaya: string) {
  */
 export const play = (place: Place) => begin(place, null);
 
+/** Recites some ayahs alone, as play() does, and stops at the end of the last. */
+export const playOnly = (span: Span) => begin(span.from, span);
+
 /** Whether the surah a listen button names is the one being recited. */
 export const isSurahOf = (s: PlayerState | null, { riwaya, surah }: Place) => s?.place.surah === surah && s.place.riwaya === riwaya;
 
@@ -504,18 +509,20 @@ export const isSurahOf = (s: PlayerState | null, { riwaya, surah }: Place) => s?
  * surah's end, if it was playing it alone or the ayah is on the page on screen (as the bar's button does).
  */
 export function toggleSurah(place: Place) {
-  if (!state || !isSurahOf(state, place)) return void begin(place, place.surah);
+  const surah = wholeSurah(place);
+  if (!state || !isSurahOf(state, place)) return void begin(place, surah);
   if (state.status !== "paused") return pause();
   const page = getReaderPage();
-  if (options.only !== place.surah && !(page && pageHolds(page, state.place))) return void begin(place, place.surah);
-  if (!options.repeat) setOptions({ only: place.surah });
+  const alone = options.only?.to.surah === place.surah && options.only.to.ayah === surah.to.ayah;
+  if (!alone && !(page && pageHolds(page, state.place))) return void begin(place, surah);
+  if (!options.repeat) setOptions({ only: surah });
   resume();
 }
 
-async function begin(place: Place, only: number | null) {
+async function begin(place: Place, only: Span | null) {
   const recording = recordingFor(chosenReciter(), place.riwaya);
   if (!recording) return;
-  setOptions({ repeat: only === null && options.repeat && inRepeat(options.repeat, place) ? options.repeat : null, count: FIRST_TIME, only });
+  setOptions({ repeat: !only && options.repeat && inSpan(options.repeat, place) ? options.repeat : null, count: FIRST_TIME, only });
   const id = ++session;
   if (!audio) {
     window.addEventListener("online", retryNow);
@@ -576,8 +583,8 @@ export function step(by: 1 | -1) {
   if (!to) return;
   const { repeat, count } = options;
   // Out of the ayahs repeated, they are no more.
-  if (repeat) setOptions(inRepeat(repeat, to) ? { count: { ...count, said: 1 } } : { repeat: null, count: FIRST_TIME });
-  if (options.only !== null && options.only !== to.surah) setOptions({ only: null }); // nor is a surah played alone, out of it
+  if (repeat) setOptions(inSpan(repeat, to) ? { count: { ...count, said: 1 } } : { repeat: null, count: FIRST_TIME });
+  if (options.only && !inSpan(options.only, to)) setOptions({ only: null }); // nor are those played alone, out of them
   goTo(to);
 }
 

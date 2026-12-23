@@ -168,7 +168,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   The bar at the bottom of every reader page plays the page from its top («ابدأ التلاوة من سورة …» when the page
   opens with a surah); a button on each surah's title (`SurahPlayButton`) plays that surah and stops at its end,
   and is a pause button while the surah is being recited; and «استماع» on every ayah (its menu in the page view, its row in the ayahs view, the ayah
-  page) plays from it. On phones, in the page view, the bar shows and hides with the reader's other bars.
+  page) plays from it, while «استماع» on the ayahs selected plays those alone and stops. On phones, in the page view, the bar shows and hides with the reader's other bars.
   Paused, it goes on from the same ayah if that is on the page on screen, and otherwise plays that page.
   The ayah being recited is marked in the reader, which scrolls and turns its pages with it, unless the
   reader has gone elsewhere; within it the word being recited is marked too («تتبّع الكلمات», on by default)
