@@ -6,6 +6,8 @@ import { showToast } from "@/components/AyahActions";
 import { CHIPS, chip } from "@/components/PlayOptions";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Segmented } from "@/components/Segmented";
+import { withBase } from "@/lib/base-path";
+import { calendarFile, googleCalendarUrl, isTime, reminderOf, timeOf } from "@/lib/calendar";
 import {
   DAYS_MAX,
   KHATMA_KEY,
@@ -24,8 +26,9 @@ import {
   type Khatma,
   type Plan,
 } from "@/lib/khatma";
-import { LAST_READ_KEY, readPref, subscribePrefs } from "@/lib/prefs";
+import { LAST_READ_KEY, readPref, subscribePrefs, writePref } from "@/lib/prefs";
 import { arNum } from "@/lib/quran-text";
+import { saveFile } from "@/lib/save-file";
 
 const PAGES = 604;
 
@@ -287,6 +290,53 @@ function ReachedForm({ k, today }: { k: Khatma; today: string }) {
   );
 }
 
+const REMINDER_KEY = "wird-reminder";
+
+/** A daily reminder in the reader's calendar, to the khatma's last day. The app cannot change it once it is there. */
+function ReminderForm({ k, today }: { k: Khatma; today: string }) {
+  const id = useId();
+  const saved = useSyncExternalStore(subscribePrefs, () => readPref(REMINDER_KEY), () => null);
+  const now = useSyncExternalStore(subscribeDay, () => timeOf(new Date()), () => "");
+  const time = isTime(saved) ? saved : "06:00";
+  const reminder = reminderOf(k, today, now, time);
+  const url = `${location.origin}${withBase("/khatma/")}`;
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={id} className="text-sm">
+          وقت التذكير كل يوم
+        </label>
+        <input
+          id={id}
+          type="time"
+          required
+          value={time}
+          onChange={(e) => isTime(e.target.value) && writePref(REMINDER_KEY, e.target.value)}
+          className="rounded-xl border border-border bg-background px-3 py-2 text-center text-base outline-none focus:border-accent"
+        />
+      </div>
+      {reminder ? (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <a href={googleCalendarUrl(reminder, url)} target="_blank" rel="noreferrer" className={SIDE}>
+              تقويم Google
+            </a>
+            <button type="button" onClick={() => saveFile("wird.ics", "text/calendar", calendarFile(reminder, url, new Date()))} className={SIDE}>
+              تقويم Apple أو Outlook
+            </button>
+          </div>
+          <p className="text-sm text-muted">
+            تذكير من {reminder.from === today ? "اليوم" : "الغد"} إلى {dateOf(reminder.to)}. إن تغيّر يوم الختم أو أنهيت الختمة فاحذفه من
+            تقويمك، وأضفه من جديد إن شئت.
+          </p>
+        </>
+      ) : (
+        <p className="text-sm text-muted">لم يبق في مدة الختمة يوم يُذكَّر به.</p>
+      )}
+    </div>
+  );
+}
+
 /** /khatma/: begins a khatma, then shows it, puts it right, changes its plan and ends it. */
 export function KhatmaPage() {
   const k = useKhatma();
@@ -355,6 +405,10 @@ export function KhatmaPage() {
                 </button>
               </div>
             )}
+          </section>
+          <section className={box}>
+            <h2 className="font-bold">تذكير في التقويم</h2>
+            <ReminderForm k={k} today={today} />
           </section>
         </>
       )}

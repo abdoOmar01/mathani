@@ -189,6 +189,8 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   many pages a day. The day's wird is on the home page; what is left is spread over the days left, so a
   day missed does not double the next. Pages count only when the reader says so («أتممت ورد اليوم», on the last
   page of the wird or on `/khatma`), not as they are turned. Kept on the device, and in the backup file.
+  A daily reminder can be added to the reader's own calendar (`src/lib/calendar.ts`: Google Calendar's page
+  filled in, or an `.ics` file); it names no pages, since they change when a day is missed.
 - **Tajweed colours** (a reading setting, off by default): the rules' letters are coloured in both views
   of the reader, as in a printed tajweed mushaf (silent letters greyed). The places come down to the
   letter (`tajweed_marks.char_from/char_to`, `tajweedRuns` in `src/lib/quran-text.ts`).

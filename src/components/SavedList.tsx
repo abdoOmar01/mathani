@@ -16,6 +16,7 @@ import {
   tafsirHrefOf,
 } from "@/lib/saved";
 import { arNum } from "@/lib/quran-text";
+import { saveFile } from "@/lib/save-file";
 
 function useSaved() {
   const rawB = useSyncExternalStore(subscribePrefs, () => readPref(BOOKMARKS_KEY), () => null);
@@ -104,14 +105,8 @@ export function SavedBackup() {
   const file = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string>("");
 
-  const download = () => {
-    const blob = new Blob([JSON.stringify(exportSaved(), null, 1)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `quran-saved-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
+  const download = () =>
+    saveFile(`quran-saved-${new Date().toISOString().slice(0, 10)}.json`, "application/json", JSON.stringify(exportSaved(), null, 1));
 
   const upload = async (f: File | undefined) => {
     if (!f) return;
