@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SavedBackup, SavedList } from "@/components/SavedList";
+import { SyncPanel } from "@/components/SyncPanel";
 
 export const metadata: Metadata = { title: "المحفوظات" };
 
@@ -12,6 +13,7 @@ export default function BookmarksPage() {
         <p className="text-sm text-muted">المواضع التي حفظتها من المصحف، والآيات التي كتبت عليها ملاحظة.</p>
       </header>
       <SavedList />
+      <SyncPanel />
       <SavedBackup />
     </div>
   );

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { KhatmaPage } from "@/components/Khatma";
+import { SYNC_OFFERED } from "@/lib/sync-status";
 
 export const metadata: Metadata = { title: "الختمة" };
 
@@ -11,7 +13,16 @@ export default function Page() {
         <h1 className="text-2xl font-bold mb-1">الختمة</h1>
         <p className="text-sm text-muted">
           وِرد لكل يوم على قدر الأيام التي تختارها. لا تُحسب الصفحات بتقليبها، بل حين تضغط «أتممت ورد اليوم» هنا أو في آخر
-          صفحة منه. تُحفظ على هذا الجهاز وحده، وتدخل في النسخة الاحتياطية للمحفوظات.
+          صفحة منه. تُحفظ على هذا الجهاز، وتدخل في النسخة الاحتياطية للمحفوظات
+          {SYNC_OFFERED && (
+            <>
+              ، ولك أن{" "}
+              <Link href="/bookmarks/#sync" className="text-accent underline">
+                تزامنها بين أجهزتك
+              </Link>
+            </>
+          )}
+          .
         </p>
       </header>
       <KhatmaPage />

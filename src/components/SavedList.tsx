@@ -120,8 +120,8 @@ export function SavedBackup() {
     <section className="space-y-2 text-sm">
       <h2 className="font-bold">نسخة احتياطية</h2>
       <p className="text-muted">
-        المحفوظات والملاحظات والختمة على هذا الجهاز وهذا المتصفح فقط، وقد تضيع بمسح بيانات المتصفح. احفظ منها نسخة في ملف،
-        واستوردها على جهاز آخر (تُدمج مع الموجود).
+        المحفوظات والملاحظات والختمة محفوظة في هذا المتصفح، وقد تضيع بمسح بياناته. احفظ منها نسخة في ملف، واستوردها على جهاز
+        آخر (تُدمج مع الموجود).
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={download} className={btn}>

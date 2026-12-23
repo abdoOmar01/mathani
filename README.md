@@ -147,7 +147,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
 - **Bookmarks & notes** (`src/lib/saved.ts`): «حفظ» on every ayah and on each mushaf page (top bar), a note
   per ayah on its page; listed on the home page and `/bookmarks`, with export/import of a JSON backup; removing one can be undone for a few seconds. Kept
-  in localStorage only.
+  in localStorage, unless the reader turns on sync.
 - **Tajweed** (`TajweedSection`, `/tajweed`): each ayah page lists its tajweed rules (Hafs), one row per rule
   with its words and a short explanation; the four very common ones (hamzat al-wasl, lam shamsiyya, madd
   tabi'i, silent letters) are folded. Hovering or tapping a rule colours its words in the ayah.
@@ -185,6 +185,10 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   times and the whole as often as wanted, then rests at its start; a speed from ½ to 1½, kept in the
   settings; and a sleep timer (15, 30 or 60 minutes, or the surah's end), which stops at the end of an ayah.
   What comes next is `placeAfter` in `src/lib/reciters.ts`; the player moves within the same `<audio>` element.
+- **Sync** (optional; `api/google.ts`, `src/lib/sync.ts`, `src/lib/sync-merge.ts`, `SyncPanel.tsx`): the khatma, bookmarks
+  and notes kept the same on the reader's devices, through one file in the app's hidden folder of their own Google
+  Drive. Of two copies of an entry the later stands, and removals are kept as entries, so copies merge in any order.
+  The function only signs in and renews access: it stores nothing, and what is saved never goes through it.
 - **Khatma** (`/khatma`, `src/lib/khatma.ts`, `Khatma.tsx`): reading the mushaf through, in so many days or so
   many pages a day. The day's wird is on the home page; what is left is spread over the days left, so a
   day missed does not double the next. Pages count only when the reader says so («أتممت ورد اليوم», on the last
@@ -454,7 +458,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
 ## Deploying
 
 `npm run build` exports the whole site as static files in `out/` (no server, no runtime database), so any
-static host works. Every build needs `QF_CLIENT_ID` / `QF_CLIENT_SECRET` and must rerun at least every 7
+static host works (only the optional Google sync needs a function). Every build needs `QF_CLIENT_ID` / `QF_CLIENT_SECRET` and must rerun at least every 7
 days (next section). The build needs Node 24.2+ and network access to tanzil.net, api.quran.com and the
 Quran Foundation API.
 
@@ -468,6 +472,21 @@ Quran Foundation API.
    `refresh-content.yml` then redeploys every 3 days (run it once from the Actions tab to check).
 
 Vercel's free Hobby plan is for non-commercial use.
+
+#### Google sync (optional)
+
+The site is static but for one function, `api/google.ts`, which Vercel runs beside it. Other static hosts do not, so
+leave `NEXT_PUBLIC_GOOGLE_SYNC` unset there.
+
+1. On console.cloud.google.com, create a project and enable the **Google Drive API**.
+2. **Google Auth Platform:** set up the consent screen (External; privacy policy: `https://<site>/privacy/`), and under
+   **Data Access** add the scope `https://www.googleapis.com/auth/drive.appdata` alone.
+3. **Clients → Create client → Web application:** add the redirect URI `https://<site>/api/google/`, with the last
+   slash, for each address it is used at.
+4. In Vercel, add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SYNC_COOKIE_SECRET` (`openssl rand -base64 32`; a new one
+   signs every reader out) and `NEXT_PUBLIC_GOOGLE_SYNC=1`, then redeploy.
+5. While the consent screen is in **Testing**, only the test users listed can sign in, and only for 7 days at a time.
+   Publish it for everyone else.
 
 ### GitHub Pages
 

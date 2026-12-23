@@ -4,7 +4,7 @@ import { isReciter, type ReciterId } from "./reciters.ts";
 
 export const SETTINGS_KEY = "reader-settings";
 export const LAST_READ_KEY = "last-read";
-const CHANGE_EVENT = "reader-prefs-change";
+export const CHANGE_EVENT = "reader-prefs-change";
 
 export type Theme = "system" | "light" | "dark" | "sepia";
 const FORCED_THEMES = ["light", "dark", "sepia"] as const;

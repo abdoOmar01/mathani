@@ -242,6 +242,7 @@ async function pageExists(request) {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  if (url.pathname.startsWith(`${BASE}api/`)) return; // signing in (api/google.ts): never a saved copy
   if (request.method === "HEAD" && url.origin === self.location.origin && url.pathname.endsWith("/")) {
     event.respondWith(pageExists(request));
     return;
