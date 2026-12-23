@@ -322,7 +322,7 @@ function ReminderForm({ k, today }: { k: Khatma; today: string }) {
               تقويم Google
             </a>
             <button type="button" onClick={() => saveFile("wird.ics", "text/calendar", calendarFile(reminder, url, new Date()))} className={SIDE}>
-              تقويم Apple أو Outlook
+              Apple أو Outlook
             </button>
           </div>
           <p className="text-sm text-muted">
