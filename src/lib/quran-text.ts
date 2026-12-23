@@ -33,6 +33,13 @@ export function rangeLabel(from: AyahRef, to: AyahRef) {
   return from.ayah === to.ayah ? one(from) : `${one(from)}–${arNum(to.ayah)}`;
 }
 
+/** The ayahs being recited, for the bar: «سورة الأعراف · الآيات ٦ إلى ٨», «سورة الأعراف · الآيتان ٦ و٧», «من الفلق ٥ إلى الناس ٢». */
+export function recitedLabel(from: AyahRef, to: AyahRef) {
+  if (from.surah !== to.surah) return `من ${from.surah} ${arNum(from.ayah)} إلى ${to.surah} ${arNum(to.ayah)}`;
+  const ayahs = to.ayah === from.ayah + 1 ? `الآيتان ${arNum(from.ayah)} و${arNum(to.ayah)}` : `الآيات ${arNum(from.ayah)} إلى ${arNum(to.ayah)}`;
+  return `سورة ${from.surah} · ${from.ayah === to.ayah ? `الآية ${arNum(from.ayah)}` : ayahs}`;
+}
+
 /** Copied text with its reference, naming a riwaya other than Hafs. Ayahs with their numbers in them (`several`) take it in brackets. */
 export const quotation = (text: string, ref: string, { several = false, riwaya }: { several?: boolean; riwaya?: string } = {}) =>
   `${text} ${several ? `[${ref}]` : `﴿${ref}﴾`}${riwaya ? ` برواية ${riwaya}` : ""}`;

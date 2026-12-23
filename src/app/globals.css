@@ -686,9 +686,9 @@ input:focus-visible {
     }
     /* Above the recitation's bar, and out with it. */
     &[data-audio] .pager-bottom {
-      bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+      bottom: calc(var(--audio-h) + 1px + env(safe-area-inset-bottom));
       padding-bottom: 0.5rem;
-      transform: translateY(calc(100% + 3.5rem + 1px + env(safe-area-inset-bottom)));
+      transform: translateY(calc(100% + var(--audio-h) + 1px + env(safe-area-inset-bottom)));
     }
     &.chrome-shown body > header,
     &.chrome-shown .reader-topbar,
@@ -698,7 +698,7 @@ input:focus-visible {
       transform: none;
     }
     &.chrome-shown[data-audio] .toast {
-      bottom: calc(8rem + env(safe-area-inset-bottom));
+      bottom: calc(var(--audio-h) + 4.5rem + env(safe-area-inset-bottom));
     }
 
     & main {
@@ -756,11 +756,18 @@ input:focus-visible {
    nothing is hidden under it. On phones, in the page view, it shows and hides with the reader's other
    bars, over the page (Immersive reader, above). */
 :root {
+  --audio-h: 3.5rem;
   --bottom-bar: env(safe-area-inset-bottom);
   --playing: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 :root[data-audio] {
-  --bottom-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+  --bottom-bar: calc(var(--audio-h) + 1px + env(safe-area-inset-bottom));
+}
+/* On phones, what is being recited is on a row of its own, above the buttons. */
+@media (max-width: 639px) {
+  :root[data-audio="now"] {
+    --audio-h: 5.75rem;
+  }
 }
 /* The word being recited (<WordHighlight>), over its ayah's tint. */
 ::highlight(recited-word) {
