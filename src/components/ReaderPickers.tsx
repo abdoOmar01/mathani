@@ -3,17 +3,17 @@
 import { chooseReciter } from "@/components/AudioPlayer";
 import { Picker } from "@/components/Picker";
 import { RIWAYAT, type RiwayaKey } from "@/lib/prefs";
-import { RECORDINGS, hasAudio, recitersOf, recordingFor, type ReciterId } from "@/lib/reciters";
+import { RECORDINGS, recitersOf, recordingFor, type ReciterId } from "@/lib/reciters";
 
 /** A riwaya's rawi: «ورش» of «ورش عن نافع». */
 const rawiOf = (label: string) => label.split(" عن ")[0];
 
 const RIWAYA_OPTIONS = RIWAYAT.map((r) => {
   const rawi = rawiOf(r.label);
-  return { value: r.id, title: rawi, sub: r.label.slice(rawi.length + 1), badge: hasAudio(r.id) ? "تلاوة" : undefined };
+  return { value: r.id, title: rawi, sub: r.label.slice(rawi.length + 1) };
 });
 
-/** The riwaya read in; those that can be listened to are marked. */
+/** The riwaya read in. */
 export function RiwayaPicker({ value, onChange }: { value: RiwayaKey; onChange: (riwaya: RiwayaKey) => void }) {
   return <Picker label="الرواية" value={value} options={RIWAYA_OPTIONS} onChange={onChange} />;
 }

@@ -11,8 +11,8 @@
 export const RECITERS = [
   { id: "husary", name: "محمود خليل الحصري" },
   { id: "abdulbasit", name: "عبد الباسط عبد الصمد" },
-  { id: "banna", name: "محمود علي البنا" },
   { id: "minshawi", name: "محمد صديق المنشاوي" },
+  { id: "banna", name: "محمود علي البنا" },
 ] as const;
 export type ReciterId = (typeof RECITERS)[number]["id"];
 export const isReciter = (r: unknown): r is ReciterId => RECITERS.some((x) => x.id === r);
@@ -59,11 +59,11 @@ export const RECORDINGS: Recording[] = [
   },
   // everyayah's copy is clearer, but numbers some ayahs wrongly (surahs 26 and 67; 67:31 is missing).
   { id: "abdulbasit-warsh", reciter: "abdulbasit", riwaya: "warsh", base: `${MP3QURAN}/abdulbasit-abdulsamad/r2`, timing: mp3quran(52) },
-  { id: "banna-hafs", reciter: "banna", riwaya: "hafs", base: `${MP3QURAN}/mahmoud-banna/r1`, timing: mp3quran(121) },
   { id: "minshawi-hafs", reciter: "minshawi", riwaya: "hafs", base: `${MP3QURAN}/muhammad-minshawi/r1`, timing: mp3quran(112), words: true },
+  { id: "banna-hafs", reciter: "banna", riwaya: "hafs", base: `${MP3QURAN}/mahmoud-banna/r1`, timing: mp3quran(121) },
 ];
 
-/** The reciters who recorded a riwaya, in order; none for al-Bazzi, Qunbul, al-Susi and Shu'ba. */
+/** The reciters who recorded a riwaya, in order. */
 export const recitersOf = (riwaya: string) => RECITERS.filter((r) => RECORDINGS.some((x) => x.reciter === r.id && x.riwaya === riwaya));
 
 /** Whether a riwaya can be listened to. */
@@ -161,7 +161,7 @@ export const repeatStart = (r: Recording, all: RecitationTimes, { from, to }: Re
 
 /**
  * What is recited once a place has been, and which time that is: the next ayah, the same one again, or the
- * range's first. Null at the end of the last round, or of the mushaf.
+ * range's first. Null at the end of the last round, of the mushaf, or of the surah recited alone (`only`).
  */
 export function placeAfter(
   r: Recording,
@@ -169,8 +169,12 @@ export function placeAfter(
   place: Place,
   repeat: Repeat | null,
   count: RepeatCount,
+  only: number | null = null,
 ): { place: Place | null; count: RepeatCount } {
-  if (!repeat) return { place: placeBeside(r, all, place, 1), count: FIRST_TIME };
+  if (!repeat) {
+    const next = placeBeside(r, all, place, 1);
+    return { place: only !== null && next?.surah !== only ? null : next, count: FIRST_TIME };
+  }
   if (place.ayah && count.said < repeat.each) return { place, count: { ...count, said: count.said + 1 } };
   const { round } = count;
   if (comparePlaces(place, repeat.to) < 0) return { place: placeBeside(r, all, place, 1), count: { said: 1, round } };

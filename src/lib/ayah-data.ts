@@ -40,11 +40,11 @@ export interface DataMeta {
   qiraat: { book: NuzulBook; readers: QiraatReader[] };
   /** The book of توجيه المتشابه (/data/mutashabihat/). */
   mutashabihBook: NuzulBook;
-  /** The riwayat other than Hafs whose text the reader can show (/data/riwaya/). */
+  /** The riwayat other than Hafs whose text «القراءات» compares; those of prefs.ts have /data/riwaya/ files too. */
   riwayat: Riwaya[];
 }
 
-/** A riwaya of /data/riwaya/<key>/ (pipeline/riwayat.ts). */
+/** A riwaya of pipeline/riwayat.ts. */
 export interface Riwaya {
   key: string;
   rawi: string; // its rawi in qiraat.readers

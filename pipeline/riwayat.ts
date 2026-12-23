@@ -31,18 +31,23 @@ export interface RiwayaDef {
   sha256: string; // of its file at its commit
   /** Where the file is from: Quran.ws (data/mushaf/<key>.json) unless it is Qunbul's. */
   from?: "kfgqpc";
+  /**
+   * Not a mushaf the reader offers (it has no recitation): its text is only compared with the others',
+   * in «القراءات» and to check the qira'at book against (pipeline/qiraat-audit.ts).
+   */
+  compared?: true;
 }
 
-/** Hafs (the reference the others are aligned to) and the six others, in the order of the readers. */
+/** Hafs (the reference the others are aligned to) and the seven others: those the reader offers, in its order, then the rest. */
 export const HAFS_FILE = { key: "hafs", sha256: "ceae055b6c9a46be1a5caaab0b2c365e5d4f78de771bd4718cb3f506b8d7a419" };
 export const RIWAYAT: RiwayaDef[] = [
-  { key: "qalun", rawi: "qalun", name: "قالون عن نافع", short: "قالون", font: "UthmanicQaloun-v-3.0.ttf", sha256: "e80d4523823332777bb7562127a5e526384c2d1d1623d5fb54153cd1184f48f1" },
   { key: "warsh", rawi: "warsh", name: "ورش عن نافع", short: "ورش", font: "UthmanicWarsh-v-3.0.ttf", sha256: "4304dfe9b74b618067ac11c19bc78fd2520c975a1e920d1c9611a5055f2bccd7" },
-  { key: "bazzi", rawi: "bazzi", name: "البزي عن ابن كثير", short: "البزي", font: "UthmanicBazzi-v-3.0.ttf", sha256: "a5577304701089267a2cdec2e82d7dcb6e880f6280e9df9bcde80bfcde5f8e82" },
-  { key: "qunbul", rawi: "qunbul", name: "قنبل عن ابن كثير", short: "قنبل", font: "qumbul.7.ttf", sha256: "3a0377bd943def12711b15cc71a65214fb902a5df70240b87df13c7b516a7888", from: "kfgqpc" },
+  { key: "qalun", rawi: "qalun", name: "قالون عن نافع", short: "قالون", font: "UthmanicQaloun-v-3.0.ttf", sha256: "e80d4523823332777bb7562127a5e526384c2d1d1623d5fb54153cd1184f48f1" },
   { key: "duri", rawi: "duri-abu-amr", name: "الدوري عن أبي عمرو", short: "الدوري", font: "UthmanicDouri-V20.ttf", sha256: "4b70645b22d8ef275eacde7587370400fce8312f4ff54074f2d5b58311e9afcb" },
-  { key: "susi", rawi: "susi", name: "السوسي عن أبي عمرو", short: "السوسي", font: "UthmanicSousi-v-3.0.ttf", sha256: "dd11ebdb7d36eb25962bca99260cef593f2401bf2ac0a1ac2ff7416b61042745" },
-  { key: "shubah", rawi: "shuba", name: "شعبة عن عاصم", short: "شعبة", font: "UthmanicShubah-v-3.0.ttf", sha256: "f5fc82afaf1e478f4df6d2f2f94a9a00ef9927a525bb765491700b590ddac460" },
+  { key: "bazzi", rawi: "bazzi", name: "البزي عن ابن كثير", short: "البزي", font: "UthmanicBazzi-v-3.0.ttf", sha256: "a5577304701089267a2cdec2e82d7dcb6e880f6280e9df9bcde80bfcde5f8e82", compared: true },
+  { key: "qunbul", rawi: "qunbul", name: "قنبل عن ابن كثير", short: "قنبل", font: "qumbul.7.ttf", sha256: "3a0377bd943def12711b15cc71a65214fb902a5df70240b87df13c7b516a7888", from: "kfgqpc", compared: true },
+  { key: "susi", rawi: "susi", name: "السوسي عن أبي عمرو", short: "السوسي", font: "UthmanicSousi-v-3.0.ttf", sha256: "dd11ebdb7d36eb25962bca99260cef593f2401bf2ac0a1ac2ff7416b61042745", compared: true },
+  { key: "shubah", rawi: "shuba", name: "شعبة عن عاصم", short: "شعبة", font: "UthmanicShubah-v-3.0.ttf", sha256: "f5fc82afaf1e478f4df6d2f2f94a9a00ef9927a525bb765491700b590ddac460", compared: true },
 ];
 
 export const QUNBUL_REPO = "https://github.com/thetruetruth/quran-data-kfgqpc";

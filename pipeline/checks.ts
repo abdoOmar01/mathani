@@ -350,8 +350,10 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
 // ayahs as its own count has.
 {
   const COUNTS: Record<string, number> = { qalun: 6214, warsh: 6214, bazzi: 6220, qunbul: 6220, duri: 6217, susi: 6218, shubah: 6236 };
-  const rows = all(`SELECT key, ayah_count, (SELECT count(*) FROM riwaya_ayahs WHERE riwaya = key) ayahs FROM riwayat`);
+  const rows = all(`SELECT key, ayah_count, (SELECT count(*) FROM riwaya_ayahs WHERE riwaya = key) ayahs, reader FROM riwayat ORDER BY sort`);
   check("riwayat: 7 riwayat", rows.length === 7, rows.map((r) => r.key).join(","));
+  const read = rows.filter((r) => r.reader).map((r) => r.key).join(",");
+  check("riwayat: Warsh, Qalun and al-Duri are the reader's, the rest only compared", read === "warsh,qalun,duri", read);
   for (const r of rows) {
     const key = String(r.key);
     const ends = all("SELECT ends FROM riwaya_ayahs WHERE riwaya = ?", key).reduce((n, x) => n + (JSON.parse(String(x.ends)) as unknown[]).length, 0);

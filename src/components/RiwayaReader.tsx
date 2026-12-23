@@ -42,6 +42,9 @@ const META = "/data/meta.json";
 const riwayaLabel = (key: string) => RIWAYAT.find((r) => r.id === key)?.label ?? key;
 const isRiwaya = (key: string) => key !== "hafs" && RIWAYAT.some((r) => r.id === key);
 
+/** Riwayat that could once be read here, and may be in bookmarks and links still. */
+const REMOVED = ["bazzi", "qunbul", "susi", "shubah"];
+
 interface Loaded {
   key: string; // "warsh:50"
   page: RiwayaPage;
@@ -52,7 +55,7 @@ interface Loaded {
 /**
  * Another riwaya's own printed mushaf, page by page: /riwaya/?r=warsh&p=50. One static page for
  * every riwaya and page, which reads them from the URL and loads the page's small file
- * (/data/riwaya/<r>/page/<n>.json, see src/lib/ayah-data.ts), instead of 7 × 604 prerendered pages.
+ * (/data/riwaya/<r>/page/<n>.json, see src/lib/ayah-data.ts), instead of 3 × 604 prerendered pages.
  * It is the same reader as Hafs's (/page/N): the page and ayahs views, page turns, the ayah menu,
  * bookmarks, the reading position and the غريب words; with the reading setting on a riwaya, every
  * mushaf link opens here (RiwayaRedirect).
@@ -97,6 +100,17 @@ export function RiwayaReader() {
   }, [riwaya, n, valid, key]);
 
   if (!valid) {
+    // A place saved while the app offered more riwayat (البزي، قنبل، السوسي، شعبة).
+    if (REMOVED.includes(riwaya) && Number.isInteger(n) && n >= 1 && n <= PAGES) {
+      return (
+        <div className="mx-auto max-w-prose space-y-3 py-10 text-center">
+          <p>لم يعد مصحف هذه الرواية في التطبيق.</p>
+          <Link href={`/page/${n}`} replace className="text-accent underline">
+            افتح الصفحة {arNum(n)} في مصحفك
+          </Link>
+        </div>
+      );
+    }
     return (
       <div className="mx-auto max-w-prose space-y-3 py-10 text-center">
         <p>لم نجد هذه الصفحة.</p>
@@ -183,6 +197,11 @@ function RiwayaPageView({ data }: { data: Loaded }) {
     if (turned.current && !location.hash) window.scrollTo({ top: 0 });
     turned.current = true;
   }, [r, n]);
+
+  // Whether the page's top is a surah's beginning. An ayah may go on from the page before, so it is the
+  // surah's first word that tells, or the line of its name or basmala.
+  const [, , , , , hafsAyah, hafsWord] = words[0];
+  const opens = page.lines[0][0] !== "text" || (hafsAyah === 1 && hafsWord === 0);
 
   // The page's ayahs in the riwaya's own count.
   const ayahs: OwnAyah[] = [];
@@ -285,7 +304,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
       <MushafFit page={n} font={font} />
       <PageTurn prev={prev} next={next} shallow />
       <ScrollToHash key={`h${n}`} />
-      <ReaderPlace riwaya={r} page={n} first={[words[0][1], words[0][2]]} last={[words.at(-1)![1], words.at(-1)![2]]} />
+      <ReaderPlace riwaya={r} page={n} first={[words[0][1], words[0][2]]} last={[words.at(-1)![1], words.at(-1)![2]]} opens={opens ? surahName(words[0][1]) : undefined} />
       <TrackReading href={riwayaHref(r, n)} label={label} />
       <GharibData key={`g${r}${n}`} data={page.gharib} />
       <TrackVisibleAyahs key={`v${r}${n}`} />

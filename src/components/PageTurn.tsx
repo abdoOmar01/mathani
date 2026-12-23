@@ -230,8 +230,11 @@ function onTouchMove(e: TouchEvent) {
  * not skip pages). They stay loaded for a day (staleTimes in next.config.ts), however long the reader
  * takes over a page. Used by the mushaf pages and the ayah pages.
  *
+ * A turn takes the place of the page before in the browser's history: "back" leaves the mushaf for where it
+ * was opened from, however many pages were turned.
+ *
  * `shallow`: the pages are one route read from the URL's search part (the riwaya reader), so a turn
- * only changes the URL (history.pushState, which Next.js's router follows) and the page renders from
+ * only changes the URL (history.replaceState, which Next.js's router follows) and the page renders from
  * data it has loaded already: no request to the server for the route.
  */
 export function PageTurn({ prev, next, ahead, shallow }: { prev?: string; next?: string; ahead?: string; shallow?: boolean }) {
@@ -240,7 +243,7 @@ export function PageTurn({ prev, next, ahead, shallow }: { prev?: string; next?:
   // This page is in place: turns now start from it, and one that is waiting for it can animate. In
   // the commit that shows the page, so that no swipe falls between the old page and the new.
   useLayoutEffect(() => {
-    const mine: Turns = { prev, next, go: (href) => (shallow ? history.pushState(null, "", withBase(href)) : router.push(href)) };
+    const mine: Turns = { prev, next, go: (href) => (shallow ? history.replaceState(null, "", withBase(href)) : router.replace(href)) };
     turns = mine;
     settle();
     finishTurn?.();

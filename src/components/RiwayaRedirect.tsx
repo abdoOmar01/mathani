@@ -207,14 +207,14 @@ export function RiwayaSwitch({ riwaya, page }: { riwaya: string; page: RiwayaPag
       router.prefetch(path);
       // The Hafs page is prerendered: only the Quran font may still be missing (a font the reader picked).
       const ready = loadFont("--quran-font").then(() => true);
-      void switchTo(ready, () => router.push(`${path}#${ayahAnchor(surah, hafsAyah)}`), isLive);
+      void switchTo(ready, () => router.replace(`${path}#${ayahAnchor(surah, hafsAyah)}`), isLive);
     } else {
       riwayaPlace(chosen, surah, id, true).then((place) => {
         if (!live) return;
         // Not loaded (offline, not downloaded): go anyway, the riwaya's page says what is wrong.
         if (!place) return;
-        void switchTo(prepareRiwaya(chosen, place.page), () => router.push(place.href), isLive).then((ok) => {
-          if (!ok && live) router.push(place.href);
+        void switchTo(prepareRiwaya(chosen, place.page), () => router.replace(place.href), isLive).then((ok) => {
+          if (!ok && live) router.replace(place.href);
         });
       });
     }

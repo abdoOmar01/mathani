@@ -13,6 +13,17 @@ test("recordings: known reciters and riwayat, one of each at most", () => {
   assert.equal(recitersOf("hafs").length, RECITERS.length); // every reciter in Hafs
 });
 
+test("the order the riwayat and the reciters are listed in", () => {
+  assert.deepEqual(RIWAYAT.map((r) => r.id), ["hafs", "warsh", "qalun", "duri"]);
+  assert.deepEqual(RECITERS.map((r) => r.id), ["husary", "abdulbasit", "minshawi", "banna"]);
+  for (const r of RIWAYAT) assert.ok(hasAudio(r.id), r.id); // only those with a recitation
+});
+
+test("settings: a riwaya no longer offered is Hafs", () => {
+  assert.equal(parseSettings('{"riwaya":"bazzi"}').riwaya, "hafs");
+  assert.equal(parseSettings('{"riwaya":"warsh"}').riwaya, "warsh");
+});
+
 test("recordingFor: the chosen reciter, or who recorded the riwaya, or none", () => {
   assert.equal(recordingFor("minshawi", "hafs")?.id, "minshawi-hafs");
   assert.equal(recordingFor("abdulbasit", "warsh")?.id, "abdulbasit-warsh");
@@ -94,13 +105,13 @@ test("settings: an unknown reciter is the default one", () => {
 });
 
 /** Every place recited, from a start, until it stops (or `most` of them). */
-function recited(repeat: Repeat | null, from: Place, most = 30) {
+function recited(repeat: Repeat | null, from: Place, most = 30, only: number | null = null) {
   const r = recordingFor("husary", "hafs")!;
   const out: string[] = [];
   let count = FIRST_TIME;
   for (let place: Place | null = from; place && out.length < most; ) {
     out.push(`${place.surah}:${place.ayah}`);
-    ({ place, count } = placeAfter(r, TIMES, place, repeat, count));
+    ({ place, count } = placeAfter(r, TIMES, place, repeat, count, only));
   }
   return out.join(" ");
 }
@@ -108,6 +119,11 @@ function recited(repeat: Repeat | null, from: Place, most = 30) {
 test("placeAfter: on through the mushaf when nothing is repeated", () => {
   assert.equal(recited(null, at(3, 1), 5), "3:1 3:2 4:0 4:1 4:2");
   assert.equal(recited(null, at(114, 1)), "114:1 114:2");
+});
+
+test("placeAfter: a surah alone, to its end", () => {
+  assert.equal(recited(null, at(3, 0), 30, 3), "3:0 3:1 3:2");
+  assert.equal(recited(null, at(114, 1), 30, 114), "114:1 114:2");
 });
 
 test("placeAfter: each ayah, then the whole of them, as often as asked", () => {
