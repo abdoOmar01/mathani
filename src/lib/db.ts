@@ -518,9 +518,14 @@ export function getMutashabihStats() {
   )!;
 }
 
-/** The riwayat other than Hafs (pipeline/riwayat.ts), in order. */
+/** The riwayat other than Hafs (pipeline/riwayat.ts), in order: all whose text «القراءات» compares. */
 export function getRiwayat(): Riwaya[] {
   return rows<Riwaya>("SELECT key, rawi, name, short, ayah_count ayahs FROM riwayat ORDER BY sort");
+}
+
+/** Those of them that can be read in the app (RIWAYAT in src/lib/prefs.ts): only they have /data/riwaya/ files. */
+export function getReaderRiwayat(): Riwaya[] {
+  return rows<Riwaya>("SELECT key, rawi, name, short, ayah_count ayahs FROM riwayat WHERE reader = 1 ORDER BY sort");
 }
 
 /** A page of a riwaya's own printed mushaf, for the riwaya reader (see RiwayaPage). */
@@ -823,7 +828,7 @@ function buildDataManifest(): DataManifest {
     tafsirs: getTafsirFiles(),
     // A riwaya's own mushaf (its pages, where its surahs start, where each Hafs ayah is in it, and the
     // reader's page) and its text ayah by ayah for the ayah page.
-    riwayat: getRiwayat().map((r) => {
+    riwayat: getReaderRiwayat().map((r) => {
       const pages = Array.from({ length: 604 }, (_, i) => i + 1);
       return {
         id: r.key,

@@ -58,7 +58,8 @@ async function hrefOf(place: Place): Promise<string | null> {
  * Keeps the reader's page with the recitation: as it goes on to an ayah of another page, the page turns
  * to it; within the page, it scrolls. A reader who has gone elsewhere (another page, or scrolled away
  * from the ayah that was being recited) is left there. While the app is out of sight (the phone locked)
- * nothing turns: the page being recited opens as the reader comes back.
+ * nothing turns: the page being recited opens as the reader comes back. As with any turn, "back" does not
+ * go through these pages (PageTurn).
  */
 function useFollow(place: Place | undefined) {
   const router = useRouter();
@@ -84,7 +85,7 @@ function useFollow(place: Place | undefined) {
       // Still not here: that turn was lost, or the recitation is further on by now.
       if (Date.now() - turn.at < 5000) return;
       turn.at = Date.now();
-      void hrefOf(to).then((href) => href && getReaderPage() === page && router.push(href));
+      void hrefOf(to).then((href) => href && getReaderPage() === page && router.replace(href));
     } else {
       turning.current = { page: page.page, at: Date.now() };
       // The pager's link: PageTurn takes the click and animates the turn.
@@ -105,7 +106,7 @@ function useFollow(place: Place | undefined) {
       followed.current = false;
       if (pageHolds(page, now)) return reveal(now);
       const href = await hrefOf(now);
-      if (href && getReaderPage() === page) router.push(href);
+      if (href && getReaderPage() === page) router.replace(href);
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
@@ -116,7 +117,8 @@ const ICON = "size-9 min-[380px]:size-10 grid shrink-0 place-items-center rounde
 
 /**
  * The recitation's bar, at the bottom of the reader's pages, and of every page while something plays
- * (src/lib/player.ts). Its button plays the page on screen from its top, surah after surah, or goes on
+ * (src/lib/player.ts). Its button plays the page on screen from its top, surah after surah (and names the
+ * surah, when the page opens with one), or goes on
  * with an ayah of that page that was paused. Then it shows the ayah, the ayahs before and after, the
  * reciter, the options (<PlayOptions>), and close. It also marks the ayah in the reader and turns the pages with it. On phones, in the
  * page view, it comes and goes with the reader's other bars (ReaderChrome, globals.css).
@@ -160,7 +162,8 @@ export function AudioPlayer() {
   const reciters = recitersOf(riwaya);
   const reciter = (now?.recording ?? recordingFor(settings.reciter, riwaya)!).reciter;
   const playing = !!now && !paused;
-  const label = playing ? "إيقاف مؤقت" : now ? "متابعة التلاوة" : "استماع من أول الصفحة";
+  const fromTop = top?.opens ? `ابدأ التلاوة من سورة ${top.opens}` : `استماع من أول الصفحة ${arNum(top?.page ?? 0)}`;
+  const label = playing ? "إيقاف مؤقت" : now ? "متابعة التلاوة" : top?.opens ? fromTop : "استماع من أول الصفحة";
   const onPlay = () => {
     if (now) return toggle();
     void play(top!.first);
@@ -204,7 +207,7 @@ export function AudioPlayer() {
         )}
         <div className="min-w-0 flex-1 text-sm">
           <p className="truncate font-bold" data-now={now ? `${now.place.riwaya}:${now.place.surah}:${now.place.ayah}` : undefined}>
-            {now ? now.title : `استماع من أول الصفحة ${arNum(top!.page)}`}
+            {now ? now.title : fromTop}
           </p>
           <div className="flex items-center gap-2">
             {reciters.length > 1 ? (

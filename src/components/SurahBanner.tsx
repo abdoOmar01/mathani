@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SurahPlayButton } from "@/components/SurahPlayButton";
 import { arNum, revelationLabel } from "@/lib/quran-text";
 import type { Surah } from "@/lib/db";
 
@@ -54,7 +55,7 @@ interface Props {
   as?: "h1" | "h2";
   /** Makes the banner a link. */
   href?: string;
-  /** Adds a listen button for the surah: its first ayah (playKey in src/lib/reciters.ts). */
+  /** Adds a listen button for the surah, alone (SurahPlayButton): its first ayah (playKey in src/lib/reciters.ts). */
   play?: string;
 }
 
@@ -92,14 +93,8 @@ export function SurahBanner({ surah, variant, as: Tag = "h2", href, play }: Prop
   );
   return (
     <Tag className={`surah-banner surah-banner-${variant}`}>
-      {/* In the band, in place of its lozenges; the click is AyahActionsHandler's. */}
-      {play && (
-        <button type="button" className="surah-play" data-ayah-action="play" data-play={play} aria-label={`استماع إلى ${name}`} title={`استماع إلى ${name}`}>
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-            <path d="M9 6.5v11l9-5.5z" />
-          </svg>
-        </button>
-      )}
+      {/* In the band, in place of its lozenges. */}
+      {play && <SurahPlayButton play={play} name={name} />}
       {href ? (
         <Link href={href} aria-label={name}>
           {svg}

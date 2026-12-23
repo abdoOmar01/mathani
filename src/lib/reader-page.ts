@@ -8,6 +8,8 @@ export interface ReaderPage {
   /** Its first and last ayahs, in the riwaya's own count (the first may have begun on the page before). */
   first: Place;
   last: Place;
+  /** The name of the surah whose beginning is the page's top. */
+  opens?: string;
 }
 
 let current: ReaderPage | null = null;

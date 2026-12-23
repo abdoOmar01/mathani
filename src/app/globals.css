@@ -358,14 +358,13 @@ input:focus-visible {
 }
 /* A riwaya's own mushaf (/riwaya/): its lines in its font. --mushaf-k as for Hafs's fonts (the top of
    this file): 17 puts the median line's fit near 1 for each riwaya's font over nine sample pages, but
-   for the two of Nafi' (0.97) and Shu'ba's (1.02). */
+   for the two of Nafi' (0.97). */
 .riwaya-mushaf .mushaf-line {
   font-family: var(--riwaya-font), var(--font-hafs), serif;
 }
 .riwaya-mushaf[data-r] { --mushaf-k: 17; }
 .riwaya-mushaf[data-r="qalun"],
 .riwaya-mushaf[data-r="warsh"] { --mushaf-k: 17.5; }
-.riwaya-mushaf[data-r="shubah"] { --mushaf-k: 16.6; }
 /* With another riwaya chosen, a Hafs mushaf page opens in its mushaf (RiwayaRedirect): hidden meanwhile,
    but for a page being read when the reader picks the riwaya, which stays until the riwaya's page
    replaces it (data-riwaya-hold, see holdHafsPage). */
@@ -982,9 +981,35 @@ input:focus-visible {
   position: absolute;
   inset: -0.6rem;
 }
-.surah-play:hover {
+.surah-play:hover,
+.surah-play[data-playing] {
   background: var(--accent);
   color: var(--surface);
+}
+/* Its surah is being recited: a ring going out from it. */
+.surah-play[data-playing]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--accent);
+  animation: surah-playing 1.8s ease-out infinite;
+}
+@keyframes surah-playing {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surah-play[data-playing]::before {
+    animation: none;
+    transform: scale(1.12);
+  }
 }
 .sb-band {
   fill: var(--accent-soft);

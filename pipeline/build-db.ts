@@ -325,7 +325,8 @@ db.exec(`
   CREATE INDEX qiraat_quarters_by_ayah ON qiraat_quarters (from_ayah_id, to_ayah_id);
 
   -- The text in other riwayat (pipeline/riwayat.ts), each in its own printed mushaf. parts: 4 when
-  -- its hizbs are in quarters, 8 in eighths; basmala: its own way of writing it.
+  -- its hizbs are in quarters, 8 in eighths; basmala: its own way of writing it. reader: 1
+  -- when it can be read in the app, 0 when its text is only compared with the others'.
   CREATE TABLE riwayat (
     key TEXT PRIMARY KEY,
     rawi TEXT NOT NULL REFERENCES qiraat_readers(key),
@@ -334,6 +335,7 @@ db.exec(`
     ayah_count INTEGER NOT NULL,
     parts INTEGER NOT NULL CHECK (parts IN (4, 8)),
     basmala TEXT NOT NULL,
+    reader INTEGER NOT NULL CHECK (reader IN (0, 1)),
     sort INTEGER NOT NULL
   );
   -- Every word of each riwaya, in order (pos), with the page it is printed on and its own ayah
@@ -897,7 +899,7 @@ for (const t of TAFSIRS) {
   for (const r of db.prepare("SELECT ayah_id, word_from, word_to FROM qiraat_entries WHERE kind = 'farsh'").all() as { ayah_id: number; word_from: number; word_to: number }[]) {
     farsh.set(r.ayah_id, [...(farsh.get(r.ayah_id) ?? []), [r.word_from, r.word_to]]);
   }
-  const insRiwaya = db.prepare("INSERT INTO riwayat (key, rawi, name, short, ayah_count, parts, basmala, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  const insRiwaya = db.prepare("INSERT INTO riwayat (key, rawi, name, short, ayah_count, parts, basmala, reader, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   const insWord = db.prepare(
     `INSERT INTO riwaya_words (riwaya, pos, page, text, surah, ayah, ayah_end, hafs_ayah_id, hafs_from, hafs_to, hafs_form, kind, division)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -912,7 +914,7 @@ for (const t of TAFSIRS) {
     const pages = layoutOf(m);
     const div = divisionsOf(m, hafs);
     const basmala = words.slice(0, 4).map((w) => w.text).join(" ");
-    insRiwaya.run(r.key, r.rawi, r.name, r.short, m.ayah_starts.length, div.parts, basmala, i + 1);
+    insRiwaya.run(r.key, r.rawi, r.name, r.short, m.ayah_starts.length, div.parts, basmala, r.compared ? 0 : 1, i + 1);
     const divisionAt = new Map<number, string>();
     for (const p of div.part) divisionAt.set(p, "part");
     for (const p of div.hizb) divisionAt.set(p, "hizb");

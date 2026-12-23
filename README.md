@@ -2,7 +2,7 @@
 
 The name is from Quran 39:23 («كتابًا متشابهًا مثاني»).
 
-A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), its asbab al-nuzul (أسباب النزول), the claims that it was abrogated with Ibn al-Jawzi's position on each (الناسخ والمنسوخ), the ten mutawatir qira'at word by word (القراءات), the ayahs that share its wording and what differs between them (المتشابه اللفظي), the mushaf in seven other riwayat (each in its own printed layout), tajweed rules, waqf (pause) marks, metadata, and its recitation by four reciters. More sciences (i'rab) are planned on the same per-ayah, source-attributed data model.
+A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), its asbab al-nuzul (أسباب النزول), the claims that it was abrogated with Ibn al-Jawzi's position on each (الناسخ والمنسوخ), the ten mutawatir qira'at word by word (القراءات), the ayahs that share its wording and what differs between them (المتشابه اللفظي), the mushaf in three other riwayat (Warsh, Qalun and al-Duri, each in its own printed layout), tajweed rules, waqf (pause) marks, metadata, and its recitation by four reciters. More sciences (i'rab) are planned on the same per-ayah, source-attributed data model.
 
 ## Quick start
 
@@ -97,7 +97,8 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   mushaf turns (a view transition; none with reduced motion). Prefetched pages are kept for a day
   (`staleTimes` in `next.config.ts`; Next's 5 minutes is less than two pages can take to read), and fetched
   again on returning to the app if that failed. A page still downloading after 0.4 s leaves the old one on
-  screen, dimmed, and the reader free to turn again.
+  screen, dimmed, and the reader free to turn again. A turn replaces the page before in the browser's history,
+  so "back" leaves the mushaf for where it was opened from, not for the page before.
 - **Surah banners** (`SurahBanner`): each surah title in a decorated frame (star medallions with the ayah
   count and Meccan/Medinan, lobed cartouche), in both views of the reader.
 - **Search** (`src/lib/search.ts`, client-side over `/search-index.json`, works offline once loaded): ignores
@@ -162,9 +163,10 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   the ayahs view. Copied text is in whole words, in Tanzil's letters whatever the font shows, with the
   number of each ayah (drawn by CSS on the page), and with «نسخ» its reference and riwaya.
 - **Recitation** (`AudioPlayer`, `src/lib/player.ts`, `src/lib/reciters.ts`): murattal, by al-Husary, Abdul
-  Basit, al-Banna or al-Minshawi («القارئ» in the settings, or in the bar), surah after surah until stopped.
-  The bar at the bottom of every reader page plays the page from its top; a button on each surah's title
-  plays the surah, and «استماع» on every ayah (its menu in the page view, its row in the ayahs view, the ayah
+  Basit, al-Minshawi or al-Banna («القارئ» in the settings, or in the bar), surah after surah until stopped.
+  The bar at the bottom of every reader page plays the page from its top («ابدأ التلاوة من سورة …» when the page
+  opens with a surah); a button on each surah's title (`SurahPlayButton`) plays that surah and stops at its end,
+  and is a pause button while the surah is being recited; and «استماع» on every ayah (its menu in the page view, its row in the ayahs view, the ayah
   page) plays from it. On phones, in the page view, the bar shows and hides with the reader's other bars.
   Paused, it goes on from the same ayah if that is on the page on screen, and otherwise plays that page.
   The ayah being recited is marked in the reader, which scrolls and turns its pages with it, unless the
@@ -175,8 +177,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   once, downloaded ahead when it is short (12 MB at most), and a file that fails or stalls is loaded again
   where it stopped, for about two minutes. In another riwaya's mushaf it recites that riwaya, by its own ayah
   numbers: Warsh (al-Husary, Abdul Basit), Qalun and al-Duri (al-Husary; he stands in when the chosen
-  reciter did not record it). None of the four recorded al-Bazzi, Qunbul, al-Susi or Shu'ba, so those have no
-  bar and no listen buttons. It needs a connection: the recordings (0.4–2.7 GB each) are not in the offline
+  reciter did not record it). It needs a connection: the recordings (0.4–2.7 GB each) are not in the offline
   download.
 - **Memorizing** (`PlayOptions`, «خيارات التلاوة», a button on the recitation's bar, a sheet on phones): repeats
   the ayah, the page, the surah or a range of ayahs (also «تكرار» on the ayahs selected), each ayah up to ten
@@ -233,8 +234,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   tapping a row highlights the span in the ayah. Spans repeated in three places or more (فبأي آلاء ربكما
   تكذبان, 31 times) are folded into one row each, and al-Karmani's explanation of why the wording differs
   follows, its quotes linked to their ayahs.
-- **Riwayat** (a reading setting, «الرواية»: Qalun, Warsh, al-Bazzi, Qunbul, al-Duri, al-Susi, Shu'ba; Hafs
-  by default): the whole reader follows it. Every mushaf page link opens that riwaya's own mushaf at the
+- **Riwayat** (a reading setting, «الرواية»: Hafs, by default, Warsh, Qalun or al-Duri, those there is a recitation of): the whole reader follows it. Every mushaf page link opens that riwaya's own mushaf at the
   same ayah (`RiwayaRedirect` on `/page/N`; search, bookmarks and «متابعة القراءة» keep their Hafs links),
   rebuilt from the riwaya's own print: its 604 pages of 15 lines, its ayah numbers (Warsh counts 6214),
   juz and hizb, in the King Fahd Complex's font for it. Words read differently from Hafs are underlined:
@@ -244,7 +244,9 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   ayah's tafsir; copy, share and bookmarks name the riwaya («برواية ورش عن نافع»). Switching back to Hafs
   returns to the same place. Each font is loaded only when its riwaya is shown (`next/font/local`,
   `preload: false`), and each riwaya's mushaf can be downloaded for offline reading on its own. The ayah
-  page shows the ayah in the riwaya under its Hafs text (the sections below stay Hafs's).
+  page shows the ayah in the riwaya under its Hafs text (the sections below stay Hafs's). The texts of al-Bazzi,
+  Qunbul, al-Susi and Shu'ba (`compared` in `pipeline/riwayat.ts`) are not offered as mushafs: they are in
+  «القراءات» («في المصاحف:»), and what the qira'at book is checked against.
 - **Keyboard**: a skip link to the content and a visible focus ring everywhere.
 
 ### Data model (`data/quran.db`)
@@ -263,7 +265,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
 | `qiraat_readers` | the ten readers and their twenty rawis (`reader` = the reader's key) |
 | `qiraat_entries` | القراءات: `(ayah, seq, word_from, word_to, headword, text, kind, readers, names, repeat, page, source_page)` — each item of the book on the words it is about; `kind` is `farsh`, `usul` or `general`; `readers` the readers it names (directly, by a rawi, or in a group), `names` where in the text (`[start, end, keys]`); an item on several places («معا») is repeated with `repeat = 1`; a farsh item's `readings` (`[reading, rawis, note]`, NULL when its ruling does not split) and `forms` (`[text, riwayat]`: how the printed mushafs write its words, grouped by reading) as JSON |
 | `qiraat_quarters` | the book's lists at the end of each quarter of a hizb (الممال, المدغم, فوائد), on the ayahs of the quarter |
-| `riwayat`, `riwaya_ayahs` | the seven other riwayat (their rawi, ayah count, hizb parts, basmala), and each Hafs ayah as each writes it: `words` (with its waqf signs), `ends` (`[word, ayah]` where an ayah of its own count ends) and `diffs` (`[word, Hafs words, farsh or usul]`) as JSON |
+| `riwayat`, `riwaya_ayahs` | the seven other riwayat (their rawi, ayah count, hizb parts, basmala, and `reader`: whether the app offers its mushaf), and each Hafs ayah as each writes it: `words` (with its waqf signs), `ends` (`[word, ayah]` where an ayah of its own count ends) and `diffs` (`[word, Hafs words, farsh or usul]`) as JSON |
 | `riwaya_words` | every word of each riwaya in order: its page, its own ayah (and number where the ayah ends), the Hafs ayah and words it falls on (`hafs_from..hafs_to`, as `ayah_words`), the Hafs words in its place when it is read differently and whether that is `farsh` or `usul`, and a juz, hizb or hizb part starting on it |
 | `riwaya_lines`, `riwaya_pages` | each riwaya's printed layout: the 15 lines of its 604 pages (a surah's name, a basmala, or words `first_pos..last_pos`), and the juz and part each page starts in |
 | `mutashabih_pairs` | المتشابه اللفظي, computed: two places that share wording, `(ayah_a, from_a, to_a, ayah_b, from_b, to_b, diffs_a, diffs_b, same)` — the word span on each side (as `ayah_words`), the indexes of the words that differ on each side (JSON) and how many words match |

@@ -94,12 +94,21 @@ self.addEventListener("install", (event) => {
   );
 });
 
+/** Mushafs the app no longer offers: a reader who downloaded one has no other way to remove it. */
+const REMOVED = ["bazzi", "qunbul", "susi", "shubah"].map((r) => `${BASE}data/riwaya/${r}/`);
+async function dropRemoved() {
+  const cache = await caches.open(PAGES_CACHE);
+  const old = (await cache.keys()).filter(({ url }) => REMOVED.some((path) => new URL(url).pathname.startsWith(path)));
+  await Promise.all(old.map((request) => cache.delete(request)));
+}
+
 self.addEventListener("activate", (event) => {
   // Old cache versions are deleted (v6 and earlier kept tafsir inside the ayah pages).
   event.waitUntil(
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => !k.endsWith(VERSION)).map((k) => caches.delete(k))))
+      .then(() => dropRemoved().catch(() => {}))
       .then(() => self.clients.claim()),
   );
 });

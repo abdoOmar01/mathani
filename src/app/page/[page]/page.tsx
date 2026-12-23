@@ -192,7 +192,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
       <MushafFit page={page} />
       <PageTurn prev={prev} next={next} ahead={ahead} />
       <ScrollToHash />
-      <ReaderPlace riwaya="hafs" page={page} first={[first.surah, first.ayah]} last={[last.surah, last.ayah]} />
+      <ReaderPlace riwaya="hafs" page={page} first={[first.surah, first.ayah]} last={[last.surah, last.ayah]} opens={first.ayah === 1 ? surahs[first.surah - 1].name_ar : undefined} />
       <TrackReading href={`/page/${page}`} label={label} />
       <GharibData data={gharibData} />
       <TrackVisibleAyahs />

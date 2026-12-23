@@ -83,6 +83,7 @@ export function markSaved() {
  *           data-ref="البقرة: ٢٥٥" data-href="/ayah/?s=2&a=255">
  *   <button data-ayah-action="bookmark" data-key="2:255" data-label="…" data-href="/page/42#s2a255">
  *   <button data-ayah-action="play" data-play="hafs:2:255"> (the riwaya, and its own ayah number)
+ * (The button on a surah's title is a component of its own: SurahPlayButton.)
  * It lives in the root layout, so it outlives page turns: bookmark buttons are re-marked on every
  * navigation and whenever the saved places change (in this tab or another).
  */

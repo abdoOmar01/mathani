@@ -25,10 +25,10 @@ import {
   type Mushaf,
 } from "./riwayat.ts";
 
-test("the reading setting offers Hafs and the riwayat of the pipeline, each a known rawi", () => {
+test("the reading setting offers Hafs and the riwayat of the pipeline that are not only compared, each a known rawi", () => {
   assert.deepEqual(
     SETTINGS_RIWAYAT.map((r) => r.id),
-    ["hafs", ...RIWAYAT.map((r) => r.key)],
+    ["hafs", ...RIWAYAT.filter((r) => !r.compared).map((r) => r.key)],
   );
   for (const r of RIWAYAT) assert.ok(READER_OF[r.rawi], r.rawi);
 });
