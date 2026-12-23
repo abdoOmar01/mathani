@@ -7,7 +7,7 @@ import { copyOrShare } from "@/components/AyahActions";
 import { endSwipe } from "@/components/PageTurn";
 import { ayahParts, cleanText, plainSelection, quranSelection, selectionText } from "@/lib/ayah-dom";
 import { load, peek, riwayaHref, type DataMeta } from "@/lib/ayah-data";
-import { play, preparePlay } from "@/lib/player";
+import { playOnly, preparePlay } from "@/lib/player";
 import { ayahHref, ayahInfoHref, quotation, rangeLabel } from "@/lib/quran-text";
 import { getReaderPage, subscribeReaderPage } from "@/lib/reader-page";
 import { hasAudio } from "@/lib/reciters";
@@ -238,8 +238,8 @@ const icon = (d: string, filled = false) => (
 );
 
 /**
- * What to do with the Quran's text selected: copy it with its reference, share it, listen from its first
- * ayah, open the ayah's tafsir. On a phone's mushaf page a long press picks the ayah, and a tap on another
+ * What to do with the Quran's text selected: copy it with its reference, share it, listen to its ayahs
+ * alone, open the ayah's tafsir. On a phone's mushaf page a long press picks the ayah, and a tap on another
  * the ayahs up to it, with the bar at the bottom of the screen; the words selected with a mouse have it
  * beside them. In the ayahs view a phone's own selection is left as it is. Whatever is selected, and
  * however it is copied, the text copied is Tanzil's.
@@ -333,7 +333,7 @@ export function SelectionBar() {
         {hasAudio(riwaya) &&
           button("استماع", icon("M8 5v14l11-7z", true), () => {
             preparePlay(riwaya);
-            void play({ riwaya, surah, ayah });
+            void playOnly({ from: { riwaya, surah, ayah }, to: { riwaya, surah: lastSurah, ayah: lastAyah } });
             clear();
           })}
         {hasAudio(riwaya) &&
