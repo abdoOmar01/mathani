@@ -1,4 +1,5 @@
 // Plain server-rendered buttons; clicks are handled by <AyahActionsHandler> in the root layout.
+import { Icon } from "@/components/Icons";
 
 /** A place the bookmark button saves (see src/lib/saved.ts). */
 export interface BookmarkPlace {
@@ -19,9 +20,7 @@ export function BookmarkButton({ place, className }: { place: BookmarkPlace; cla
       aria-pressed="false"
       className={`bookmark-btn ${className}`}
     >
-      <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
-        <path d="M6 3h12v18l-6-4.5L6 21z" />
-      </svg>
+      <Icon name="bookmark" />
       <span className="if-unsaved">حفظ</span>
       <span className="if-saved">محفوظة</span>
     </button>
@@ -45,14 +44,12 @@ export function AyahActionButtons({
   bookmark?: BookmarkPlace;
   play?: string;
 }) {
-  const cls = "ayah-action rounded-full border border-border px-3 py-1 hover:border-accent hover:text-accent";
+  const cls = "ayah-action"; // its look: globals.css
   return (
     <>
       {play && (
-        <button type="button" data-ayah-action="play" data-play={play} className={`${cls} inline-flex items-center gap-1`}>
-          <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
-            <path d="M8 5v14l11-7z" />
-          </svg>
+        <button type="button" data-ayah-action="play" data-play={play} className={`${cls} ayah-action-icon`}>
+          <Icon name="play" />
           استماع
         </button>
       )}
@@ -62,7 +59,7 @@ export function AyahActionButtons({
       <button type="button" data-ayah-action="share" data-target={target} data-ref={refLabel} data-href={href} className={cls}>
         مشاركة
       </button>
-      {bookmark && <BookmarkButton place={bookmark} className={`${cls} inline-flex items-center gap-1`} />}
+      {bookmark && <BookmarkButton place={bookmark} className={`${cls} ayah-action-icon`} />}
     </>
   );
 }

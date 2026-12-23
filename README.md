@@ -16,7 +16,7 @@ A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah
    npm install
    npm run data     # Tanzil download → Content Sync → build data/quran.db → sanity checks
    npm run dev      # http://localhost:3000
-   npm run build    # always syncs first (prebuild), then exports the static site (~0.2 GB) to out/
+   npm run build    # always syncs first (prebuild), then exports the static site (~0.25 GB) to out/
    npm start        # serves out/ locally
    npm test         # pipeline + src/lib tests (mock API, no credentials needed)
    ```
@@ -42,7 +42,8 @@ pipeline/recitation-sound.ts, -words.ts     when each word is recited, for three
 pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
 pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks, 15-line pages…
 src/app/**                                   Next.js pages and /data/*.json files read the DB at build time (no runtime backend)
-pipeline/ayah-redirects.ts                   postbuild: tiny redirects from the old /surah/S/A pages to /ayah/?s=S&a=A
+pipeline/ayah-redirects.ts                   postbuild: tiny redirects from the old /surah/S/A pages to /ayah/?s=S&a=A;
+                                             sizes in the offline manifest; drops the copy Next.js makes of each mushaf page's payload
 ```
 
 The 604 mushaf pages are static HTML. The 6,236 ayah pages are not: one `/ayah/` page fetches its ayah from
@@ -134,7 +135,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   and iPad the steps (Share → Add to Home Screen). Installed, it opens full screen without browser bars.
 - **Offline reading** (`/offline`, also in the settings menu): pages are cached as you read them (and a page turn is
   served from there when the network takes over a second to answer, and straight away for a while after that:
-  `public/sw.js`); this page downloads the whole mushaf with every ayah page (~185 MB before compression: each
+  `public/sw.js`); this page downloads the whole mushaf with every ayah page (~157 MB before compression: each
   mushaf page as HTML, to open it, and as what a turn to it loads), and each tafsir separately, and can remove them. A
   download or update that was cut short goes on from the files already stored (`src/lib/offline.ts`), and keeps
   running while other pages of the app are open. The caches are named by `VERSION` in `public/sw.js`: changing it
@@ -475,7 +476,7 @@ Vercel's free Hobby plan is for non-commercial use.
 3. Push to `main`, or run **Deploy to GitHub Pages** from the Actions tab. The site is published at
    `https://<user>.github.io/<repo>/`; the workflow sets the sub-path (`NEXT_PUBLIC_BASE_PATH`) itself.
 
-GitHub Pages publishes at most 1 GB. The export is about 0.2 GB plus the tafsir data (each tafsir is stored
+GitHub Pages publishes at most 1 GB. The export is about 0.25 GB plus the tafsir data (each tafsir is stored
 once, in `/data/tafsir/`), well under the limit; the workflow still stops with an error if it is ever over.
 
 ## Quran Foundation terms: what this project does to comply

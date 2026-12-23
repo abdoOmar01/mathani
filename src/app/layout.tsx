@@ -6,6 +6,7 @@ import localFont from "next/font/local";
 import { AyahActionsHandler } from "@/components/AyahActions";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { GharibPopup } from "@/components/GharibPopup";
+import { Icons } from "@/components/Icons";
 import { Logo } from "@/components/Logo";
 import { NavDrawer } from "@/components/NavDrawer";
 import { SelectionBar } from "@/components/SelectionBar";
@@ -156,6 +157,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {" "}· <Link href="/about" className="underline">المصادر والتراخيص</Link>
           {" "}· <Link href="/offline" className="underline">القراءة دون اتصال</Link>
         </footer>
+        <Icons />
         <WaqfDefinitions />
         <WaqfTooltip />
         <AyahActionsHandler />

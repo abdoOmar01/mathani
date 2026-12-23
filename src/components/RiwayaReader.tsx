@@ -458,9 +458,8 @@ function AyahRow({
   const marks = a.hafsIds.map((id) => page.hafs[id]).filter(Boolean);
   const any = (k: 1 | 2 | 3) => marks.some((m) => m[k] > 0);
   const first = hafsAyahs[0][1];
-  const MARK = "rounded-full border border-accent/40 px-2.5 py-0.5 text-accent hover:bg-accent-soft";
   return (
-    <li id={anchor} data-anchor={anchor} className="ayah-row px-4 sm:px-6 py-4 scroll-mt-16" data-read-href={riwayaHref(r, page.page, anchor)} data-read-label={label}>
+    <li id={anchor} data-anchor={anchor} className="ayah-row" data-read-href={riwayaHref(r, page.page, anchor)} data-read-label={label}>
       <p className="q-row">
         <span id={textId} className="riwaya-text" data-r={r} data-name={name} lang="ar">
           {children}
@@ -472,9 +471,9 @@ function AyahRow({
           )}
         </span>
       </p>
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted">
+      <div className="ayah-links">
         {hafsAyahs.map(([id, h]) => (
-          <Link key={id} href={ayahInfoHref(a.surah, h)} className="rounded-full bg-accent-soft text-accent px-3 py-1 font-bold hover:underline">
+          <Link key={id} href={ayahInfoHref(a.surah, h)} className="ayah-tafsir-link">
             التفسير وعلوم الآية {arNum(a.surah)}:{arNum(h)}
             {hafsAyahs.length > 1 || h !== a.ayah ? " (بعدّ حفص)" : ""}
           </Link>
@@ -489,19 +488,19 @@ function AyahRow({
           />
         )}
         {any(1) && (
-          <Link href={`${ayahInfoHref(a.surah, first)}#asbab`} className={MARK}>
+          <Link href={`${ayahInfoHref(a.surah, first)}#asbab`} className="ayah-mark">
             سبب النزول
           </Link>
         )}
         {any(2) && (
-          <Link href={`${ayahInfoHref(a.surah, first)}#naskh`} className={MARK}>
+          <Link href={`${ayahInfoHref(a.surah, first)}#naskh`} className="ayah-mark">
             الناسخ والمنسوخ
           </Link>
         )}
         {any(3) && (
           <Link
             href={`${ayahInfoHref(a.surah, first)}#qiraat`}
-            className="rounded-full border border-gold/40 px-2.5 py-0.5 text-gold hover:bg-gold/10"
+            className="ayah-mark-qiraat"
             title="في هذه الآية كلمات قرأها القراء العشرة بأكثر من وجه"
           >
             القراءات
