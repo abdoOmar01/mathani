@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
-import { withBase } from "@/lib/base-path";
+import { BASE_PATH, withBase } from "@/lib/base-path";
+import { keepPages } from "@/lib/offline";
 
 type Dir = "next" | "prev";
 /** A page turn, or "swap": the same place opening in another riwaya's mushaf (RiwayaRedirect). */
@@ -263,6 +264,13 @@ export function PageTurn({ prev, next, ahead, shallow }: { prev?: string; next?:
       cancel?.();
     };
   }, [router, prev, next, ahead, shallow]);
+
+  // Once the reader has stayed on the page a moment: not every page leafed through.
+  useEffect(() => {
+    const here = location.pathname.slice(BASE_PATH.length);
+    const id = setTimeout(() => keepPages([here, next, prev, ahead].filter((h) => h !== undefined)).catch(() => {}), 700);
+    return () => clearTimeout(id);
+  }, [prev, next, ahead]);
 
   useLayoutEffect(() => {
     window.addEventListener("keydown", onKey);

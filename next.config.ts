@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { NextConfig } from "next";
 
 // The whole site is prerendered at build time (no server, no runtime database), so it is exported
@@ -6,7 +7,25 @@ import type { NextConfig } from "next";
 // project site at https://<user>.github.io/quran/ (empty for a custom domain or Vercel).
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH?.replace(/\/$/, "") ?? "";
 
+/**
+ * The commit being built. The site is built again every few days for the tafsirs, from the same code:
+ * under Next.js's own ID, a new one each time, the browser would refuse the pages saved from the last
+ * build (public/sw.js) and load each anew instead of turning to it. Null (Next.js's own) outside git,
+ * or with changes that are not committed.
+ */
+function commit() {
+  const sha = process.env.GITHUB_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA;
+  if (sha) return sha;
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: import.meta.dirname, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    return git("status", "--porcelain") ? null : git("rev-parse", "HEAD");
+  } catch {
+    return null;
+  }
+}
+
 const nextConfig: NextConfig = {
+  generateBuildId: commit,
   output: "export",
   trailingSlash: true, // /page/3/ → page/3/index.html, which every static host resolves
   basePath,

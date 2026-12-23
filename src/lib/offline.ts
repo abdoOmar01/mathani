@@ -34,6 +34,19 @@ const UPDATES_KEY = "offline-updates";
 const STAMP = "x-sw-cached-at";
 const AT_ONCE = 6;
 
+// Pages that hold no data of their own, so that every part of the app opens offline.
+export const SHELLS = [
+  "/", "/ayah/", "/search/", "/bookmarks/", "/khatma/", "/tajweed/", "/qiraat/", "/mutashabihat/", "/about/", "/offline/",
+];
+/**
+ * The mushaf's 604 pages: the HTML that opens each, and what a turn to it loads (`payloads`, file names);
+ * and once, the layout around them, which is the same for all (keyOf in public/sw.js).
+ */
+export const mushafFiles = (payloads: string[] = []) => [
+  ...Array.from({ length: 604 }, (_, i) => ["", ...payloads].map((f) => `/page/${i + 1}/${f}`)).flat(),
+  ...(payloads.length ? ["/page/1/__next._index.txt"] : []),
+];
+
 /** The files still to download: those not stored, and in an update those stored before it began. */
 export const pendingOf = (urls: string[], storedAt: ReadonlyMap<string, number>, since = 0) =>
   urls.filter((u) => !((storedAt.get(u) ?? -1) >= since));
@@ -202,6 +215,21 @@ export async function download(it: OfflineItem) {
 export const stopDownload = () => {
   stopping = true;
 };
+
+/**
+ * Keeps the HTML of pages (`hrefs`, without the site's sub-path), if it is not kept yet. A page turned to
+ * was loaded as payloads alone, with which it cannot be opened again offline (a reload, the app reopened,
+ * "back"). As for those, the neighbours of the page being read are kept before they are turned to.
+ */
+export async function keepPages(hrefs: string[]) {
+  if (!navigator.serviceWorker?.controller || !navigator.onLine) return;
+  const paths = new Set(hrefs.map((h) => new URL(withBase(h), location.origin).pathname.replace(/\/?$/, "/")));
+  const names = await pageCaches();
+  for (const path of paths) {
+    const kept = await Promise.all(names.map(async (n) => (await caches.open(n)).match(path)));
+    if (!kept.some(Boolean)) await (await fetch(path)).arrayBuffer(); // the service worker stores it
+  }
+}
 
 /** Removes an item's files from the device. */
 export async function removeOffline(it: OfflineItem) {
