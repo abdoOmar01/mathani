@@ -3,13 +3,11 @@
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { arNum } from "@/lib/quran-text";
-import { LAST_READ_KEY, readPref, subscribePrefs, writePref, type LastRead } from "@/lib/prefs";
-
-const save = (r: LastRead) => writePref(LAST_READ_KEY, JSON.stringify(r));
+import { LAST_READ_KEY, parseLastRead, readPref, saveLastRead, subscribePrefs } from "@/lib/prefs";
 
 /** Records a whole page (an ayah page, a mushaf page) as the reader's position. */
-export function TrackReading({ href, label }: LastRead) {
-  useEffect(() => save({ href, label }), [href, label]);
+export function TrackReading({ href, label }: { href: string; label: string }) {
+  useEffect(() => saveLastRead(href, label), [href, label]);
   return null;
 }
 
@@ -32,7 +30,7 @@ export function TrackVisibleAyahs() {
         clearTimeout(timer);
         timer = setTimeout(() => {
           const top = rows.find((r) => visible.has(r));
-          if (top) save({ href: top.dataset.readHref!, label: top.dataset.readLabel! });
+          if (top) saveLastRead(top.dataset.readHref!, top.dataset.readLabel!);
         }, 800);
       },
       { rootMargin: "-56px 0px -50% 0px" }, // below the sticky header, upper half of the screen
@@ -46,21 +44,12 @@ export function TrackVisibleAyahs() {
   return null;
 }
 
-function parse(raw: string | null): LastRead | null {
-  try {
-    const r = raw ? JSON.parse(raw) : null;
-    return r && typeof r.href === "string" && r.href.startsWith("/") && typeof r.label === "string" ? r : null;
-  } catch {
-    return null;
-  }
-}
-
 const PAGES = 604;
 
 /** "Continue reading" card for the home page, with how far into the mushaf the place is. */
 export function ContinueReading() {
   const raw = useSyncExternalStore(subscribePrefs, () => readPref(LAST_READ_KEY), () => null);
-  const last = parse(raw);
+  const last = parseLastRead(raw);
   if (!last) return null;
   const page = Number(/^\/page\/(\d+)/.exec(last.href)?.[1]);
   const progress = page >= 1 && page <= PAGES ? page / PAGES : null;

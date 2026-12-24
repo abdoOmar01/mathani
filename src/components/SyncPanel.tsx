@@ -71,7 +71,7 @@ export function SyncPanel() {
       {!status ? (
         <>
           <p className="text-muted">
-            صِل حسابك في Google على كل جهاز من أجهزتك، فتبقى الختمة والمحفوظات والملاحظات واحدة فيها كلها. تُحفظ في مجلد خاص
+            صِل حسابك في Google على كل جهاز من أجهزتك، فتبقى الختمة وموضع القراءة والمحفوظات والملاحظات واحدة فيها كلها. تُحفظ في مجلد خاص
             بالتطبيق في Google Drive عندك، ولا يرى التطبيق سواه من ملفاتك. <Link href="/privacy" className="text-accent underline">الخصوصية</Link>
           </p>
           <Connect label="المزامنة بحساب Google" />

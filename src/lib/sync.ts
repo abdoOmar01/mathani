@@ -1,9 +1,9 @@
-// Keeps the khatma, the bookmarks and the notes the same on the reader's devices, through one file in the
+// Keeps the khatma, the place last read, the bookmarks and the notes the same on the reader's devices, through one file in the
 // app's own hidden folder of their Google Drive. How two copies are merged is in sync-merge.ts; signing in
 // is in api/google.ts. The page talks to Drive itself. Loaded only on devices that sync (SyncRunner).
 import { withBase } from "./base-path.ts"; // relative, so node --test can load this module
 import { KHATMA_KEY, readKhatma } from "./khatma.ts";
-import { CHANGE_EVENT, readPref, writePref } from "./prefs.ts";
+import { CHANGE_EVENT, LAST_READ_KEY, parseLastRead, readPref, writePref } from "./prefs.ts";
 import { BOOKMARKS_KEY, NOTES_KEY, parseBookmarks, parseNotes } from "./saved.ts";
 import { fileOf, forgetRemoved, merge, noteChanges, parseEntries, parseFile, sameEntries, savedOf, type Entries, type Saved } from "./sync-merge.ts";
 import { readStatus, writeStatus, type Problem } from "./sync-status.ts";
@@ -30,7 +30,12 @@ const alone = <T>(name: string, fn: () => T | Promise<T>): Promise<T> => {
 
 // ---------- this device ----------
 
-const readSaved = (): Saved => ({ khatma: readKhatma(), bookmarks: parseBookmarks(readPref(BOOKMARKS_KEY)), notes: parseNotes(readPref(NOTES_KEY)) });
+const readSaved = (): Saved => ({
+  khatma: readKhatma(),
+  place: parseLastRead(readPref(LAST_READ_KEY)),
+  bookmarks: parseBookmarks(readPref(BOOKMARKS_KEY)),
+  notes: parseNotes(readPref(NOTES_KEY)),
+});
 
 function readState(): { entries: Entries | null; md5: string } {
   try {
@@ -73,6 +78,7 @@ const takeIn = (remote: Entries | null) =>
       store(BOOKMARKS_KEY, JSON.stringify(next.bookmarks));
       store(NOTES_KEY, JSON.stringify(next.notes));
     }
+    if (next.place && !sameEntries({ r: { t: 0, v: next.place } }, { r: { t: 0, v: saved.place } })) store(LAST_READ_KEY, JSON.stringify(next.place));
     // Last: until it is stored, the file is read again.
     const unsent = remote ? !sameEntries(all, remote) : !known || !sameEntries(all, known) || !md5;
     storeState(all, unsent ? "" : md5);
@@ -209,6 +215,8 @@ export const removeCopy = (): Promise<boolean> =>
 
 const AGAIN_MS = 60_000;
 const SETTLED_MS = 5_000;
+/** The place changes with every page: it is sent at most this often, and as the app is left. */
+const PLACE_MS = 30_000;
 
 /** Syncs as the app is opened or come back to, and a little after each change. Returns what stops it. */
 export function startSync(): () => void {
@@ -216,6 +224,7 @@ export function startSync(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const rawSaved = () => [KHATMA_KEY, BOOKMARKS_KEY, NOTES_KEY].map(readPref).join("\n");
   let seen = rawSaved();
+  let seenPlace = readPref(LAST_READ_KEY);
 
   const sync = () => {
     clearTimeout(timer);
@@ -228,11 +237,15 @@ export function startSync(): () => void {
   };
   const changed = () => {
     const raw = rawSaved();
-    if (raw === seen) return;
+    const place = readPref(LAST_READ_KEY);
+    const placeOnly = raw === seen;
+    if (placeOnly && place === seenPlace) return;
     seen = raw;
+    seenPlace = place;
     void noteNow().catch(() => {}); // no room: syncing says so
+    if (placeOnly && timer) return; // it goes with what waits
     clearTimeout(timer);
-    timer = setTimeout(sync, SETTLED_MS);
+    timer = setTimeout(sync, placeOnly ? PLACE_MS : SETTLED_MS);
   };
   const events = [
     [document, "visibilitychange", lookAgain],

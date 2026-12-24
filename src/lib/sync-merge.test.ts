@@ -6,7 +6,7 @@ import { fileOf, forgetRemoved, merge, noteChanges, parseEntries, parseFile, sam
 const D = "2026-12-23";
 const b = (key: string, at: number) => ({ key, href: `/page/1#${key}`, label: key, at });
 const n = (key: string, at: number, text: string) => ({ href: `/page/1#${key}`, label: key, at, text });
-const none: Saved = { khatma: null, bookmarks: [], notes: {} };
+const none: Saved = { khatma: null, place: null, bookmarks: [], notes: {} };
 const khatma = { ...newKhatma(1, { pages: 20 }, D), at: 100 };
 
 /** A device, and the Drive file both share. */
@@ -26,8 +26,8 @@ class Device {
 
 describe("two devices", () => {
   test("the first time: what is on either is on both, and of one place's two notes the later", () => {
-    const x = new Device({ khatma, bookmarks: [b("2:255", 5)], notes: { "1:1": n("1:1", 7, "قديمة") } });
-    const y = new Device({ khatma: { ...khatma, read: 40, at: 200 }, bookmarks: [b("p3", 9)], notes: { "1:1": n("1:1", 8, "جديدة") } });
+    const x = new Device({ ...none, khatma, bookmarks: [b("2:255", 5)], notes: { "1:1": n("1:1", 7, "قديمة") } });
+    const y = new Device({ ...none, khatma: { ...khatma, read: 40, at: 200 }, bookmarks: [b("p3", 9)], notes: { "1:1": n("1:1", 8, "جديدة") } });
     const file = y.sync(x.sync({}, 1000), 1000);
     x.sync(file, 1001);
     assert.deepEqual(x.saved, y.saved);
@@ -47,14 +47,14 @@ describe("two devices", () => {
   });
 
   test("what is removed on one is removed on the other, and undone there too, though its own time is old", () => {
-    const x = new Device({ khatma, bookmarks: [b("2:255", 5)], notes: { "1:1": n("1:1", 7, "ن") } });
+    const x = new Device({ ...none, khatma, bookmarks: [b("2:255", 5)], notes: { "1:1": n("1:1", 7, "ن") } });
     const y = new Device();
     let file = y.sync(x.sync({}, 1000), 1001);
     x.saved = structuredClone(none);
     file = x.sync(file, 2000);
     y.sync(file, 2001);
     assert.deepEqual(y.saved, none);
-    x.saved = { khatma, bookmarks: [b("2:255", 5)], notes: { "1:1": n("1:1", 7, "ن") } };
+    x.saved = { ...none, khatma, bookmarks: [b("2:255", 5)], notes: { "1:1": n("1:1", 7, "ن") } };
     file = x.sync(file, 3000);
     y.sync(file, 3001);
     assert.deepEqual(y.saved, x.saved);
@@ -88,6 +88,28 @@ describe("two devices", () => {
     for (const d of [x, y]) assert.deepEqual(d.saved.bookmarks.map((k) => k.key), ["p3"]);
   });
 
+  test("the place last read is that of the device read on last, whichever connects first", () => {
+    const at = (page: number, t: number) => ({ href: `/page/${page}`, label: `${page}`, at: t });
+    const x = new Device({ ...none, place: at(300, 900) });
+    const y = new Device({ ...none, place: at(20, 500) });
+    let file = y.sync(x.sync({}, 1000), 1001);
+    assert.equal(y.saved.place!.href, "/page/300");
+    y.saved.place = at(301, 2000);
+    file = y.sync(file, 2000);
+    x.sync(file, 2001);
+    assert.equal(x.saved.place!.href, "/page/301");
+    x.saved.place = null; // not there: nothing the reader did
+    x.sync(file, 3000);
+    assert.equal(x.saved.place!.href, "/page/301");
+  });
+
+  test("a device that synced before the place was kept gives its own time, not the time it is first sent", () => {
+    const x = new Device({ ...none, place: { href: "/page/20", label: "20", at: 0 } });
+    x.known = { k: { t: 5, v: null } };
+    assert.equal(x.sync({ r: { t: 900, v: { href: "/page/300", label: "300", at: 900 } } }, 5000).r.t, 900);
+    assert.equal(x.saved.place!.href, "/page/300");
+  });
+
   test("a change is later than what it changed, though that came from a clock ahead", () => {
     const x = new Device();
     x.sync({ "b:p3": { t: 99_999, v: b("p3", 99_999) } }, 1000);
@@ -118,9 +140,9 @@ describe("merging", () => {
 });
 
 test("reading a file: what was written; nothing malformed; and not one of a later version", () => {
-  const entries: Entries = { k: { t: 5, v: khatma }, "b:2:255": { t: 5, v: b("2:255", 5) }, "n:2:255": { t: 6, v: n("2:255", 6, "ن") }, "b:p3": { t: 7, v: null } };
+  const entries: Entries = { k: { t: 5, v: khatma }, r: { t: 8, v: { href: "/page/9", label: "٩", at: 8 } }, "b:2:255": { t: 5, v: b("2:255", 5) }, "n:2:255": { t: 6, v: n("2:255", 6, "ن") }, "b:p3": { t: 7, v: null } };
   assert.deepEqual(parseFile(JSON.stringify(fileOf(entries))), entries);
-  assert.deepEqual(parseEntries({ k: { t: 1, v: { read: 5 } }, "b:p3": { t: 1, v: b("p4", 1) }, "b:p5": { t: "x", v: null }, "n:1:1": { t: 1, v: { text: 5 } }, "x:1": { t: 1, v: null }, "b:p6": null, "b:p7": { t: 1 } }), {});
+  assert.deepEqual(parseEntries({ k: { t: 1, v: { read: 5 } }, r: { t: 1, v: { href: "https://evil", label: "", at: 1 } }, "b:p3": { t: 1, v: b("p4", 1) }, "b:p5": { t: "x", v: null }, "n:1:1": { t: 1, v: { text: 5 } }, "x:1": { t: 1, v: null }, "b:p6": null, "b:p7": { t: 1 } }), {});
   const evil = { "b:p3": { t: 1, v: { ...b("p3", 1), href: "https://evil" } } };
   assert.deepEqual(parseEntries(evil), {});
   assert.equal(parseFile(JSON.stringify({ ...fileOf(entries), version: 2 })), "newer");

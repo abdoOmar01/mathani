@@ -1,6 +1,7 @@
 import { beforeEach, describe, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { KHATMA_KEY, newKhatma } from "./khatma.ts";
+import { LAST_READ_KEY, parseLastRead, saveLastRead } from "./prefs.ts";
 import { BOOKMARKS_KEY, parseBookmarks } from "./saved.ts";
 import { fileOf, parseFile, type Entries } from "./sync-merge.ts";
 import { STATE_KEY, leave, noteNow, removeCopy, syncNow } from "./sync.ts";
@@ -92,6 +93,15 @@ describe("syncing", () => {
     assert.deepEqual(keys(), ["p4"]);
     assert.deepEqual(JSON.parse(store.get(KHATMA_KEY)!), k);
     assert.ok(!calls.some((c) => c.startsWith("PATCH")));
+  });
+  test("the place last read goes both ways, and opening the same place again is not reading on", async () => {
+    saveLastRead("/page/20", "20");
+    await syncNow();
+    assert.equal((inDrive().r.v as { href: string }).href, "/page/20");
+    put("new0", { ...inDrive(), r: { t: Date.now() + 5, v: { href: "/page/300", label: "300", at: Date.now() + 5 } } });
+    saveLastRead("/page/20", "20");
+    await syncNow();
+    assert.equal(parseLastRead(store.get(LAST_READ_KEY)!)!.href, "/page/300");
   });
   test("a change made offline counts from when it was made, not from when it is sent", async () => {
     save(b("p3", 5));

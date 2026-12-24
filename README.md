@@ -185,8 +185,8 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   times and the whole as often as wanted, then rests at its start; a speed from ½ to 1½, kept in the
   settings; and a sleep timer (15, 30 or 60 minutes, or the surah's end), which stops at the end of an ayah.
   What comes next is `placeAfter` in `src/lib/reciters.ts`; the player moves within the same `<audio>` element.
-- **Sync** (optional; `api/google.ts`, `src/lib/sync.ts`, `src/lib/sync-merge.ts`, `SyncPanel.tsx`): the khatma, bookmarks
-  and notes kept the same on the reader's devices, through one file in the app's hidden folder of their own Google
+- **Sync** (optional; `api/google.ts`, `src/lib/sync.ts`, `src/lib/sync-merge.ts`, `SyncPanel.tsx`): the khatma, the
+  place last read, bookmarks and notes kept the same on the reader's devices, through one file in the app's hidden folder of their own Google
   Drive. Of two copies of an entry the later stands, and removals are kept as entries, so copies merge in any order.
   The function only signs in and renews access: it stores nothing, and what is saved never goes through it.
 - **Khatma** (`/khatma`, `src/lib/khatma.ts`, `Khatma.tsx`): reading the mushaf through, in so many days or so
