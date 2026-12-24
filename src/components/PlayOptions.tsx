@@ -23,10 +23,14 @@ export function repeatAyahs(from: Place, to: Place) {
   document.getElementById(ID)?.showPopover();
 }
 
-/** Which time it is, for the bar: of the ayah if each is repeated, and of them all. */
-export function repeatLabel({ each, rounds }: Repeat, { said, round }: RepeatCount) {
+/**
+ * Which time it is, for the bar: of the ayah if each is repeated, and of them all. With the ayah being
+ * recited (`ayah`, «الآية ٧»), that comes first, its time in brackets: «الآية ٧ (٢/٣) · المرة ١/٥».
+ */
+export function repeatLabel({ each, rounds }: Repeat, { said, round }: RepeatCount, ayah?: string) {
   const of = (n: number, all: number) => (all === Infinity ? arNum(n) : `${arNum(n)}/${arNum(all)}`);
-  return [each > 1 && `الآية ${of(said, each)}`, rounds > 1 && `المرة ${of(round, rounds)}`].filter(Boolean).join(" · ");
+  const time = each > 1 && of(said, each);
+  return [ayah ? `${ayah}${time ? ` (${time})` : ""}` : time && `الآية ${time}`, rounds > 1 && `المرة ${of(round, rounds)}`].filter(Boolean).join(" · ");
 }
 
 type Kind = "none" | "ayah" | "page" | "surah" | "range";

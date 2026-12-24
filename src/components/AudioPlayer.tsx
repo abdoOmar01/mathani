@@ -7,12 +7,12 @@ import { showToast } from "@/components/AyahActions";
 import { PlayOptions, repeatLabel } from "@/components/PlayOptions";
 import { ReciterPicker } from "@/components/ReaderPickers";
 import { findAnchor } from "@/components/ScrollToHash";
-import { load, riwayaHref, riwayaIndexFile, surahFile, type DataMeta, type RiwayaIndex, type SurahData } from "@/lib/ayah-data";
-import { getPlayer, getPlayerOptions, onPlayerError, play, preparePlay, reciterChanged, step, stop, subscribePlayer, toggle } from "@/lib/player";
+import { load, peek, riwayaHref, riwayaIndexFile, surahFile, type DataMeta, type RiwayaIndex, type SurahData } from "@/lib/ayah-data";
+import { changeRepeat, getPlayer, getPlayerOptions, onPlayerError, play, preparePlay, reciterChanged, step, stop, subscribePlayer, toggle } from "@/lib/player";
 import { SETTINGS_KEY, parseSettings, readPref, subscribePrefs, writePref } from "@/lib/prefs";
-import { arNum, ayahHref } from "@/lib/quran-text";
+import { arNum, ayahHref, recitedLabel } from "@/lib/quran-text";
 import { getReaderPage, pageHolds, placeAnchor, shownAt, subscribeReaderPage } from "@/lib/reader-page";
-import { comparePlaces, parsePlayKey, reciterName, recitersOf, recordingFor, type Place, type ReciterId } from "@/lib/reciters";
+import { comparePlaces, parsePlayKey, reciterName, recitersOf, recordingFor, type Place, type ReciterId, type Span } from "@/lib/reciters";
 
 /** Saves the chosen reciter; what is playing goes on in the new voice. */
 export function chooseReciter(reciter: ReciterId) {
@@ -20,11 +20,14 @@ export function chooseReciter(reciter: ReciterId) {
   reciterChanged();
 }
 
+/** Where the player begins on the screen: what is lower is under it. */
+export const barTop = () => document.querySelector(".audio-bar")?.getBoundingClientRect().top ?? innerHeight;
+
 /** Whether any of an element is on the screen, between the header and the player. */
 function onScreen(el: HTMLElement | undefined) {
   if (!el) return false;
   const { top, bottom } = el.getBoundingClientRect();
-  return bottom > 56 && top < innerHeight - 56;
+  return bottom > 56 && top < barTop();
 }
 
 /** Scrolls to an ayah of the page on screen, unless all of it can be seen. */
@@ -32,7 +35,7 @@ function reveal(place: Place) {
   const el = findAnchor(placeAnchor(place));
   if (!el) return;
   const { top, bottom } = el.getBoundingClientRect();
-  if (top >= 56 && bottom <= innerHeight - 72) return;
+  if (top >= 56 && bottom <= barTop() - 16) return;
   const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // A row taller than the screen is read from its top.
   el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: bottom - top > innerHeight * 0.6 ? "start" : "center" });
@@ -113,14 +116,24 @@ function useFollow(place: Place | undefined) {
   }, [router]);
 }
 
+/** The ayahs the player recites, played alone or repeated, by name; null for one ayah, a whole surah, or no end set. */
+function spanLabel(span: Span | null) {
+  if (!span || !comparePlaces(span.from, span.to) || span.to.ayah === Infinity) return null;
+  const surahs = peek<DataMeta>("/data/meta.json")?.surahs;
+  if (!surahs) return null;
+  const ref = ({ surah, ayah }: Place) => ({ surah: surahs[surah - 1].name, ayah: ayah || 1 });
+  return recitedLabel(ref(span.from), ref(span.to));
+}
+
 const ICON = "size-9 min-[380px]:size-10 grid shrink-0 place-items-center rounded-full hover:bg-accent-soft disabled:opacity-40";
 
 /**
  * The recitation's bar, at the bottom of the reader's pages, and of every page while something plays
  * (src/lib/player.ts). Its button plays the page on screen from its top, surah after surah (and names the
  * surah, when the page opens with one), or goes on
- * with an ayah of that page that was paused. Then it shows the ayah, the ayahs before and after, the
- * reciter, the options (<PlayOptions>), and close. It also marks the ayah in the reader and turns the pages with it. On phones, in the
+ * with an ayah of that page that was paused. Then it shows the ayah (or the ayahs played alone or repeated,
+ * and which of them it is at), the ayahs before and after, the reciter, a button that leaves them for the
+ * top of the page on screen, the options (<PlayOptions>), and close; on phones, in two rows. It also marks the ayah in the reader and turns the pages with it. On phones, in the
  * page view, it comes and goes with the reader's other bars (ReaderChrome, globals.css).
  */
 export function AudioPlayer() {
@@ -148,14 +161,16 @@ export function AudioPlayer() {
   const now = player && !(paused && top && !pageHolds(top, player.place)) ? player : null;
   const open = !!player || !!top;
 
-  // Room for the bar (--bottom-bar in globals.css).
+  const reciting = !!now;
+
+  // Room for the bar (--audio-h and --bottom-bar in globals.css).
   useLayoutEffect(() => {
     if (!open) return;
-    document.documentElement.dataset.audio = "";
+    document.documentElement.dataset.audio = reciting ? "now" : "";
     return () => {
       delete document.documentElement.dataset.audio;
     };
-  }, [open]);
+  }, [open, reciting]);
 
   const riwaya = now?.place.riwaya ?? top?.first.riwaya;
   if (!riwaya) return null;
@@ -164,11 +179,15 @@ export function AudioPlayer() {
   const playing = !!now && !paused;
   const fromTop = top?.opens ? `ابدأ التلاوة من سورة ${top.opens}` : `استماع من أول الصفحة ${arNum(top?.page ?? 0)}`;
   const label = playing ? "إيقاف مؤقت" : now ? "متابعة التلاوة" : top?.opens ? fromTop : "استماع من أول الصفحة";
-  const onPlay = () => {
-    if (now) return toggle();
+  const playTop = () => {
+    changeRepeat(null);
     void play(top!.first);
     reveal(top!.first);
   };
+  const span = now && spanLabel(options.only ?? options.repeat);
+  /** Which of those ayahs it is at. */
+  const ayah = span ? (now.place.ayah ? `الآية ${arNum(now.place.ayah)}` : "البسملة") : undefined;
+  const progress = now && options.repeat ? repeatLabel(options.repeat, options.count, ayah) : ayah;
   return (
     <section className="audio-bar" aria-label="التلاوة">
       {/* The ayah being recited, in the reader's page (its lines, or its row): marked by its anchor, so
@@ -177,7 +196,7 @@ export function AudioPlayer() {
         <style>{`[data-reader="${player.place.riwaya}"] [data-anchor="${placeAnchor(player.place)}"]{background-color:var(--playing);border-radius:.375rem}`}</style>
       )}
       {player && settings.words && <WordHighlight />}
-      <div className="mx-auto flex h-14 max-w-4xl items-center gap-0.5 px-1.5 min-[380px]:gap-1 sm:gap-2 sm:px-4">
+      <div className={`mx-auto flex h-(--audio-h) max-w-4xl items-center gap-0.5 px-1.5 min-[380px]:gap-1 sm:gap-2 sm:px-4 ${now ? "max-sm:flex-wrap max-sm:content-center max-sm:gap-y-0" : ""}`}>
         {now && (
           <button type="button" className={ICON} onClick={() => step(-1)} disabled={!now.before} aria-label="الآية السابقة" title="الآية السابقة">
             <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
@@ -189,7 +208,7 @@ export function AudioPlayer() {
           type="button"
           className={`${ICON} bg-accent text-surface hover:bg-accent`}
           onPointerDown={() => preparePlay(riwaya)}
-          onClick={onPlay}
+          onClick={now ? toggle : playTop}
           aria-label={label}
           title={label}
           data-status={now?.status ?? "idle"}
@@ -205,19 +224,27 @@ export function AudioPlayer() {
             </svg>
           </button>
         )}
-        <div className="min-w-0 flex-1 text-sm">
+        <div className={`min-w-0 flex-1 text-sm ${now ? "max-sm:order-first max-sm:basis-full max-sm:px-2" : ""}`}>
           <p className="truncate font-bold" data-now={now ? `${now.place.riwaya}:${now.place.surah}:${now.place.ayah}` : undefined}>
-            {now ? now.title : fromTop}
+            {now ? (span ?? now.title) : fromTop}
           </p>
           <div className="flex items-center gap-2">
+            {progress && <span className="shrink-0 text-xs text-accent" data-progress>{progress}</span>}
             {reciters.length > 1 ? (
               <ReciterPicker riwaya={riwaya} value={reciter} variant="inline" />
             ) : (
               <p className="truncate text-xs text-muted">{reciterName(reciter)}</p>
             )}
-            {now && options.repeat && <span className="shrink-0 text-xs text-accent" data-repeat>{repeatLabel(options.repeat, options.count)}</span>}
           </div>
         </div>
+        {now && <span className="flex-1 sm:hidden" />}
+        {now && top && (
+          <button type="button" className={ICON} onClick={playTop} aria-label={fromTop} title={fromTop} data-from-top>
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 4v5h5M4.6 9a8 8 0 1 1-.6 4" />
+            </svg>
+          </button>
+        )}
         <PlayOptions riwaya={riwaya} now={now} page={top} />
         {player && (
           <button type="button" className={ICON} onClick={stop} aria-label="إنهاء التلاوة" title="إنهاء التلاوة">

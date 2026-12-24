@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { barTop } from "@/components/AudioPlayer";
 import { repeatAyahs } from "@/components/PlayOptions";
 import { copyOrShare } from "@/components/AyahActions";
 import { endSwipe } from "@/components/PageTurn";
@@ -272,7 +273,7 @@ export function SelectionBar() {
     }
     const { width, height } = el.getBoundingClientRect();
     const above = now.top - height - 8;
-    const lowest = scrollY + innerHeight - height - 72;
+    const lowest = scrollY + barTop() - height - 16;
     el.style.top = `${above > scrollY + 64 ? above : Math.min(now.bottom + 8, lowest)}px`;
     el.style.left = `${Math.min(Math.max(now.middle - width / 2, 8), document.documentElement.clientWidth - width - 8)}px`;
   }, [now]);

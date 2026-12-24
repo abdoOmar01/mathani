@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { arNum, ayahHref, hafsWord, hizbLabel, quotation, rangeLabel, surahHref, tajweedRuns, tokenize } from "./quran-text.ts";
+import { arNum, ayahHref, hafsWord, hizbLabel, quotation, rangeLabel, recitedLabel, surahHref, tajweedRuns, tokenize } from "./quran-text.ts";
 
 describe("tokenize", () => {
   test("numbers words and attaches pause marks to the word before them", () => {
@@ -86,6 +86,13 @@ describe("quoted ayahs", () => {
     assert.equal(rangeLabel(baqara(255), baqara(255)), "البقرة: ٢٥٥");
     assert.equal(rangeLabel(baqara(255), baqara(257)), "البقرة: ٢٥٥–٢٥٧");
     assert.equal(rangeLabel({ surah: "الفلق", ayah: 5 }, { surah: "الناس", ayah: 2 }), "الفلق: ٥ – الناس: ٢");
+  });
+  test("names the ayahs being recited", () => {
+    const araf = (ayah: number) => ({ surah: "الأعراف", ayah });
+    assert.equal(recitedLabel(araf(6), araf(8)), "سورة الأعراف · الآيات ٦ إلى ٨");
+    assert.equal(recitedLabel(araf(6), araf(7)), "سورة الأعراف · الآيتان ٦ و٧");
+    assert.equal(recitedLabel(araf(6), araf(6)), "سورة الأعراف · الآية ٦");
+    assert.equal(recitedLabel({ surah: "الفلق", ayah: 5 }, { surah: "الناس", ayah: 2 }), "من الفلق ٥ إلى الناس ٢");
   });
   test("puts the reference after the text, with the riwaya when it is not Hafs", () => {
     assert.equal(quotation("نص", "البقرة: ٢"), "نص ﴿البقرة: ٢﴾");
