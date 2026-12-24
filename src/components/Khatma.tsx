@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useId, useState, useSyncExternalStore } from "react";
 import { showToast } from "@/components/AyahActions";
-import { CHIPS, chip } from "@/components/PlayOptions";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Segmented } from "@/components/Segmented";
 import { withBase } from "@/lib/base-path";
@@ -16,8 +15,10 @@ import {
   endOf,
   isFinished,
   newKhatma,
+  nextPage,
   parseKhatma,
   planOfDays,
+  planOfPortions,
   progressOf,
   readTo,
   replan,
@@ -26,7 +27,8 @@ import {
   type Khatma,
   type Plan,
 } from "@/lib/khatma";
-import { LAST_READ_KEY, readPref, subscribePrefs, writePref } from "@/lib/prefs";
+import { PORTIONS, type Portion } from "@/lib/khatma-portions";
+import { LAST_READ_KEY, SETTINGS_KEY, parseSettings, readPref, subscribePrefs, writePref } from "@/lib/prefs";
 import { arNum } from "@/lib/quran-text";
 import { saveFile } from "@/lib/save-file";
 
@@ -87,7 +89,7 @@ const SIDE = "grid min-h-11 place-items-center rounded-xl border border-border p
 /** Today's wird: its pages, and the way to them; or that it has been read, or the whole khatma. */
 function Today({ k, today }: { k: Khatma; today: string }) {
   const wird = wirdOf(k, today);
-  const from = wird ? Math.max(wird.from, k.read + 1) : PAGES;
+  const from = wird ? nextPage(k, wird, today) : PAGES;
   const { href, label } = useWirdHref(from, wird?.to ?? PAGES);
   if (!wird || isFinished(k)) {
     return (
@@ -107,8 +109,11 @@ function Today({ k, today }: { k: Khatma; today: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3" data-wird={`${from}-${wird.to}`}>
       <p>
-        <span className="block font-bold">{spanOf(from, wird.to)}</span>
-        <span className="block text-sm text-muted">{pagesOf(wird.to - from + 1)}</span>
+        <span className="block font-bold">{wird.name ?? spanOf(from, wird.to)}</span>
+        <span className="block text-sm text-muted">
+          {wird.name && `${spanOf(from, wird.to)} · `}
+          {pagesOf(wird.to - from + 1)}
+        </span>
       </p>
       <Link href={href} className={MAIN}>
         {label}
@@ -170,7 +175,6 @@ export function WirdDone({ page }: { page: number }) {
   );
 }
 
-const DAYS = [7, 10, 15, 30, 60];
 const whole = (text: string, max: number) => {
   // Arabic digits too, as an Arabic keyboard types them.
   const n = Number(text.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)));
@@ -197,16 +201,19 @@ function NumberField({ label, value, max, onChange }: { label: string; value: st
   );
 }
 
-/** How much a day: by days, or by pages; with, for a new khatma, the page it starts at. */
+/** How much a day: a portion of the mushaf, or by days, or by pages; with, for a new khatma, the page it starts at. */
 function PlanForm({ k, today, onDone, onCancel }: { k: Khatma | null; today: string; onDone: (k: Khatma) => void; onCancel?: () => void }) {
-  const [by, setBy] = useState<"days" | "pages">(k && "pages" in k.plan ? "pages" : "days");
+  const [by, setBy] = useState<"portions" | "days" | "pages">(!k || "portion" in k.plan ? "portions" : "pages" in k.plan ? "pages" : "days");
+  const [portion, setPortion] = useState<Portion>(k && "portion" in k.plan ? k.plan.portion : 2);
+  const riwaya = parseSettings(useSyncExternalStore(subscribePrefs, () => readPref(SETTINGS_KEY), () => null)).riwaya;
   const [days, setDays] = useState(k && "end" in k.plan ? String(Math.max(1, daysBetween(today, k.plan.end) + 1)) : "30");
   const [pages, setPages] = useState(k && "pages" in k.plan ? String(k.plan.pages) : "10");
   const [start, setStart] = useState("1");
 
   const n = by === "days" ? whole(days, DAYS_MAX) : whole(pages, PAGES);
   const first = k ? k.start : whole(start, PAGES);
-  const plan: Plan | null = n === null ? null : by === "days" ? planOfDays(n, today) : { pages: n };
+  const plan: Plan | null =
+    by === "portions" ? first === null ? null : planOfPortions(portion, riwaya, k ? k.read : first - 1, today) : n === null ? null : by === "days" ? planOfDays(n, today) : { pages: n };
   const next = plan && first ? (k ? replan(k, plan, today) : newKhatma(first, plan, today)) : null;
   const wird = next && wirdOf(next, today);
   const end = next && endOf(next, today);
@@ -222,25 +229,34 @@ function PlanForm({ k, today, onDone, onCancel }: { k: Khatma | null; today: str
         label="تقسيم الورد"
         value={by}
         options={[
+          ["portions", "أوراد مقسّمة"],
           ["days", "بعدد الأيام"],
           ["pages", "بعدد الصفحات"],
         ]}
         onChange={setBy}
-        className="grid grid-cols-2 gap-1 rounded-xl bg-background p-1"
+        className="grid grid-cols-3 gap-1 rounded-xl bg-background p-1"
         itemClass={(on) => `min-h-10 rounded-lg text-sm ${on ? "bg-surface font-bold shadow" : "text-muted"}`}
       />
-      {by === "days" ? (
-        <div className="space-y-3">
-          <Segmented
-            label="مدة الختمة"
-            value={days}
-            options={DAYS.map((d) => [String(d), daysOf(d)] as const)}
-            onChange={setDays}
-            className={CHIPS}
-            itemClass={chip}
-          />
-          <NumberField label="أو عدد آخر من الأيام" value={days} max={DAYS_MAX} onChange={setDays} />
-        </div>
+      {by === "portions" ? (
+        <Segmented
+          label="ورد كل يوم"
+          value={String(portion)}
+          options={PORTIONS.map(
+            (p) =>
+              [
+                String(p.portion),
+                <span key={p.portion} className="flex items-baseline gap-3">
+                  <span className="w-16 shrink-0 font-bold">{daysOf(p.days)}</span>
+                  <span className="text-muted">{p.about}</span>
+                </span>,
+              ] as const,
+          )}
+          onChange={(v) => setPortion(PORTIONS.find((p) => String(p.portion) === v)!.portion)}
+          className="grid gap-1.5"
+          itemClass={(on) => `rounded-xl border px-4 py-2.5 text-start text-sm ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`}
+        />
+      ) : by === "days" ? (
+        <NumberField label="عدد الأيام" value={days} max={DAYS_MAX} onChange={setDays} />
       ) : (
         <NumberField label="عدد الصفحات كل يوم" value={pages} max={PAGES} onChange={setPages} />
       )}
@@ -248,7 +264,8 @@ function PlanForm({ k, today, onDone, onCancel }: { k: Khatma | null; today: str
       <p className="rounded-xl bg-background px-4 py-3 text-sm" role="status" data-preview>
         {wird && end ? (
           <>
-            ورد اليوم {pagesOf(wird.to - wird.from + 1)} ({spanOf(wird.from, wird.to)})، وتختم {end === today ? "اليوم" : dateOf(end)}
+            ورد اليوم {wird.name && `${wird.name}، `}
+            {pagesOf(wird.to - wird.from + 1)} ({spanOf(wird.from, wird.to)})، وتختم {end === today ? "اليوم" : dateOf(end)}
             {end !== today && ` (${daysOf(daysBetween(today, end) + 1)})`}.
           </>
         ) : (
@@ -326,8 +343,9 @@ function ReminderForm({ k, today }: { k: Khatma; today: string }) {
             </button>
           </div>
           <p className="text-sm text-muted">
-            تذكير من {reminder.from === today ? "اليوم" : "الغد"} إلى {dateOf(reminder.to)}. إن تغيّر يوم الختم أو أنهيت الختمة فاحذفه من
-            تقويمك، وأضفه من جديد إن شئت.
+            تذكير من {reminder.from === today ? "اليوم" : "الغد"} إلى {dateOf(reminder.to)}، وفيه ورد كل يوم: في عنوانه في Apple وOutlook، وفي
+            وصفه في Google. {"portion" in k.plan ? "إن غيّرت الخطة" : "إن فاتك يوم أو غيّرت الخطة"} أو أنهيت الختمة فاحذفه من تقويمك، وأضفه من جديد
+            إن شئت.
           </p>
         </>
       ) : (
@@ -369,7 +387,7 @@ export function KhatmaPage() {
           <p className="text-sm text-muted">
             {late
               ? "انقضت المدة التي اخترتها، فورد اليوم كل ما بقي. غيِّر الخطة لتقسيمه على أيام أخرى."
-              : `تختم ${dateOf(endOf(k, today))}. وإن فاتك يوم ${"end" in k.plan ? "وُزِّع ورده على الأيام الباقية" : "تأخر الختم يومًا"}.`}
+              : `تختم ${dateOf(endOf(k, today))}. وإن فاتك يوم ${"portion" in k.plan ? "ضُمّ ورده إلى ورد اليوم التالي" : "end" in k.plan ? "وُزِّع ورده على الأيام الباقية" : "تأخر الختم يومًا"}.`}
           </p>
         )}
       </section>

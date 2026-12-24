@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { newKhatma, readTo } from "./khatma.ts";
-import { fileOf, forgetRemoved, merge, noteChanges, parseEntries, parseFile, sameEntries, savedOf, type Entries, type Saved } from "./sync-merge.ts";
+import { FORMAT, fileOf, forgetRemoved, merge, noteChanges, parseEntries, parseFile, sameEntries, savedOf, type Entries, type Saved } from "./sync-merge.ts";
 
 const D = "2026-12-23";
 const b = (key: string, at: number) => ({ key, href: `/page/1#${key}`, label: key, at });
@@ -145,6 +145,6 @@ test("reading a file: what was written; nothing malformed; and not one of a late
   assert.deepEqual(parseEntries({ k: { t: 1, v: { read: 5 } }, r: { t: 1, v: { href: "https://evil", label: "", at: 1 } }, "b:p3": { t: 1, v: b("p4", 1) }, "b:p5": { t: "x", v: null }, "n:1:1": { t: 1, v: { text: 5 } }, "x:1": { t: 1, v: null }, "b:p6": null, "b:p7": { t: 1 } }), {});
   const evil = { "b:p3": { t: 1, v: { ...b("p3", 1), href: "https://evil" } } };
   assert.deepEqual(parseEntries(evil), {});
-  assert.equal(parseFile(JSON.stringify({ ...fileOf(entries), version: 2 })), "newer");
+  assert.equal(parseFile(JSON.stringify({ ...fileOf(entries), version: FORMAT + 1 })), "newer");
   for (const bad of ["", "{", "null", "[]", "{}", '{"app":"quran-sciences-sync","version":1}']) assert.equal(parseFile(bad), "bad", bad);
 });

@@ -31,9 +31,10 @@ import {
   type RiwayaPageWord,
 } from "@/lib/ayah-data";
 import type { Surah } from "@/lib/db";
+import { samePhrase } from "@/lib/gharib";
 import { markPopupClosed, placePopover } from "@/lib/popover";
 import { RIWAYAT } from "@/lib/prefs";
-import { arNum, ayahAnchor, ayahInfoHref, revelationLabel, surahAnchor } from "@/lib/quran-text";
+import { arNum, ayahAnchor, ayahInfoHref, revelationLabel, surahAnchor, tafsirHref } from "@/lib/quran-text";
 import { hasAudio, playKey } from "@/lib/reciters";
 
 const PAGES = 604;
@@ -248,7 +249,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
       group.push(<RiwayaWord key={i} w={w} i={i} />);
       const closes = i === last || words[i + 1][2] !== w[2] || words[i + 1][1] !== w[1];
       if (w[3] && withEnds) group.push(<Fragment key={`e${i}`}> {ayahEnd(w)}</Fragment>);
-      if (!closes) group.push(" ");
+      if (!closes) group.push(samePhrase(w[11], words[i + 1][11]) ? <span key={`s${i}`} className="gh-gap"> </span> : " ");
       if (closes) {
         parts.push(
           <span key={i} data-anchor={w[2] ? ayahAnchor(w[1], w[2]) : undefined}>
@@ -473,7 +474,7 @@ function AyahRow({
       </p>
       <div className="ayah-links">
         {hafsAyahs.map(([id, h]) => (
-          <Link key={id} href={ayahInfoHref(a.surah, h)} className="ayah-tafsir-link">
+          <Link key={id} href={tafsirHref(a.surah, h)} className="ayah-tafsir-link">
             التفسير وعلوم الآية {arNum(a.surah)}:{arNum(h)}
             {hafsAyahs.length > 1 || h !== a.ayah ? " (بعدّ حفص)" : ""}
           </Link>

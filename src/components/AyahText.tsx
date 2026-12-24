@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { arNum, hafsWord, tokenize, type TajweedRun } from "@/lib/quran-text";
 import type { WaqfType } from "@/lib/db";
+import { samePhrase } from "@/lib/gharib";
 
 interface Props {
   text: string;
@@ -20,7 +21,8 @@ interface Props {
   tajweed?: Record<number, TajweedRun[]>;
   /**
    * The غريب words, by word index: the keys of their entries (gharibWordKeys). Each is wrapped in
-   * <span class="gh" data-gh>, underlined and opening its meaning when html[data-gharib] (GharibPopup).
+   * <span class="gh" data-gh>, underlined and opening its meaning when html[data-gharib] (GharibPopup);
+   * what is between two words of one entry is in .gh-gap, for the line to go on under it.
    */
   gharib?: Record<number, string>;
   /**
@@ -99,6 +101,9 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
       else out.push(p);
     }
   };
+  /** Whether the word after this one, on the same line, is of the same غريب entry. */
+  const goesOn = (word: number) => word < to && samePhrase(gharib?.[word], gharib?.[word + 1]);
+  const space = (i: number, word: number) => (goesOn(word) ? <span key={`${i}s`} className="gh-gap"> </span> : " ");
   tokens.forEach((t, i) => {
     if (!inRange[i]) return;
     switch (t.kind) {
@@ -130,7 +135,7 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
         add(...parts);
         // No space before a following mark: the mark's span starts with a no-break space.
         const next = tokens[i + 1]?.kind;
-        if (next !== "waqf" && next !== "sajda") add(" ");
+        if (next !== "waqf" && next !== "sajda") add(space(i, t.index));
         break;
       }
       case "waqf": {
@@ -139,7 +144,7 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
         add(
           <span
             key={i}
-            className={`waqf waqf-${w?.key ?? "unknown"}`}
+            className={`waqf waqf-${w?.key ?? "unknown"}${goesOn(t.afterWord) ? " gh-gap" : ""}`}
             tabIndex={0}
             role="note"
             aria-label={w?.name}
@@ -147,7 +152,7 @@ export function AyahText({ text, number, waqfTypes, className = "", id, href, an
           >
             {"\u00A0" + t.code}
           </span>,
-          " ",
+          space(i, t.afterWord),
         );
         break;
       }

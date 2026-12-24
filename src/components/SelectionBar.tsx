@@ -9,7 +9,7 @@ import { endSwipe } from "@/components/PageTurn";
 import { ayahParts, cleanText, plainSelection, quranSelection, selectionText } from "@/lib/ayah-dom";
 import { load, peek, riwayaHref, type DataMeta } from "@/lib/ayah-data";
 import { playOnly, preparePlay } from "@/lib/player";
-import { ayahHref, ayahInfoHref, quotation, rangeLabel } from "@/lib/quran-text";
+import { ayahHref, ayahInfoHref, quotation, rangeLabel, tafsirHref } from "@/lib/quran-text";
 import { getReaderPage, subscribeReaderPage } from "@/lib/reader-page";
 import { hasAudio } from "@/lib/reciters";
 
@@ -286,7 +286,7 @@ export function SelectionBar() {
   const label = rangeLabel({ surah: nameOf(now.from), ayah }, { surah: nameOf(now.to), ayah: lastAyah });
   // Another riwaya's ayah may be another number in Hafs's count, which the tafsirs go by.
   const hafs = riwaya === "hafs" ? now.from.slice(1).replace("a", ":") : document.querySelector<HTMLElement>(`[data-anchor="${now.from}"] a[data-hafs]`)?.dataset.hafs;
-  const tafsir = hafs ? ayahInfoHref(...(hafs.split(":").map(Number) as [number, number])) : null;
+  const hafsAyah = hafs ? (hafs.split(":").map(Number) as [number, number]) : null;
 
   const run = (share: boolean) => {
     const anchors = now.kind === "ayahs" ? between(now.from, now.to) : [];
@@ -294,7 +294,7 @@ export function SelectionBar() {
     const text = now.kind === "words" ? now.text : anchors.map((a) => ayahParts(a).map((el) => cleanText(el, { numbers: several })).join(" ")).join(" ");
     const naming = document.querySelector<HTMLElement>(`[data-reader="${riwaya}"] .riwaya-text[data-name]`)?.dataset.name;
     const place = !page ? null : riwaya === "hafs" ? ayahHref(surah, ayah, page.page) : riwayaHref(riwaya, page.page, now.from);
-    const href = several || !tafsir ? place : tafsir;
+    const href = several || !hafsAyah ? place : ayahInfoHref(...hafsAyah);
     if (href) void copyOrShare(share, { text: quotation(text, label, { several, riwaya: naming }), title: label, href, several });
   };
 
@@ -342,8 +342,8 @@ export function SelectionBar() {
             repeatAyahs({ riwaya, surah, ayah }, { riwaya, surah: lastSurah, ayah: lastAyah });
             clear();
           })}
-        {tafsir && (
-          <Link href={tafsir} className="selection-action" onClick={clear}>
+        {hafsAyah && (
+          <Link href={tafsirHref(...hafsAyah)} className="selection-action" onClick={clear}>
             {icon("M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14")}
             التفسير
           </Link>

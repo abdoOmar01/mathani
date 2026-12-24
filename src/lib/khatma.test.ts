@@ -1,6 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, dayOf, endOf, isFinished, newKhatma, parseKhatma, planOfDays, progressOf, readTo, replan, wirdOf, type Khatma } from "./khatma.ts";
+import { addDays, dayOf, endOf, isFinished, newKhatma, parseKhatma, nextPage, planOfDays, planOfPortions, progressOf, readTo, replan, scheduleOf, wirdOf, type Khatma } from "./khatma.ts";
+import { PORTIONS } from "./khatma-portions.ts";
+import { RIWAYAT } from "./prefs.ts";
 
 const D = "2026-02-26"; // three days before the month's end
 const day = (n: number) => addDays(D, n);
@@ -76,6 +78,77 @@ describe("the wird", () => {
   test("another plan starts from what has been read", () => {
     const k = replan(readTo(newKhatma(1, { pages: 20 }, D), 20, D), { pages: 4 }, D);
     assert.deepEqual(wirdOf(k, D), { from: 21, to: 24, done: false });
+  });
+});
+
+describe("in portions", () => {
+  const begin = (portion: (typeof PORTIONS)[number]["portion"], start = 1) => newKhatma(start, planOfPortions(portion, "hafs", start - 1, D), D);
+  const pages = (k: Khatma, d: number) => {
+    const w = wirdOf(k, day(d))!;
+    return [w.name, w.from, w.to, w.done];
+  };
+  test("each choice takes its days in every riwaya, and leaves no page out", () => {
+    for (const { portion, days } of PORTIONS) {
+      for (const { id } of RIWAYAT) {
+        const k = newKhatma(1, planOfPortions(portion, id, 0, D), D);
+        const all = scheduleOf(k, D, D, endOf(k, D));
+        assert.equal(all.length, days, `${portion} ${id}`);
+        assert.deepEqual([all[0].from, all.at(-1)!.to], [1, 604]);
+        all.slice(1).forEach((w, i) => assert.ok(w.from === all[i].to || w.from === all[i].to + 1, `${portion} ${id} ${w.day}`));
+      }
+    }
+  });
+  test("the Companions' seven days", () => {
+    const k = begin("seventh");
+    assert.deepEqual(
+      scheduleOf(k, D, D, day(6)).map((w) => [w.name, w.from, w.to]),
+      [
+        ["من الفاتحة إلى النساء", 1, 106],
+        ["من المائدة إلى التوبة", 106, 207],
+        ["من يونس إلى النحل", 208, 281],
+        ["من الإسراء إلى الفرقان", 282, 366],
+        ["من الشعراء إلى يس", 367, 445],
+        ["من الصافات إلى الحجرات", 446, 517],
+        ["من ق إلى الناس", 518, 604],
+      ],
+    );
+  });
+  test("a day missed is read with the next, and the end stays", () => {
+    const k = readTo(begin(2), 21, D);
+    assert.deepEqual(pages(k, 1), ["الجزء ٢", 22, 41, false]);
+    assert.deepEqual(pages(k, 2), ["الجزءان ٢ و٣", 22, 62, false]);
+    assert.deepEqual(pages(k, 3), ["الأجزاء ٢–٤", 22, 81, false]);
+    assert.equal(endOf(k, day(3)), day(29));
+    assert.deepEqual(pages(k, 40), ["الأجزاء ٢–٣٠", 22, 604, false]);
+  });
+  test("one that starts within a page begins on it, though it was read with the one before", () => {
+    const k = readTo(begin(2), 62, D); // juz 4 starts within page 62
+    assert.deepEqual(pages(k, 3), ["الجزء ٤", 62, 81, false]);
+    assert.equal(nextPage(k, wirdOf(k, day(3))!, day(3)), 62);
+    const part = readTo(k, 70, day(3));
+    assert.deepEqual(pages(part, 3), ["الجزء ٤", 62, 81, false]);
+    assert.equal(nextPage(part, wirdOf(part, day(3))!, day(3)), 71);
+  });
+  test("read ahead, the day's own is done, and nothing read is put back", () => {
+    const k = readTo(begin(2), 90, D);
+    assert.deepEqual(pages(k, 1), ["الجزء ٢", 22, 41, true]);
+    assert.deepEqual(pages(k, 4), ["الجزء ٥", 91, 101, false]);
+    assert.deepEqual(scheduleOf(k, D, day(3), day(5)).map((w) => [w.from, w.to]), [[62, 81], [91, 101], [102, 121]]);
+  });
+  test("begun partway, those that are left", () => {
+    assert.equal(endOf(begin(2, 582), D), D);
+    assert.deepEqual(pages(begin(2, 570), 0), ["الجزء ٢٩", 570, 581, false]);
+    // From the page juz 7 starts within, which juz 6 ends on: juz 7, not that page alone.
+    const k = begin(2, 121);
+    assert.equal(endOf(k, D), day(23));
+    assert.deepEqual(pages(k, 0), ["الجزء ٧", 121, 141, false]);
+    const again = replan(readTo(newKhatma(1, { pages: 20 }, D), 300, D), planOfPortions(4, "hafs", 300, D), D);
+    assert.deepEqual(pages(again, 0), ["الجزءان ١٥ و١٦", 301, 321, false]);
+  });
+  test("is kept as saved; and a portion that is none is so many days", () => {
+    const k = begin("seventh");
+    assert.deepEqual(parseKhatma(JSON.stringify(k)), k);
+    assert.deepEqual(parseKhatma(JSON.stringify({ ...k, plan: { ...k.plan, portion: 5 } }))!.plan, { end: day(6) });
   });
 });
 

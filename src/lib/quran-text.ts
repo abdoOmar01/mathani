@@ -11,6 +11,8 @@ export const surahHref = (surah: number, page: number) => `/page/${page}#${surah
 export const ayahHref = (surah: number, ayah: number, page: number) => `/page/${page}#${ayahAnchor(surah, ayah)}`;
 /** An ayah's own page: its tafsir, tajweed, waqf and data (one page for all ayahs, see /ayah). */
 export const ayahInfoHref = (surah: number, ayah: number) => `/ayah/?s=${surah}&a=${ayah}`;
+/** The same page, opened at the tafsir (landOnSection): where a link that says «التفسير» goes. */
+export const tafsirHref = (surah: number, ayah: number) => `${ayahInfoHref(surah, ayah)}#tafsir`;
 
 export const revelationLabel = (t: string) => (t === "Meccan" ? "مكية" : "مدنية");
 

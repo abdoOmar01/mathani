@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { KHATMA_KEY, newKhatma } from "./khatma.ts";
 import { LAST_READ_KEY, parseLastRead, saveLastRead } from "./prefs.ts";
 import { BOOKMARKS_KEY, parseBookmarks } from "./saved.ts";
-import { fileOf, parseFile, type Entries } from "./sync-merge.ts";
+import { FORMAT, fileOf, parseFile, type Entries } from "./sync-merge.ts";
 import { STATE_KEY, leave, noteNow, removeCopy, syncNow } from "./sync.ts";
 import { SYNC_KEY, parseStatus, readStatus, writeStatus } from "./sync-status.ts";
 
@@ -151,7 +151,7 @@ describe("nothing is lost", () => {
   });
   test("when the file is of a later version, or not one: it is left as it is", async () => {
     save(b("p3", 5));
-    for (const [text, problem] of [[JSON.stringify({ ...fileOf({}), version: 2 }), "newer"], ['{"cut', "bad"]]) {
+    for (const [text, problem] of [[JSON.stringify({ ...fileOf({}), version: FORMAT + 1 }), "newer"], ['{"cut', "bad"]]) {
       files = new Map([["one", text]]);
       await syncNow();
       assert.equal(files.get("one"), text);

@@ -22,7 +22,8 @@ export interface Entry {
 /** By "k" (the khatma), "r" (the place last read), "b:2:255" (a bookmark) or "n:2:255" (a note). */
 export type Entries = Record<string, Entry>;
 
-export const FORMAT = 1;
+/** 2: a khatma's plan may have portions. A version that does not know them would write it back without. */
+export const FORMAT = 2;
 export interface SyncFile {
   app: "quran-sciences-sync";
   version: number;

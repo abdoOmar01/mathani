@@ -9,6 +9,7 @@ import { GharibPopup } from "@/components/GharibPopup";
 import { Icons } from "@/components/Icons";
 import { Logo } from "@/components/Logo";
 import { NavDrawer } from "@/components/NavDrawer";
+import { SavedMarks } from "@/components/SavedMarks";
 import { SelectionBar } from "@/components/SelectionBar";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
@@ -164,6 +165,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <WaqfTooltip />
         <AyahActionsHandler />
         <AudioPlayer />
+        <SavedMarks />
         <SelectionBar />
         <GharibPopup />
         <ServiceWorkerRegister />
