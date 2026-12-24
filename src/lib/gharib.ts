@@ -26,3 +26,6 @@ export function gharibWordKeys(entries: { key: string; from: number; to: number 
   }
   return out;
 }
+
+/** Whether two words side by side, by their data-gh, are explained together: one line then goes under both. */
+export const samePhrase = (a: string | undefined, b: string | undefined) => !!a && !!b && a.split(" ").some((key) => b.split(" ").includes(key));

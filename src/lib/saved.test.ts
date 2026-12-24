@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { KHATMA_KEY, newKhatma, parseKhatma, readTo } from "./khatma.ts";
-import { BOOKMARKS_KEY, NOTES_KEY, exportSaved, forget, importSaved, mergeSaved, parseBookmarks, parseNotes, tafsirHrefOf } from "./saved.ts";
+import { BOOKMARKS_KEY, NOTES_KEY, exportSaved, forget, importSaved, mergeSaved, parseBookmarks, parseNotes, savedAnchor, tafsirHrefOf } from "./saved.ts";
 
 const b = (key: string, at: number) => ({ key, href: `/page/1#${key}`, label: key, at });
 
@@ -33,7 +33,7 @@ describe("mergeSaved", () => {
 });
 
 test("tafsir links only for ayahs", () => {
-  assert.equal(tafsirHrefOf("2:255"), "/ayah/?s=2&a=255");
+  assert.equal(tafsirHrefOf("2:255"), "/ayah/?s=2&a=255#tafsir");
   assert.equal(tafsirHrefOf("p50"), undefined);
 });
 
@@ -79,4 +79,11 @@ test("forget: what it returns puts the bookmark and the note back, beside what w
   undo();
   assert.deepEqual(parseBookmarks(store.get(BOOKMARKS_KEY)!).map((x) => x.key), ["p9", "p3", "2:255"]);
   assert.equal(parseNotes(store.get(NOTES_KEY)!)["2:255"].text, "ن");
+});
+
+test("savedAnchor: an ayah in the mushaf it was saved in; none for a page", () => {
+  assert.deepEqual(savedAnchor("2:255"), { riwaya: "hafs", anchor: "s2a255" });
+  assert.deepEqual(savedAnchor("warsh:2:66"), { riwaya: "warsh", anchor: "s2a66" });
+  assert.equal(savedAnchor("p50"), null);
+  assert.equal(savedAnchor("warsh:p50"), null);
 });

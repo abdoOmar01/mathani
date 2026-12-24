@@ -9,7 +9,7 @@ import { AyahNote } from "@/components/AyahNote";
 import { AyahText, QuranWord } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
-import { AyahSection, goToSection } from "@/components/AyahSection";
+import { AyahSection, goToSection, landOnSection } from "@/components/AyahSection";
 import { GharibData } from "@/components/GharibData";
 import { GharibSection } from "@/components/GharibSection";
 import { AsbabSection, NaskhSection } from "@/components/NuzulSections";
@@ -146,7 +146,7 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
     markSaved(); // this page's bookmark button exists only now
     // A link to a section (the reader's «سبب النزول» mark: /ayah/?s=2&a=79#asbab) opens it.
     const id = decodeURIComponent(location.hash.slice(1));
-    if (id && document.getElementById(`sec-${id}`)) goToSection(id);
+    if (id && document.getElementById(`sec-${id}`)) return landOnSection(id);
   }, []);
   useDocumentTitle(`تفسير سورة ${surah.name} الآية ${arNum(a)} | مثاني`);
 

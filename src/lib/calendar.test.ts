@@ -1,15 +1,17 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { calendarFile, googleCalendarUrl, isTime, reminderOf, timeOf } from "./calendar.ts";
-import { newKhatma, planOfDays, readTo, wirdOf } from "./khatma.ts";
+import { newKhatma, planOfDays, planOfPortions, readTo, wirdOf } from "./khatma.ts";
 
 const D = "2026-12-23";
 const URL_ = "https://example.org/khatma/";
 const k = newKhatma(1, planOfDays(30, D), D);
+const juz = newKhatma(1, planOfPortions(2, "hafs", 0, D), D);
 
 describe("the days of the reminder", () => {
   test("from today while its time is ahead, and to the khatma's last day", () => {
-    assert.deepEqual(reminderOf(k, D, "05:59", "06:00"), { from: D, to: "2027-01-21", time: "06:00" });
+    const r = reminderOf(k, D, "05:59", "06:00")!;
+    assert.deepEqual([r.from, r.to, r.time, r.days.length], [D, "2027-01-21", "06:00", 30]);
   });
   test("from tomorrow once the time has come, or the wird has been read", () => {
     assert.equal(reminderOf(k, D, "06:00", "06:00")!.from, "2026-12-24");
@@ -32,20 +34,48 @@ test("times", () => {
   for (const bad of [null, "", "24:00", "6:00", "06:60"]) assert.ok(!isTime(bad), String(bad));
 });
 
-test("Google's page, filled in: every day of it, over midnight too", () => {
-  const url = new URL(googleCalendarUrl({ from: "2026-12-31", to: "2027-01-02", time: "23:50" }, URL_));
-  assert.equal(url.origin + url.pathname, "https://calendar.google.com/calendar/render");
-  assert.equal(url.searchParams.get("dates"), "20261231T235000/20270101T000500");
-  assert.equal(url.searchParams.get("recur"), "RRULE:FREQ=DAILY;COUNT=3");
-  assert.equal(url.searchParams.get("details"), URL_);
+describe("Google's page, filled in", () => {
+  const at = (r: Parameters<typeof googleCalendarUrl>[0]) => new URL(googleCalendarUrl(r, URL_)).searchParams;
+  test("every day of it, over midnight too", () => {
+    const url = new URL(googleCalendarUrl({ from: "2026-12-31", to: "2027-01-02", time: "23:50", days: [] }, URL_));
+    assert.equal(url.origin + url.pathname, "https://calendar.google.com/calendar/render");
+    assert.equal(url.searchParams.get("dates"), "20261231T235000/20270101T000500");
+    assert.equal(url.searchParams.get("recur"), "RRULE:FREQ=DAILY;COUNT=3");
+  });
+  test("its notes say what each day's wird is", () => {
+    const lines = at(reminderOf(juz, D, "05:00", "06:00")!).get("details")!.split("\n");
+    assert.equal(lines[0], URL_);
+    assert.equal(lines.length, 32);
+    assert.equal(lines[2], "٢٣ ديسمبر: الجزء ١ (ص ١–٢١)");
+    assert.equal(lines.at(-1), "٢١ يناير: الجزء ٣٠ (ص ٥٨٢–٦٠٤)");
+  });
+  test("a long khatma's are shorter, or cut, for the link to be opened", () => {
+    for (const [days, all] of [[60, true], [200, true], [1000, false]] as const) {
+      const r = reminderOf(newKhatma(1, planOfDays(days, D), D), D, "05:00", "06:00")!;
+      const length = googleCalendarUrl(r, URL_).length;
+      assert.ok(length <= 7000 && (all || length > 6800), `${days}: ${length}`);
+      const lines = at(r).get("details")!.split("\n");
+      assert.equal(lines.at(-1) === "والبقية في صفحة الختمة", !all, String(days));
+      if (all) assert.equal(lines.filter((l) => /\d|[٠-٩]/.test(l)).length, r.days.length);
+    }
+  });
 });
 
 describe("the file", () => {
-  const file = calendarFile({ from: D, to: "2027-01-21", time: "06:00" }, `${URL_}?${"x".repeat(90)}`, new Date("2026-12-23T04:00:00Z"));
-  test("has the event's days, at an hour of no zone", () => {
-    for (const line of ["DTSTART:20261223T060000", "DTEND:20261223T061500", "RRULE:FREQ=DAILY;COUNT=30", "DTSTAMP:20261223T040000Z", "SUMMARY:ورد اليوم"]) {
-      assert.ok(file.includes(`\r\n${line}\r\n`), line);
-    }
+  const long = `${URL_}?${"x".repeat(90)}`;
+  const file = calendarFile(reminderOf(juz, D, "05:00", "06:00")!, long, new Date("2026-12-23T04:00:00Z"));
+  const whole = file.replaceAll("\r\n ", "");
+  const all = (name: string) => [...whole.matchAll(new RegExp(`\r\n${name}:(.*)(?=\r\n)`, "g"))].map((m) => m[1]);
+  test("has an event for each day, at an hour of no zone, that says its wird", () => {
+    assert.equal(all("BEGIN").filter((b) => b === "VEVENT").length, 30);
+    assert.deepEqual([all("DTSTART")[0], all("DTEND")[0], all("DTSTAMP")[0]], ["20261223T060000", "20261223T061500", "20261223T040000Z"]);
+    assert.equal(all("DTSTART").at(-1), "20270121T060000");
+    assert.equal(all("SUMMARY")[4], "ورد اليوم: الجزء ٥ (ص ٨٢–١٠١)");
+    assert.ok(!whole.includes("RRULE"));
+  });
+  test("each has its own UID, the same another time; the first, that of the one that repeated", () => {
+    assert.equal(new Set(all("UID")).size, 30);
+    assert.deepEqual(all("UID").slice(0, 2), ["khatma-wird@mathani", "khatma-wird-2@mathani"]);
   });
   test("has lines of 75 bytes at most, whole letters in each, and is itself again unfolded", () => {
     assert.ok(file.endsWith("END:VCALENDAR\r\n"));
@@ -53,7 +83,6 @@ describe("the file", () => {
     const bytes = Buffer.from(file).toString("latin1").split("\r\n");
     assert.ok(bytes.every((l) => l.length <= 75));
     assert.ok(bytes.every((l) => !Buffer.from(l, "latin1").toString("utf8").includes("\ufffd")));
-    const whole = file.replaceAll("\r\n ", "");
-    assert.ok(whole.includes(`\r\nDESCRIPTION:افتح ورد اليوم في مثاني:\\n${URL_}?${"x".repeat(90)}\r\n`));
+    assert.ok(whole.includes(`\r\nDESCRIPTION:افتح ورد اليوم في مثاني:\\n${long}\r\n`));
   });
 });

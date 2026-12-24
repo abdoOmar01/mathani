@@ -7,7 +7,7 @@ import { AyahActionButtons } from "@/components/AyahActionButtons";
 import { selectAyah } from "@/components/SelectionBar";
 import { markPopupClosed, placePopover } from "@/lib/popover";
 import { preparePlay } from "@/lib/player";
-import { arNum, ayahAnchor, ayahInfoHref } from "@/lib/quran-text";
+import { arNum, ayahAnchor, ayahInfoHref, tafsirHref } from "@/lib/quran-text";
 import { parsePlayKey, playKey } from "@/lib/reciters";
 
 interface Open {
@@ -94,7 +94,6 @@ export function AyahMenu() {
 
   if (!open) return null;
   const { surah, ayah, label } = open;
-  const tafsir = ayahInfoHref(surah, ayah);
   const hide = () => box.current?.hidePopover();
 
   return (
@@ -117,11 +116,11 @@ export function AyahMenu() {
     >
       <div className="ayah-menu-body">
         <p className="px-1 pb-1 text-xs text-muted">{label}</p>
-        <Link href={tafsir} className="block rounded-lg bg-accent-soft px-3 py-2 text-sm font-bold text-accent hover:underline">
+        <Link href={tafsirHref(surah, ayah)} className="block rounded-lg bg-accent-soft px-3 py-2 text-sm font-bold text-accent hover:underline">
           التفسير وعلوم الآية
         </Link>
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted">
-          <AyahActionButtons target={open.target} refLabel={open.refLabel} href={tafsir} bookmark={open.bookmark} play={open.play} />
+          <AyahActionButtons target={open.target} refLabel={open.refLabel} href={ayahInfoHref(surah, ayah)} bookmark={open.bookmark} play={open.play} />
           {/* The way to several ayahs, also for those who do not know the long press, or cannot make it. */}
           <button
             type="button"

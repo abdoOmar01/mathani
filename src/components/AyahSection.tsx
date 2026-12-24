@@ -16,17 +16,42 @@ function folded(raw: string | null): string[] {
 }
 
 /** Opens a section (if folded) and scrolls to it: the ayah page's jump chips. */
-export function goToSection(id: string) {
+export function goToSection(id: string, glide = true) {
   const rest = folded(readPref(FOLDED_KEY));
   if (rest.includes(id)) writePref(FOLDED_KEY, JSON.stringify(rest.filter((x) => x !== id)));
   // After React has opened it.
   requestAnimationFrame(() => {
     const el = document.getElementById(`sec-${id}`);
     if (!el) return;
-    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const smooth = glide && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
     el.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
   });
+}
+
+/** How long the sections above the one a link led to may still be loading (ms). */
+const SETTLE_MS = 3000;
+const TOUCHED = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
+/**
+ * Opens the section a link names (/ayah/?s=2&a=255#tafsir). Those above it load their own data and push it
+ * down as they do, so it is kept in place until they have, or the reader does anything. Returns what lets go of it.
+ */
+export function landOnSection(id: string): () => void {
+  goToSection(id, false);
+  const el = document.getElementById(`sec-${id}`);
+  const page = el?.closest("article");
+  if (!el || !page) return () => {};
+  const observer = new ResizeObserver(() => el.scrollIntoView({ block: "start" }));
+  observer.observe(page);
+  const stop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    for (const type of TOUCHED) window.removeEventListener(type, stop);
+  };
+  const timer = setTimeout(stop, SETTLE_MS);
+  for (const type of TOUCHED) window.addEventListener(type, stop, { passive: true });
+  return stop;
 }
 
 /**

@@ -146,7 +146,8 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   breaks as it is shown has `error.tsx` / `global-error.tsx`, and a wrong address `not-found.tsx`.
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
 - **Bookmarks & notes** (`src/lib/saved.ts`): «حفظ» on every ayah and on each mushaf page (top bar), a note
-  per ayah on its page; listed on the home page and `/bookmarks`, with export/import of a JSON backup; removing one can be undone for a few seconds. Kept
+  per ayah on its page; listed on the home page and `/bookmarks`, and the
+  ayahs saved are marked in the reader (`SavedMarks`); with export/import of a JSON backup; removing one can be undone for a few seconds. Kept
   in localStorage, unless the reader turns on sync.
 - **Tajweed** (`TajweedSection`, `/tajweed`): each ayah page lists its tajweed rules (Hafs), one row per rule
   with its words and a short explanation; the four very common ones (hamzat al-wasl, lam shamsiyya, madd
@@ -191,12 +192,15 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   place last read, bookmarks and notes kept the same on the reader's devices, through one file in the app's hidden folder of their own Google
   Drive. Of two copies of an entry the later stands, and removals are kept as entries, so copies merge in any order.
   The function only signs in and renews access: it stores nothing, and what is saved never goes through it.
-- **Khatma** (`/khatma`, `src/lib/khatma.ts`, `Khatma.tsx`): reading the mushaf through, in so many days or so
-  many pages a day. The day's wird is on the home page; what is left is spread over the days left, so a
-  day missed does not double the next. Pages count only when the reader says so («أتممت ورد اليوم», on the last
+- **Khatma** (`/khatma`, `src/lib/khatma.ts`, `Khatma.tsx`): reading the mushaf through, in portions of it, in so
+  many days or in so many pages a day. The portions (`src/lib/khatma-portions.ts`, by each riwaya's pages) are the
+  Companions' seven days (3 surahs, 5, 7, 9, 11, 13, then from Qaf on), 3 juz a day for 10 days, 2 for 15, 1 for 30,
+  or a hizb for 60: each day keeps its own, so the end stays and one missed is read with the next. In so many
+  days, what is left is spread over the days left. The day's wird is on the home page. Pages count only when the reader says so («أتممت ورد اليوم», on the last
   page of the wird or on `/khatma`), not as they are turned. Kept on the device, and in the backup file.
-  A daily reminder can be added to the reader's own calendar (`src/lib/calendar.ts`: Google Calendar's page
-  filled in, or an `.ics` file); it names no pages, since they change when a day is missed.
+  A daily reminder can be added to the reader's own calendar, saying what each day's wird is
+  (`src/lib/calendar.ts`): an `.ics` file with an event for each day, or Google Calendar's page filled in, which
+  makes one event that repeats, with the days listed in its notes.
 - **Tajweed colours** (a reading setting, off by default): the rules' letters are coloured in both views
   of the reader, as in a printed tajweed mushaf (silent letters greyed). The places come down to the
   letter (`tajweed_marks.char_from/char_to`, `tajweedRuns` in `src/lib/quran-text.ts`).
@@ -205,7 +209,8 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   Enter on a focused word) opens a small popup by it with the meaning, and a link to the ayah's page
   (`GharibPopup`). `AyahText` marks the words (`<span class="gh" data-gh="2:2:1">`, several keys when a word
   is in two entries) and the page holds the meanings once (`GharibData`); the underline is CSS only
-  (`html[data-gharib]`), so the static pages serve both states.
+  (`html[data-gharib]`), so the static pages serve both states. The words of one entry have one line, which
+  goes on through the space between them (`.gh-gap`).
 - **Similar places in the text** (a reading setting, «تمييز المتشابهات», off by default): the words an ayah
   shares with another are underlined (dotted, below the غريب line) in both views of the reader, the riwaya
   reader (through the Hafs words each riwaya word falls on) and the ayah page. A tap lights the span, its

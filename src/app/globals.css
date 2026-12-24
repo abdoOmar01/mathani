@@ -1255,11 +1255,14 @@ input:focus-visible {
 }
 
 /* غريب words in the text (a reading setting, html[data-gharib]; see AyahText, GharibPopup):
-   underlined below the Arabic descenders, a tap opens the meaning. */
-:root[data-gharib] .gh {
+   underlined below the Arabic descenders, a tap opens the meaning. The words of one entry have one
+   line, through what is between them (.gh-gap). */
+:root[data-gharib] :is(.gh, .gh-gap) {
   text-decoration: underline 0.06em color-mix(in srgb, var(--accent) 70%, transparent);
   text-underline-offset: 0.5em;
   text-decoration-skip-ink: none;
+}
+:root[data-gharib] .gh {
   cursor: pointer;
   border-radius: 0.3rem;
   outline: none;
@@ -1325,6 +1328,12 @@ input:focus-visible {
 }
 .bookmark-btn[data-saved] svg {
   fill: currentColor;
+}
+/* The ayahs saved, in the reader (<SavedMarks>, which names them): a tint and a filled end sign; in the
+   ayahs view, the row with an edge. Under the marks of what is recited or selected, which come over it. */
+:root {
+  --saved: color-mix(in srgb, var(--gold) 15%, transparent);
+  --saved-sign: color-mix(in srgb, var(--gold) 32%, transparent);
 }
 /* In the reader's top bar on phones: the icon only, so the bar fits 320px screens. */
 @media (max-width: 479px) {
@@ -1452,6 +1461,7 @@ input:focus-visible {
 .picker-box {
   position: fixed;
   inset: auto;
+  height: auto; /* not a popover's own fit-content: see .picker-list */
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -1478,7 +1488,7 @@ input:focus-visible {
   border-color: var(--accent);
 }
 .picker-list {
-  flex: 1;
+  flex: 0 1 auto; /* with flex: 1, Safari takes its 0% of a fit-content box as no height: the list was a thin strip */
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;

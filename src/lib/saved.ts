@@ -2,6 +2,7 @@
 // updates together). Pure parsing helpers are exported for tests.
 import { KHATMA_KEY, parseKhatma, readKhatma, type Khatma } from "./khatma.ts";
 import { readPref, writePref } from "./prefs.ts"; // relative, so node --test can load this module
+import { ayahAnchor, tafsirHref } from "./quran-text.ts";
 
 export const BOOKMARKS_KEY = "bookmarks";
 export const NOTES_KEY = "ayah-notes";
@@ -124,11 +125,17 @@ export function mergeSaved(bookmarks: Bookmark[], notes: Record<string, Note>): 
   return [...out.values()].sort((a, b) => b.at - a.at);
 }
 
-/** The ayah's own page for an ayah key ("2:255" → /ayah/?s=2&a=255); none for a mushaf page. */
+/** The ayah's tafsir for an ayah key ("2:255" → /ayah/?s=2&a=255#tafsir); none for a mushaf page. */
 export const tafsirHrefOf = (key: string) => {
   const m = /^(\d+):(\d+)$/.exec(key);
-  return m ? `/ayah/?s=${m[1]}&a=${m[2]}` : undefined;
+  return m ? tafsirHref(Number(m[1]), Number(m[2])) : undefined;
 };
+
+/** Where a saved ayah is marked in the reader: its mushaf, and its place there (data-anchor); none for a page. */
+export function savedAnchor(key: string): { riwaya: string; anchor: string } | null {
+  const m = /^(?:([a-z]+):)?(\d+):(\d+)$/.exec(key);
+  return m && { riwaya: m[1] ?? "hafs", anchor: ayahAnchor(Number(m[2]), Number(m[3])) };
+}
 
 // ---------- backup file ----------
 

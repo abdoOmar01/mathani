@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { gharibKey, gharibWordKeys, parseGharibKey } from "./gharib.ts";
+import { gharibKey, gharibWordKeys, parseGharibKey, samePhrase } from "./gharib.ts";
 
 describe("gharibWordKeys", () => {
   test("marks every word of an entry, and a word in two entries with both keys", () => {
@@ -20,4 +20,10 @@ describe("gharibWordKeys", () => {
 test("parseGharibKey", () => {
   assert.deepEqual(parseGharibKey("2:255:3"), { surah: 2, ayah: 255 });
   assert.equal(parseGharibKey("2:255"), null);
+});
+
+test("samePhrase: words of one entry, not of two side by side", () => {
+  assert.ok(samePhrase("41:41:3", "41:41:1 41:41:3"));
+  assert.ok(!samePhrase("2:19:1", "2:19:2"));
+  assert.ok(!samePhrase("2:19:1", undefined) && !samePhrase("", ""));
 });

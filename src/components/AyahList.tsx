@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
 import { AyahText } from "@/components/AyahText";
 import type { Ayah, WaqfType } from "@/lib/db";
-import { arNum, ayahAnchor, ayahInfoHref, type TajweedRun } from "@/lib/quran-text";
+import { arNum, ayahAnchor, ayahInfoHref, tafsirHref, type TajweedRun } from "@/lib/quran-text";
 import { playKey } from "@/lib/reciters";
 
 interface Props {
@@ -46,7 +46,7 @@ export function AyahList({ ayahs, waqfTypes, surahNames, tajweed, gharib, mutash
             </p>
             <div className="ayah-links">
               <Link
-                href={ayahInfoHref(a.surah, a.ayah)}
+                href={tafsirHref(a.surah, a.ayah)}
                 className="ayah-tafsir-link"
               >
                 التفسير وعلوم الآية {arNum(a.surah)}:{arNum(a.ayah)}
