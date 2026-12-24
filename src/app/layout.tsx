@@ -12,6 +12,7 @@ import { NavDrawer } from "@/components/NavDrawer";
 import { SelectionBar } from "@/components/SelectionBar";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
+import { SyncRunner } from "@/components/SyncRunner";
 import { fitBootScript } from "@/lib/mushaf-fit";
 import { settingsBootScript } from "@/lib/prefs";
 import { SITE_URL } from "@/lib/site-url";
@@ -156,6 +157,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <a href="https://quran.foundation" className="underline">Quran Foundation</a>
           {" "}· <Link href="/about" className="underline">المصادر والتراخيص</Link>
           {" "}· <Link href="/offline" className="underline">القراءة دون اتصال</Link>
+          {" "}· <Link href="/privacy" className="underline">الخصوصية</Link>
         </footer>
         <Icons />
         <WaqfDefinitions />
@@ -165,6 +167,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SelectionBar />
         <GharibPopup />
         <ServiceWorkerRegister />
+        <SyncRunner />
       </body>
     </html>
   );

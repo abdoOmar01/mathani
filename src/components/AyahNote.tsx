@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useSyncStatus } from "@/components/useSyncStatus";
 import { readPref, subscribePrefs } from "@/lib/prefs";
 import { NOTES_KEY, parseNotes, setNote } from "@/lib/saved";
 
@@ -15,9 +16,14 @@ export function AyahNote({ noteKey, href, label }: { noteKey: string; href: stri
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const field = useRef<HTMLTextAreaElement>(null);
+  /** What was last saved from the field: left as it is since, it does not go over a note that has come from another device. */
+  const sent = useRef<string | null>(null);
+  const synced = !!useSyncStatus();
 
   const save = (text: string) => {
     clearTimeout(timer.current);
+    if (text === sent.current) return;
+    sent.current = text;
     if (text !== stored) setNote(noteKey, { href, label }, text);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -39,7 +45,7 @@ export function AyahNote({ noteKey, href, label }: { noteKey: string; href: stri
   }
   return (
     <label className="block">
-      <span className="mb-1 block text-xs text-muted">ملاحظتي (تُحفظ على هذا الجهاز)</span>
+      <span className="mb-1 block text-xs text-muted">ملاحظتي ({synced ? "تُزامَن بين أجهزتك" : "تُحفظ على هذا الجهاز"})</span>
       <textarea
         ref={field}
         value={text}
@@ -51,7 +57,8 @@ export function AyahNote({ noteKey, href, label }: { noteKey: string; href: stri
           timer.current = setTimeout(() => save(v), 600);
         }}
         onBlur={() => {
-          save(text);
+          if (draft !== null) save(draft);
+          sent.current = null;
           setDraft(null);
           if (!text.trim()) setOpen(false);
         }}

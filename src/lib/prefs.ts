@@ -4,7 +4,7 @@ import { isReciter, type ReciterId } from "./reciters.ts";
 
 export const SETTINGS_KEY = "reader-settings";
 export const LAST_READ_KEY = "last-read";
-const CHANGE_EVENT = "reader-prefs-change";
+export const CHANGE_EVENT = "reader-prefs-change";
 
 export type Theme = "system" | "light" | "dark" | "sepia";
 const FORCED_THEMES = ["light", "dark", "sepia"] as const;
@@ -86,6 +86,23 @@ export const SCALE_MAX = 1.6;
 export interface LastRead {
   href: string;
   label: string;
+  /** When it was come to (ms); 0 if saved before this was kept. */
+  at: number;
+}
+
+export function parseLastRead(raw: string | null): LastRead | null {
+  try {
+    const r = JSON.parse(raw ?? "null") as Partial<LastRead> | null;
+    if (!r || typeof r.href !== "string" || !r.href.startsWith("/") || typeof r.label !== "string") return null;
+    return { href: r.href, label: r.label, at: typeof r.at === "number" ? r.at : 0 };
+  } catch {
+    return null;
+  }
+}
+
+/** The same place opened again keeps its time: a page left open here is not later than what was since read on another device. */
+export function saveLastRead(href: string, label: string) {
+  if (parseLastRead(readPref(LAST_READ_KEY))?.href !== href) writePref(LAST_READ_KEY, JSON.stringify({ href, label, at: Date.now() }));
 }
 
 export function subscribePrefs(onChange: () => void) {
