@@ -6,6 +6,7 @@ import { Fragment, Suspense, use, useEffect, useLayoutEffect, useRef, useState, 
 import { QuranWord } from "@/components/AyahText";
 import { parseGharibKey, type GharibPopupData } from "@/lib/gharib";
 import { MarkedWords } from "@/components/MarkedWords";
+import { entryStrip } from "@/lib/ayah-dom";
 import { load, mutashabihFile, type DataMeta, type MutashabihData } from "@/lib/ayah-data";
 import { parseMutashabihKey, placesCount } from "@/lib/mutashabih";
 import { markPopupClosed, placePopover } from "@/lib/popover";
@@ -16,20 +17,30 @@ import { arNum, ayahInfoHref } from "@/lib/quran-text";
 const GH = "[data-gh]";
 const MT = "[data-mt]";
 
-/** The words of the open entries, shown as open (data-gh-open, data-mt-open; data-mt-diff: a word that differs). */
-let lit: HTMLElement[] = [];
-function light(words: HTMLElement[], mts: string[] = []) {
-  for (const w of lit) {
-    delete w.dataset.ghOpen;
+/** The part of the page a word is in, in the view the reader sees (both views are in the page). */
+const scopeOf = (word: HTMLElement): ParentNode => word.closest(".view-page, .view-ayahs, .q-hero") ?? document;
+
+/** Marks the words of غريب entries, each entry as one strip (entryStrip), and unmarks those marked before. */
+const strips: Record<"ghOpen" | "ghHover", HTMLElement[]> = { ghOpen: [], ghHover: [] };
+function markEntries(as: keyof typeof strips, keys: string[] = [], scope: ParentNode = document) {
+  for (const el of strips[as]) delete el.dataset[as];
+  strips[as] = [];
+  if (!keys.length) return;
+  const words = [...scope.querySelectorAll<HTMLElement>(GH)].filter((w) => keysOf(w, "gh").some((k) => keys.includes(k)));
+  const strip = entryStrip(scope, GH, new Set(words));
+  for (const [el, place] of strip) el.dataset[as] = place;
+  strips[as] = [...strip.keys()];
+}
+
+/** Marks the words of the similar spans opened (data-mt-open; data-mt-diff: a word that differs). */
+let spans: HTMLElement[] = [];
+function markSpans(mts: string[] = [], scope: ParentNode = document) {
+  for (const w of spans) {
     delete w.dataset.mtOpen;
     delete w.dataset.mtDiff;
   }
-  lit = words;
-  for (const w of lit) {
-    if (w.matches(GH)) {
-      w.dataset.ghOpen = "";
-      continue;
-    }
+  spans = mts.length ? [...scope.querySelectorAll<HTMLElement>(MT)].filter((w) => spanKeys(w).some((k) => mts.includes(k))) : [];
+  for (const w of spans) {
     w.dataset.mtOpen = "";
     if (keysOf(w, "mt").some((k) => k.endsWith("*") && mts.includes(k.slice(0, -1)))) w.dataset.mtDiff = "";
   }
@@ -172,12 +183,10 @@ export function GharibPopup() {
       const keys = keysOf(g, "gh").filter((k) => entry(k));
       const mts = spanKeys(m);
       if (!keys.length && !mts.length) return false;
-      // Every word of the tapped entries, in the view the reader sees (both views are in the page).
-      const scope = (g ?? m)!.closest(".view-page, .view-ayahs, .q-hero") ?? document;
-      light([
-        ...[...scope.querySelectorAll<HTMLElement>(GH)].filter((w) => keysOf(w, "gh").some((k) => keys.includes(k))),
-        ...[...scope.querySelectorAll<HTMLElement>(MT)].filter((w) => spanKeys(w).some((k) => mts.includes(k))),
-      ], mts);
+      // Every word of the tapped entries.
+      const scope = scopeOf((g ?? m)!);
+      markEntries("ghOpen", keys, scope);
+      markSpans(mts, scope);
       setOpen({ keys, mt: mts, word: (m ?? g)!, keyboard });
       return true;
     };
@@ -191,6 +200,16 @@ export function GharibPopup() {
       const target = e.target as Element;
       if (target.closest?.(WORD) && (e.key === "Enter" || e.key === " ") && show(target, true)) e.preventDefault();
     };
+    // A mouse over a word marks its whole entry; over what is between two of its words, it stays marked.
+    const onOver = (e: PointerEvent) => {
+      if (!gh || e.pointerType === "touch") return;
+      const target = e.target as Element;
+      if (target.closest?.("[data-gh-hover='gap']")) return;
+      const word = target.closest?.<HTMLElement>(GH);
+      if (word) markEntries("ghHover", keysOf(word, "gh"), scopeOf(word));
+      else markEntries("ghHover");
+    };
+    const onLeave = () => markEntries("ghHover");
     // Words are focusable only while a setting is on, including words rendered later (the ayah
     // page loads its ayah after the first paint): one stop per word, the outer mark.
     const mark = () => {
@@ -207,10 +226,15 @@ export function GharibPopup() {
     observer.observe(document.body, { childList: true, subtree: true });
     document.addEventListener("click", onClick, true);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerover", onOver);
+    document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
       observer.disconnect();
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerover", onOver);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+      onLeave();
       for (const w of document.querySelectorAll<HTMLElement>(`${GH}, ${MT}`)) {
         w.removeAttribute("tabindex");
         w.removeAttribute("role");
@@ -254,7 +278,8 @@ export function GharibPopup() {
         if (e.newState !== "closed") return;
         // Back to the word, for the keyboard (a popover shown from script does not do it).
         if (box.current?.contains(document.activeElement)) open.word.focus();
-        light([]);
+        markEntries("ghOpen");
+        markSpans();
         setOpen(null);
       }}
       onClick={(e) => {

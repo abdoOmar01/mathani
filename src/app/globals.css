@@ -303,12 +303,29 @@ input:focus-visible {
    the sign. In those fonts it is set a little larger, to match their text, without making the
    line taller. */
 .ayah-end {
+  position: relative;
+  isolation: isolate;
   color: var(--gold);
   white-space: nowrap;
   font-family: var(--font-hafs), var(--quran-font), serif;
 }
 .ayah-end::before {
   content: attr(data-n);
+}
+/* The ribbon behind the number of an ayah the reader saved: there only where <SavedMarks> sets
+   --saved-ribbon. Out of the flow, so the line's width and height stay as they are. */
+.ayah-end::after {
+  content: var(--saved-ribbon, none);
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 0.96em;
+  height: 1.55em;
+  transform: translate(-50%, -39%); /* the sign in its upper part, the tail below */
+  background: color-mix(in srgb, var(--gold) 32%, transparent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+  pointer-events: none;
 }
 :root[data-qfont] .ayah-end {
   font-size: 1.2em;
@@ -1244,9 +1261,15 @@ input:focus-visible {
 [data-gharib-on],
 [data-qiraat-on],
 [data-mutashabih-on] {
-  color: color-mix(in srgb, var(--tj) 75%, var(--foreground));
   background: color-mix(in srgb, var(--tj) 16%, transparent);
   border-radius: 0.3rem;
+}
+/* A pause mark between two words of an entry keeps its own colour. */
+[data-tj-on],
+[data-gharib-on]:not([data-gharib-on="gap"]),
+[data-qiraat-on],
+[data-mutashabih-on] {
+  color: color-mix(in srgb, var(--tj) 75%, var(--foreground));
 }
 
 /* Tajweed colours in the reader's text (a reading setting, html[data-tjcolor]; see AyahText). */
@@ -1267,9 +1290,26 @@ input:focus-visible {
   border-radius: 0.3rem;
   outline: none;
 }
-:root[data-gharib] .gh:hover,
-:root[data-gharib] .gh[data-gh-open] {
+/* The entry pointed at or open: one strip through its words and what is between them. */
+:root[data-gharib] :is([data-gh-hover], [data-gh-open]) {
   background: var(--accent-soft);
+}
+/* Round only at the strip's two ends (entryStrip gives each element its place); so too on the ayah
+   page, where a row of «غريب الكلمات» marks it. */
+:root[data-gharib] :is([data-gh-hover="first"], [data-gh-open="first"]),
+[data-gharib-on="first"] {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+:root[data-gharib] :is([data-gh-hover="last"], [data-gh-open="last"]),
+[data-gharib-on="last"] {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+:root[data-gharib] :is([data-gh-hover="mid"], [data-gh-open="mid"], [data-gh-hover="gap"], [data-gh-open="gap"]),
+[data-gharib-on="mid"],
+[data-gharib-on="gap"] {
+  border-radius: 0;
 }
 :root[data-gharib] .gh:focus-visible {
   outline: 2px solid var(--accent);
@@ -1328,12 +1368,6 @@ input:focus-visible {
 }
 .bookmark-btn[data-saved] svg {
   fill: currentColor;
-}
-/* The ayahs saved, in the reader (<SavedMarks>, which names them): a tint and a filled end sign; in the
-   ayahs view, the row with an edge. Under the marks of what is recited or selected, which come over it. */
-:root {
-  --saved: color-mix(in srgb, var(--gold) 15%, transparent);
-  --saved-sign: color-mix(in srgb, var(--gold) 32%, transparent);
 }
 /* In the reader's top bar on phones: the icon only, so the bar fits 320px screens. */
 @media (max-width: 479px) {
