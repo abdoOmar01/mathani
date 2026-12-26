@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { entryStrip } from "@/lib/ayah-dom";
 
 /**
  * Colours the words of a tajweed rule in the ayah while its row (data-tj, data-tj-at) is hovered
@@ -9,7 +10,8 @@ import { useEffect } from "react";
  * CSS ([data-tj-on="<rule>"] in globals.css).
  * Also used by the غريب section (rows data-tj="gharib"): each section has its own box
  * (data-tj-for="<target>" data-tj-box="<box>") and marks words with its own attribute
- * (data-tj-on for tajweed, data-<box>-on otherwise), so neither clears the other's word.
+ * (data-tj-on for tajweed, data-<box>-on otherwise), so neither clears the other's word. The words of
+ * a غريب entry are marked as one strip, with what is between them (entryStrip).
  */
 export function TajweedHighlight({ target, box: boxName = "tajweed" }: { target: string; box?: string }) {
   useEffect(() => {
@@ -39,6 +41,10 @@ export function TajweedHighlight({ target, box: boxName = "tajweed" }: { target:
           }
         }
       }
+      if (boxName !== "gharib") return;
+      const strip = entryStrip(ayah, "[data-w]", new Set(lit));
+      for (const [el, place] of strip) el.dataset[attr] = place;
+      lit = [...strip.keys()];
     };
     const rowAt = (n: EventTarget | null) => (n instanceof Element ? n.closest<HTMLElement>("[data-tj]") : null);
     const rowOf = (e: Event) => rowAt(e.target);

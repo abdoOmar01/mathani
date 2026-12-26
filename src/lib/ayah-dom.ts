@@ -58,6 +58,37 @@ const rangeOf = (first: Word, last = first) => {
 export const ayahWords = (parts: Element[]): Range[] =>
   parts.flatMap((el) => tokensOf(el).filter((w) => !isMark(w.text)).map((w) => rangeOf(w)));
 
+/** Where an element is in the strip that marks an entry: a word alone is "". */
+export type StripPlace = "" | "first" | "mid" | "last" | "gap";
+
+/**
+ * The words of غريب entries and what is between them on the same line (.gh-gap: the space, a pause
+ * mark), each with its place in the strip they make, to be marked as one. `word` selects the elements
+ * that hold a word in `scope`, and `lit` are those to mark. Whatever else wraps the words does not
+ * matter: they are taken in the order of the page.
+ */
+export function entryStrip(scope: ParentNode, word: string, lit: Set<HTMLElement>): Map<HTMLElement, StripPlace> {
+  const strip = new Map<HTMLElement, StripPlace>();
+  let before: HTMLElement | null = null; // the last word, if it is lit
+  let gaps: HTMLElement[] = []; // since that word
+  for (const el of scope.querySelectorAll<HTMLElement>(`${word}, .gh-gap`)) {
+    if (el.matches(".gh-gap")) {
+      gaps.push(el);
+      continue;
+    }
+    const on = lit.has(el);
+    if (on) strip.set(el, "");
+    if (on && before && gaps.length) {
+      strip.set(before, strip.get(before) === "last" ? "mid" : "first");
+      for (const gap of gaps) strip.set(gap, "gap");
+      strip.set(el, "last");
+    }
+    before = on ? el : null;
+    gaps = [];
+  }
+  return strip;
+}
+
 // ---------- copying ----------
 
 /**

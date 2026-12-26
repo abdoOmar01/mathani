@@ -147,7 +147,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
 - **Continue reading**: the last ayah/page you read is remembered and offered on the home page.
 - **Bookmarks & notes** (`src/lib/saved.ts`): «حفظ» on every ayah and on each mushaf page (top bar), a note
   per ayah on its page; listed on the home page and `/bookmarks`, and the
-  ayahs saved are marked in the reader (`SavedMarks`); with export/import of a JSON backup; removing one can be undone for a few seconds. Kept
+  ayahs saved have a ribbon behind their number in the reader (`SavedMarks`); with export/import of a JSON backup; removing one can be undone for a few seconds. Kept
   in localStorage, unless the reader turns on sync.
 - **Tajweed** (`TajweedSection`, `/tajweed`): each ayah page lists its tajweed rules (Hafs), one row per rule
   with its words and a short explanation; the four very common ones (hamzat al-wasl, lam shamsiyya, madd
@@ -210,7 +210,8 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   (`GharibPopup`). `AyahText` marks the words (`<span class="gh" data-gh="2:2:1">`, several keys when a word
   is in two entries) and the page holds the meanings once (`GharibData`); the underline is CSS only
   (`html[data-gharib]`), so the static pages serve both states. The words of one entry have one line, which
-  goes on through the space between them (`.gh-gap`).
+  goes on through the space between them (`.gh-gap`), and are marked as one strip when pointed at or open
+  (`entryStrip` in `src/lib/ayah-dom.ts`).
 - **Similar places in the text** (a reading setting, «تمييز المتشابهات», off by default): the words an ayah
   shares with another are underlined (dotted, below the غريب line) in both views of the reader, the riwaya
   reader (through the Hafs words each riwaya word falls on) and the ayah page. A tap lights the span, its
