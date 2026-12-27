@@ -15,6 +15,10 @@ export const THEME_COLORS: Record<(typeof FORCED_THEMES)[number], string> = {
   sepia: "#f3ead6",
 };
 const THEME_META_ID = "theme-color-override";
+// The override also carries a `property`, which browsers ignore. React looks for its own meta tags in
+// <head> by content, name and property (not by id or media): without it, it took the override for
+// layout.tsx's tag of the same colour, and removed it at the next page, leaving the system's colour.
+const THEME_META_NAME = "theme-color";
 /** Fonts for the Quran text (loaded in layout.tsx, selected in globals.css by html[data-qfont]). */
 export const QURAN_FONTS = [
   { id: "hafs", label: "مصحف المدينة" },
@@ -182,7 +186,8 @@ export function applySettings(s: Settings) {
     if (!meta) {
       meta = document.createElement("meta");
       meta.id = THEME_META_ID;
-      meta.name = "theme-color";
+      meta.name = THEME_META_NAME;
+      meta.setAttribute("property", THEME_META_NAME);
       document.head.prepend(meta);
     }
     meta.content = THEME_COLORS[s.theme];
@@ -193,7 +198,7 @@ export const settingsBootScript = `try{var s=JSON.parse(localStorage.getItem(${J
   SETTINGS_KEY,
 )})||"{}"),r=document.documentElement,c=${JSON.stringify(THEME_COLORS)}[s.theme];if(c){r.dataset.theme=s.theme;var m=document.createElement("meta");m.id=${JSON.stringify(
   THEME_META_ID,
-)};m.name="theme-color";m.content=c;document.head.prepend(m)}if(typeof s.scale==="number")r.style.setProperty("--quran-scale",String(Math.min(${SCALE_MAX},Math.max(${SCALE_MIN},s.scale))));if(${JSON.stringify(
+)};m.name=${JSON.stringify(THEME_META_NAME)};m.setAttribute("property",m.name);m.content=c;document.head.prepend(m)}if(typeof s.scale==="number")r.style.setProperty("--quran-scale",String(Math.min(${SCALE_MAX},Math.max(${SCALE_MIN},s.scale))));if(${JSON.stringify(
   QURAN_FONTS.slice(1).map((f) => f.id),
 )}.indexOf(s.font)>=0)r.dataset.qfont=s.font;if(s.view==="ayahs")r.dataset.view="ayahs";if(s.tajweed===true)r.dataset.tjcolor="";if(s.gharib===true)r.dataset.gharib="";if(s.mutashabih===true)r.dataset.mutashabih="";if(s.usul===false)r.dataset.nousul="";if(${JSON.stringify(
   RIWAYAT.slice(1).map((x) => x.id),
