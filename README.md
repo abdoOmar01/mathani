@@ -1,8 +1,38 @@
+<p align="center">
+  <a href="https://quran-pearl-sigma.vercel.app"><img src="docs/images/banner.webp" alt="Mathani: the Quran in its mushaf pages, with the sciences of every ayah a tap away. Three phones show a mushaf page in the sepia, light and dark themes." width="100%"></a>
+</p>
+
 # مثاني (Mathani)
+
+[![CI](https://github.com/abdoOmar01/mathani/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/abdoOmar01/mathani/actions/workflows/ci.yml)
+[![Code license: MIT](https://img.shields.io/badge/code-MIT-0f6b4f)](LICENSE)
+[![Node 24.2+](https://img.shields.io/badge/node-24.2%2B-0f6b4f)](#quick-start)
+
+**[Open the app](https://quran-pearl-sigma.vercel.app)** · [Screenshots](#screenshots) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Sources](#sources)
 
 The name is from Quran 39:23 («كتابًا متشابهًا مثاني»).
 
 A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), its asbab al-nuzul (أسباب النزول), the claims that it was abrogated with Ibn al-Jawzi's position on each (الناسخ والمنسوخ), the ten mutawatir qira'at word by word (القراءات), the ayahs that share its wording and what differs between them (المتشابه اللفظي), the mushaf in three other riwayat (Warsh, Qalun and al-Duri, each in its own printed layout), tajweed rules, waqf (pause) marks, metadata, and its recitation by four reciters. More sciences (i'rab) are planned on the same per-ayah, source-attributed data model.
+
+## Screenshots
+
+### The mushaf, as you like to read it
+
+![Four phones, each showing a full mushaf page: the light theme; sepia, with a tapped word's meaning open; dark, with tajweed colours; and the riwaya of Warsh in its own printed layout.](docs/images/reading-modes.webp)
+
+### The sciences of each ayah
+
+![Four sections of the ayah page: the ten qira'at of a word, an ayah with similar wording and the word that differs, the meaning of an unusual word, and the pause marks explained.](docs/images/ayah-sciences.webp)
+
+### Around the app
+
+| Surahs and juz | An ayah's page |
+| :---: | :---: |
+| ![The home page: a filter over a grid of surahs, each with its number, ayah count and Meccan or Medinan.](docs/images/home.webp) | ![The page of ayah 2:37, with buttons to listen, copy, share and save, and links to each of its sciences.](docs/images/ayah.webp) |
+| **Search** | **Khatma** |
+| ![Search results for «الرحمن», with a link to the surah of that name and the matching ayahs below.](docs/images/search.webp) | ![The khatma planner: a choice of daily portions, from 7 to 60 days.](docs/images/khatma.webp) |
+
+The tafsir is left out of these pictures: its text is not kept in git ([why](#quran-foundation-terms-what-this-project-does-to-comply)).
 
 ## Quick start
 
