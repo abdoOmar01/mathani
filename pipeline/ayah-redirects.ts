@@ -1,7 +1,8 @@
 // After `next build`: completes the static export in out/.
 // 1. The old ayah URLs (/surah/2/255/) from shared links, bookmarks and search engines lead to the
 //    ayah page (/ayah/?s=2&a=255). Each is a tiny HTML file (a redirect, not a Next.js page:
-//    6236 prerendered pages were most of the export's size).
+//    6236 prerendered pages were most of the export's size). Vercel does not serve files added after the
+//    build: there vercel.json has the redirect.
 // 2. /data/manifest.json gets the files of the 604 mushaf pages, for the offline download: each page's
 //    HTML, to open it, and the payloads Next.js preloads, to turn to it; and the size of all it names.
 // 3. Of the two copies Next.js writes of each mushaf page's whole payload, the one nothing asks for goes.

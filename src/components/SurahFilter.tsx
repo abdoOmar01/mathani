@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { surahMatcher } from "@/lib/search";
 
 type Tab = "surahs" | "juz";
+const tabOf = (hash: string): Tab | null => (hash === "#surahs" ? "surahs" : hash === "#juz" ? "juz" : null);
 
 /**
  * The home page's lists: surahs and juz in two tabs, with a filter for the surahs. The lists are
  * rendered on the server and passed in; the filter only hides the rows that don't match
- * (`<li data-id data-name data-translit>`), so the page stays static. A link to /#juz (the header's
- * «الأجزاء») opens the juz tab.
+ * (`<li data-id data-name data-translit>`), so the page stays static. A link to /#surahs or /#juz
+ * (the header's «السور» and «الأجزاء») opens its tab.
  */
 export function SurahFilter({ surahs, juz }: { surahs: ReactNode; juz: ReactNode }) {
   const [tab, setTab] = useState<Tab>("surahs");
@@ -18,14 +19,21 @@ export function SurahFilter({ surahs, juz }: { surahs: ReactNode; juz: ReactNode
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const fromHash = () => {
-      if (location.hash === "#juz") setTab("juz");
+    const open = (hash: string) => {
+      const to = tabOf(hash);
+      if (to) setTab(to);
     };
+    const fromHash = () => open(location.hash);
     fromHash();
     // Next's <Link> changes the hash with pushState (no hashchange): watch the clicks too.
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element).closest?.<HTMLAnchorElement>("a[href]");
-      if (a && new URL(a.href).hash === "#juz" && new URL(a.href).pathname === location.pathname) setTab("juz");
+      if (!a) return;
+      const { pathname, hash } = new URL(a.href);
+      if (pathname !== location.pathname || !tabOf(hash)) return;
+      open(hash);
+      // Already at this address: <Link> does not scroll to it again.
+      if (hash === location.hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView());
     };
     window.addEventListener("hashchange", fromHash);
     document.addEventListener("click", onClick, true);

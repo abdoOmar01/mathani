@@ -65,8 +65,9 @@ export default function Home() {
       </div>
       <SavedList limit={5} />
       <InstallPrompt />
-      {/* id="juz": the header's «الأجزاء» (/#juz) lands here, and SurahFilter opens the juz tab. */}
+      {/* The header's «السور» (/#surahs) and «الأجزاء» (/#juz) both land here, and SurahFilter opens the tab. */}
       <section id="juz" className="scroll-mt-16">
+        <div id="surahs" className="scroll-mt-16" />
         <h1 className="text-2xl font-bold mb-1">القرآن الكريم</h1>
         <p className="text-muted text-sm mb-5">
           اختر سورة أو جزءًا لقراءته بالرسم العثماني صفحةً صفحة، أو آيةً آية مع تفسير كل آية وعلومها. أو{" "}

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    { "source": "/surah/:surah(\\d{1,3})/:ayah(\\d{1,3}){/}?", "destination": "/ayah/?s=:surah&a=:ayah", "permanent": true }
+  ]
+}

@@ -532,6 +532,9 @@ Quran Foundation API.
 4. In GitHub, **Settings → Secrets and variables → Actions:** add the secret `DEPLOY_HOOK_URL` with that URL.
    `refresh-content.yml` then redeploys every 3 days (run it once from the Actions tab to check).
 
+The old ayah links (`/surah/2/255/`) are redirected by `vercel.json`: Vercel does not serve the files that the
+postbuild step adds, which do it on other hosts.
+
 Vercel's free Hobby plan is for non-commercial use.
 
 #### Google sync (optional)
