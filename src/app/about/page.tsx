@@ -20,6 +20,7 @@ const KIND_LABEL: Record<string, string> = {
   naskh: "الناسخ والمنسوخ",
   qiraat: "القراءات",
   mutashabih: "المتشابه اللفظي",
+  waqf: "الوقف والابتداء",
   riwaya: "نص الروايات",
   recitation: "التلاوات",
 };

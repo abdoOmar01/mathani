@@ -12,7 +12,7 @@
 
 The name is from Quran 39:23 («كتابًا متشابهًا مثاني»).
 
-A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), its asbab al-nuzul (أسباب النزول), the claims that it was abrogated with Ibn al-Jawzi's position on each (الناسخ والمنسوخ), the ten mutawatir qira'at word by word (القراءات), the ayahs that share its wording and what differs between them (المتشابه اللفظي), the mushaf in three other riwayat (Warsh, Qalun and al-Duri, each in its own printed layout), tajweed rules, waqf (pause) marks, metadata, and its recitation by four reciters. More sciences (i'rab) are planned on the same per-ayah, source-attributed data model.
+A Quran web app (installable PWA) that shows the Uthmani text, and for each ayah its tafsir, the meanings of its unusual words (غريب القرآن), its asbab al-nuzul (أسباب النزول), the claims that it was abrogated with Ibn al-Jawzi's position on each (الناسخ والمنسوخ), the ten mutawatir qira'at word by word (القراءات), the ayahs that share its wording and what differs between them (المتشابه اللفظي), where one may stop in it and why (الوقف والابتداء), the mushaf in three other riwayat (Warsh, Qalun and al-Duri, each in its own printed layout), tajweed rules, waqf (pause) marks, metadata, and its recitation by four reciters. More sciences (i'rab) are planned on the same per-ayah, source-attributed data model.
 
 ## Screenshots
 
@@ -70,7 +70,8 @@ pipeline/riwayat.ts   → data/raw/riwayat/    seven other riwayat (KFGQPC via Q
 pipeline/recitations.ts                      when each ayah starts in the recordings (mp3quran.net, Quran.com), fetched once; the JSON is committed
 pipeline/recitation-sound.ts, -words.ts     when each word is recited, for three recordings (Quran.com), fetched once; the JSON is committed
 pipeline/build-db.ts  → data/quran.db        normalizes everything into SQLite; refuses a sync older than 7 days
-pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks, 15-line pages…
+pipeline/manar.ts     → pipeline/sources/    الوقف والابتداء from «منار الهدى» on Shamela, the same way
+pipeline/checks.ts                           114 surahs, 6236 ayahs, tafsir coverage, waqf marks and stops, 15-line pages…
 src/app/**                                   Next.js pages and /data/*.json files read the DB at build time (no runtime backend)
 pipeline/ayah-redirects.ts                   postbuild: tiny redirects from the old /surah/S/A pages to /ayah/?s=S&a=A;
                                              sizes in the offline manifest; drops the copy Next.js makes of each mushaf page's payload
@@ -86,6 +87,8 @@ data files, so each tafsir is stored once, not once per ayah page.
 - `/data/nuzul/<surah>.json`: the surah's أسباب النزول and الناسخ والمنسوخ entries (only for the 79 surahs
   that have any); an ayah in `/data/surah/N.json` carries `nuzul: [asbab, naskh]` counts, so the page loads
   the file only for an ayah that has entries.
+- `/data/waqf/<surah>.json`: the surah's الوقف والابتداء paragraphs, each with its stops (ayah, words, grades);
+  an ayah in `/data/surah/N.json` carries `stops`, how many it has.
 - `/data/qiraat/<surah>.json`: the surah's qira'at items (each on its ayah and words) and the quarter lists
   (الممال, المدغم); an ayah in `/data/surah/N.json` carries `qiraat: [farsh, other]` counts.
 - `/data/mutashabihat/<surah>.json`: the surah's similar places (each pair seen from its ayah here, with the
@@ -155,8 +158,9 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   `/nav-index.json` (~6 KB, fetched on first use), not repeated in every exported page.
 - **Opening pages** (`OpeningFrame`): pages 1–2 are framed as in print (star-lattice border, corner
   medallions, a central panel with onion-dome ends), with their lines larger than on other pages.
-- **Phones**: every page fits 320px screens without sideways scrolling; pause-mark explanations open on
-  tap in a box kept on screen (`WaqfTooltip`). The page view is immersive (`ReaderChrome`, mounted by
+- **Phones**: every page fits 320px screens without sideways scrolling; a tap on a pause mark (or
+  Enter on it) opens a small box with its rule, al-Ashmuni's grade there and a link to his reason
+  (`WaqfPopup`; a mouse over it shows the rule alone, `WaqfTooltip`). The page view is immersive (`ReaderChrome`, mounted by
   `src/app/page/layout.tsx` so it survives page turns): in portrait the whole mushaf page fills the screen
   with its lines spread over the height, and the bars (site header, page info, page buttons) are overlays
   shown or hidden by a tap on the page; the very first reader page opens with them shown and a tip.
@@ -257,6 +261,9 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   the ayah, as the tajweed rows do. «أسباب النزول» gives the narrations of «الصحيح المسند» on the ayah, and
   «الناسخ والمنسوخ» each claim that it was abrogated: Ibn al-Jawzi's position as a badge, the ayahs cited as
   abrogating it (links), and his discussion folded; both cite the book's page (a link to it on Shamela).
+  «الوقف والابتداء» lists, in the ayah's order, each place al-Ashmuni rules on in «منار الهدى»: his grade, the
+  mushaf's mark there if it has one, and his reason; the marks he says nothing of keep their rule. His grades
+  and the mushaf committee's marks are separate judgements, and the section says so.
   In the reader's ayah view, an ayah with entries gets «سبب النزول» / «الناسخ والمنسوخ» links that open
   those sections (`/ayah/?s=2&a=79#asbab`).
 - **Qira'at** (`QiraatSection`, `/qiraat`): «القراءات» on the ayah page lists, from «البدور الزاهرة», the
@@ -304,6 +311,7 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
 | `mushaf_lines` | the 15 lines of every page: surah name, basmala, or a run of words `(ayah, word)…(ayah, word)` |
 | `tafsir_entries` | `(source, surah, ayah_from, ayah_to, html)` — passages can span several ayahs |
 | `waqf_types`, `waqf_marks` | the 7 Madinah-mushaf pause marks and where each occurs (word index) |
+| `waqf_notes`, `waqf_stops` | الوقف والابتداء: a paragraph of the book `(source, surah, text, page, source_page)`, and each place it rules on `(note, ayah, word_from, word_to, grades, conditional)` — one stops after `word_to`; `grades` is a JSON array, his first one first, empty where he discusses the place without a grade; `conditional`: it depends on a reading, a parsing or someone's view |
 | `tajweed_rules`, `tajweed_marks` | 18 rules (the source's obligatory madd split into muttasil and munfasil) and where each applies (`word_from..word_to`, and its letters: `char_from` in the first word to `char_to` in the last), per `riwaya` (only `hafs` so far) |
 | `gharib_entries` | غريب القرآن: `(source, ayah, seq, headword, meaning, word_from, word_to)` — each explained word, in the book's order, and where it is among the ayah's words (NULL if not found) |
 | `asbab_nuzul` | أسباب النزول: `(source, surah, ayah_from, ayah_to, seq, quote, text, footnotes, page, source_page)` — the book's paragraphs and footnotes as JSON, the printed page and the source's page id |
@@ -478,6 +486,19 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   ayah, where they are missing, or do not agree with where the ayah itself starts and ends: 48 of al-Husary's
   (32 of them in al-Anbiya), 79 of al-Minshawi's (36 in al-Ra'd) and 127 of Abdul Basit's (surahs 30–37).
 - **Waqf:** the pause marks embedded in Tanzil's Uthmani text (U+06D6–U+06DC).
+- **الوقف والابتداء:** «منار الهدى في بيان الوقف والابتدا» by أحمد بن عبد الكريم الأشموني (ت نحو ١١٠٠هـ), ed.
+  عبد الرحيم الطرهوني (دار الحديث، القاهرة، 2008), [Shamela 6496](https://shamela.ws/book/6496).
+  `npm run data:manar` (parser: `pipeline/waqf.ts`) reads its 828 pages once (cached in `data/raw/`) into
+  `pipeline/sources/manar.json`, committed: 10,083 paragraphs on 12,006 places, in all 114 surahs, 91% of the
+  mushaf's pause marks among them. A paragraph opens with a quote and its ayah number, and must be found on the
+  ayah's words or the script stops. Grades are only his own words just after the quote («تام», «كاف», «حسن»,
+  «جائز», «ليس بوقف»…); where they depend on a reading or a parsing («تام إن جعل… وليس بوقف إن…») all are kept and
+  marked, and 120 places he discusses without a grade of his own (or with another scholar's) have none.
+  A word added by «ومثله» is looked for only up to the next place; 54 not found there stay in the text. Slips of
+  the copy (a dropped zero in an ayah number, a wrong or empty quote) are put right by rule or in
+  `pipeline/waqf-by-hand.ts`, the quotes against another print of the book
+  ([Shamela 38091](https://shamela.ws/book/38091)). Left out: the editor's footnotes, and what opens a surah
+  but its stops (counts, virtues).
 - **Tajweed:** rule spans of the Quran.com API's tajweed text (`/quran/verses/uthmani_tajweed`), aligned to
   the Tanzil words and letters by `pipeline/tajweed.ts` (the two texts write some letters differently,
   so the characters are aligned word by word); only rule keys and word/character indexes are kept. One upstream tag is
@@ -564,4 +585,4 @@ forbidden "build-time bundle". So:
 
 The app's own code is under the [MIT License](LICENSE). The content it shows is not: the Quran text
 (Tanzil, CC BY 3.0, verbatim only), the tafsirs (Quran Foundation terms, above), the HAFS font (King Fahd
-Complex), «السراج» (its author), «الصحيح المسند من أسباب النزول» and «نواسخ القرآن» (their editions), the recordings, and the mushaf layout and tajweed data keep their own terms, listed on `/about` and under Sources.
+Complex), «السراج» (its author), «الصحيح المسند من أسباب النزول», «نواسخ القرآن» and «منار الهدى» (their editions), the recordings, and the mushaf layout and tajweed data keep their own terms, listed on `/about` and under Sources.

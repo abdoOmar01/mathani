@@ -6,7 +6,7 @@ import { use, useEffect, useMemo, useReducer } from "react";
 import { markSaved } from "@/components/AyahActions";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
 import { AyahNote } from "@/components/AyahNote";
-import { AyahText, QuranWord } from "@/components/AyahText";
+import { AyahText } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
 import { AyahSection, goToSection, landOnSection } from "@/components/AyahSection";
@@ -18,6 +18,7 @@ import { MutashabihSection } from "@/components/MutashabihSection";
 import { QiraatSection } from "@/components/QiraatSection";
 import { RiwayaAyahBox } from "@/components/RiwayaText";
 import { TajweedSection } from "@/components/TajweedSection";
+import { WaqfSection } from "@/components/WaqfSection";
 import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
 import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
 import { arNum, ayahAnchor, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
@@ -285,36 +286,16 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
         </AyahSection>
 
         <AyahSection id="waqf" title="الوقف والابتداء">
-          {ayah.waqf.length === 0 ? (
-            <p className="text-sm text-muted">
-              لا توجد علامات وقف داخل هذه الآية في مصحف المدينة؛ والوقف على رأس الآية حسن.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {ayah.waqf.map(([word, type], i) => {
-                const w = waqfByKey.get(type);
-                return (
-                  <li key={i} className="flex gap-3 items-center rounded-xl border border-border bg-surface px-4 py-3">
-                    <span className="grid place-items-center min-w-12 h-12 px-2 shrink-0 rounded-xl bg-accent-soft text-accent text-xl font-bold">
-                      {w?.symbol}
-                    </span>
-                    <span className="text-sm">
-                      {/* The space keeps «أولى» from joining the next word across the elements. */}
-                      <strong>{w?.name}</strong>{" "}
-                      <span className="text-muted me-2">
-                        بعد كلمة{" "}
-                        <span className="quran text-lg text-foreground">
-                          <QuranWord text={words[word]} />
-                        </span>
-                      </span>
-                      <span className="block text-muted">{w?.rule}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <p className="text-xs text-muted mt-2">علامات الوقف بحسب مصحف المدينة النبوية (رواية حفص عن عاصم).</p>
+          <WaqfSection
+            surah={s}
+            ayah={a}
+            words={words}
+            marks={ayah.waqf}
+            types={waqfByKey}
+            count={ayah.stops ?? 0}
+            book={meta.waqfBook}
+            target="ayah-text"
+          />
         </AyahSection>
 
         <AyahSection id="tajweed" title="أحكام التجويد">

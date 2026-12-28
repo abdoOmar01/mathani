@@ -18,6 +18,7 @@ import { fitBootScript } from "@/lib/mushaf-fit";
 import { settingsBootScript } from "@/lib/prefs";
 import { SITE_URL } from "@/lib/site-url";
 import { WaqfDefinitions } from "@/components/WaqfDefinitions";
+import { WaqfPopup } from "@/components/WaqfPopup";
 import { WaqfTooltip } from "@/components/WaqfTooltip";
 import "./globals.css";
 
@@ -163,6 +164,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Icons />
         <WaqfDefinitions />
         <WaqfTooltip />
+        <WaqfPopup />
         <AyahActionsHandler />
         <AudioPlayer />
         <SavedMarks />

@@ -13,6 +13,7 @@ import {
   riwayaPageFile,
   surahFile,
   tafsirFile,
+  waqfFile,
   type AyahData,
   type DataManifest,
   type DiffKind,
@@ -40,10 +41,14 @@ import {
   type Sabab,
   type SurahData,
   type TafsirChunk,
+  type WaqfData,
+  type WaqfNote,
+  type WaqfStop,
 } from "@/lib/ayah-data";
 import { gharibKey } from "@/lib/gharib";
 import { mutashabihKey, type MutashabihSpan } from "@/lib/mutashabih";
 import { tokenize } from "@/lib/quran-text";
+import { waqfNoteText } from "@/lib/waqf";
 
 // Read-only access to data/quran.db (built by `npm run data`). Used at build time to prerender pages.
 
@@ -313,10 +318,11 @@ export function getDataMeta(): DataMeta {
     },
     riwayat: getRiwayat(),
     mutashabihBook: nuzulBook("mutashabih"),
+    waqfBook: nuzulBook("waqf"),
   };
 }
 
-function nuzulBook(kind: "asbab" | "naskh" | "qiraat" | "mutashabih"): NuzulBook {
+function nuzulBook(kind: "asbab" | "naskh" | "qiraat" | "mutashabih" | "waqf"): NuzulBook {
   const s = row<{ title: string; author: string; url: string }>("SELECT title, author, url FROM sources WHERE kind = ? ORDER BY rowid", kind);
   if (!s) throw new Error(`no ${kind} source in quran.db`);
   return s;
@@ -338,6 +344,24 @@ export function getNuzulData(surah: number): NuzulData {
     surah,
   ).map((r): NaskhClaim => [r.ayah_from, r.ayah_to, json(r.text), json(r.footnotes), r.page, r.source_page, r.abrogating_ref?.split(" ") ?? [], r.position]);
   return { asbab, naskh };
+}
+
+/** الوقف والابتداء in a surah (/data/waqf/<n>.json). */
+export function getWaqfData(surah: number): WaqfData {
+  const stops = new Map<number, WaqfStop[]>();
+  for (const s of rows<{ note_id: number; ayah: number; word_from: number; word_to: number; grades: string; conditional: 0 | 1 }>(
+    `SELECT s.*, a.ayah FROM waqf_stops s JOIN ayahs a ON a.id = s.ayah_id WHERE a.surah = ? ORDER BY s.rowid`,
+    surah,
+  )) {
+    const of = stops.get(s.note_id) ?? [];
+    of.push([s.ayah, s.word_from, s.word_to, JSON.parse(s.grades) as string[], s.conditional]);
+    stops.set(s.note_id, of);
+  }
+  const notes = rows<{ id: number; text: string; page: number; source_page: number }>(
+    "SELECT id, text, page, source_page FROM waqf_notes WHERE surah = ? ORDER BY id",
+    surah,
+  ).map((n): WaqfNote => [stops.get(n.id) ?? [], waqfNoteText(n.text), n.page, n.source_page]);
+  return { notes };
 }
 
 /** The qira'at of a surah (/data/qiraat/<n>.json): its items, and the quarter notes that touch it. */
@@ -748,6 +772,12 @@ export function getSurahData(surah: number): SurahData {
     ).map((r) => [r.ayah, [r.farsh, r.other] as [number, number]]),
   );
   const mutashabih = mutashabihCounts(surah);
+  const stops = new Map(
+    rows<{ ayah: number; n: number }>(
+      "SELECT a.ayah, count(*) n FROM waqf_stops s JOIN ayahs a ON a.id = s.ayah_id WHERE a.surah = ? GROUP BY a.ayah",
+      surah,
+    ).map((r) => [r.ayah, r.n]),
+  );
   const nuzulOf = (ayah: number): AyahData["nuzul"] => {
     const counts: [number, number] = [nuzulOn(nuzul.asbab, ayah).length, nuzulOn(nuzul.naskh, ayah).length];
     return counts[0] || counts[1] ? counts : undefined;
@@ -769,6 +799,7 @@ export function getSurahData(surah: number): SurahData {
       nuzul: nuzulOf(a.ayah),
       qiraat: qiraat.get(a.ayah),
       mutashabih: mutashabih.get(a.ayah),
+      stops: stops.get(a.ayah),
     })),
     tafsir,
   };
@@ -796,6 +827,7 @@ export function getDataManifest(): DataManifest {
   return {
     core: [
       "/data/meta.json", ...surahs.map(surahFile), ...getNuzulSurahs().map(nuzulFile), ...surahs.map(qiraatFile), ...surahs.map(mutashabihFile),
+      ...surahs.map(waqfFile),
       "/nav-index.json", "/search-index.json",
     ],
     tafsirs: getTafsirFiles(),
