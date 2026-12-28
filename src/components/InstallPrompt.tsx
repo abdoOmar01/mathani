@@ -1,64 +1,53 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { INSTALLED_KEY, clearInstallPrompt, installHelp, installPrompt, subscribeInstall } from "@/lib/install";
 import { readPref, writePref } from "@/lib/prefs";
 
 const DISMISS_KEY = "install-dismissed";
-
-/** Chromium's install prompt (not in the DOM typings). */
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
-type Offer = { kind: "prompt"; event: BeforeInstallPromptEvent } | { kind: "ios" };
+/** How long the browser's prompt is waited for before the steps for Android are shown in its place. */
+const PROMPT_WAIT_MS = 2000;
 
 const standalone = () =>
   matchMedia("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-// iPhone and iPad (which reports itself as a Mac with a touch screen). Safari there has no install
-// prompt: the reader adds the site from the share menu.
-const isIos = () =>
-  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+const HELP = {
+  ios: "في Safari: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».",
+  android: "من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». وإن فتحتَ الرابط داخل تطبيق آخر فافتحه في Chrome أولًا.",
+};
 
 /**
  * Offers to install the site as an app on the reader's phone: Android and desktop Chromium show their
- * own install dialog from a button; iPhone and iPad get the steps. Nothing is shown once the app
- * is installed (opened from the home screen), or after the reader closes the offer.
+ * own install dialog from a button, once the browser allows it (src/lib/install.ts); until then Android
+ * gets the steps, as iPhone and iPad do, where Safari has no install prompt. Nothing is shown in the app
+ * itself (opened from the home screen), or after the reader closes the offer.
  */
 export function InstallPrompt() {
-  const [offer, setOffer] = useState<Offer | null>(null);
+  const hidden = useSyncExternalStore(subscribeInstall, () => standalone() || !!readPref(DISMISS_KEY), () => true);
+  const installed = useSyncExternalStore(subscribeInstall, () => !!readPref(INSTALLED_KEY), () => true);
+  const prompt = useSyncExternalStore(subscribeInstall, installPrompt, () => null);
+  const [closed, setClosed] = useState(false); // for this visit, where the browser stores nothing
+  const [help, setHelp] = useState<keyof typeof HELP | null>(null);
 
   useEffect(() => {
-    if (standalone() || readPref(DISMISS_KEY)) return;
-    const onPrompt = (e: Event) => {
-      e.preventDefault(); // shown from our button instead of the browser's mini-infobar
-      setOffer({ kind: "prompt", event: e as BeforeInstallPromptEvent });
-    };
-    const onInstalled = () => setOffer(null);
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the platform is only known in the browser
-    if (isIos()) setOffer({ kind: "ios" });
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
+    const kind = installHelp(navigator.userAgent, navigator.maxTouchPoints);
+    const timer = setTimeout(() => setHelp(kind), kind === "android" ? PROMPT_WAIT_MS : 0);
+    return () => clearTimeout(timer);
   }, []);
 
-  if (!offer) return null;
+  if (hidden || closed || !(prompt || (help && !installed))) return null;
 
   const dismiss = () => {
     writePref(DISMISS_KEY, "1");
-    setOffer(null);
+    setClosed(true);
   };
   const install = async () => {
-    if (offer.kind !== "prompt") return;
-    await offer.event.prompt();
-    const { outcome } = await offer.event.userChoice;
-    if (outcome === "accepted") setOffer(null);
+    if (!prompt) return;
+    await prompt.prompt();
+    const { outcome } = await prompt.userChoice;
+    if (outcome === "accepted") writePref(INSTALLED_KEY, "1"); // before appinstalled, which comes once it is done
+    clearInstallPrompt();
   };
 
   return (
@@ -70,12 +59,10 @@ export function InstallPrompt() {
       <p className="flex-1 min-w-0">
         <span className="block font-bold">ثبّت التطبيق على هاتفك</span>
         <span className="block text-xs text-muted">
-          {offer.kind === "ios"
-            ? "في Safari: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»."
-            : "يفتح من الشاشة الرئيسية بملء الشاشة، ويعمل دون اتصال في الصفحات التي قرأتها."}
+          {prompt || !help ? "يفتح من الشاشة الرئيسية بملء الشاشة، ويعمل دون اتصال في الصفحات التي قرأتها." : HELP[help]}
         </span>
       </p>
-      {offer.kind === "prompt" && (
+      {prompt && (
         <button onClick={install} className="shrink-0 rounded-full bg-accent text-surface px-4 py-1.5 font-bold">
           تثبيت
         </button>

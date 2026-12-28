@@ -162,7 +162,9 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   shown or hidden by a tap on the page; the very first reader page opens with them shown and a tip.
 - **Install as an app**: the site is a PWA (manifest, offline service worker, iOS home-screen meta and
   icon). The home page offers it (`InstallPrompt`): Android/desktop Chromium get an install button, iPhone
-  and iPad the steps (Share → Add to Home Screen). Installed, it opens full screen without browser bars.
+  and iPad the steps (Share → Add to Home Screen). Chrome allows the button only after a tap and about half a
+  minute on the site: whichever page the reader is on by then keeps it for the home page (`src/lib/install.ts`),
+  and until then Android gets the steps too. Installed, it opens full screen without browser bars.
 - **Offline reading** (`/offline`, also in the settings menu): pages are cached as you read them (and a page turn is
   served from there when the network takes over a second to answer, and straight away for a while after that:
   `public/sw.js`); this page downloads the whole mushaf with every ayah page (~157 MB before compression: each
