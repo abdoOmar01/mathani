@@ -39,7 +39,7 @@ export function useDataFile<T>(path: string, has: boolean): FileState<T> & { ret
 const useNuzul = (surah: number, has: boolean) => useDataFile<NuzulData>(nuzulFile(surah), has);
 
 /** A paragraph of the book: its ayah quotes ({…}) set as Quran text. */
-function BookParagraph({ text }: { text: string }) {
+export function BookParagraph({ text }: { text: string }) {
   const parts = text.split(/(\{[^{}]*\})/);
   return (
     <p>

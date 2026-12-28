@@ -219,6 +219,42 @@ check("tajweed: 2:13 «ٱلسُّفَهَآءُ» is a muttasil madd", hasMark(2
   check("gharib: 2:30 «وَيَسْفِكُ» is the ayah's word 15", JSON.stringify(at(2, 30, "وَيَسْفِكُ")) === JSON.stringify({ f: 15, t: 15 }));
 }
 
+// الوقف والابتداء («منار الهدى»): stops on real words in every surah, known grades from the printed book.
+{
+  const c = one("SELECT count(*) n, count(DISTINCT surah) surahs FROM waqf_notes");
+  check("manar: at least 9,000 paragraphs, in all 114 surahs", Number(c.n) >= 9000 && c.surahs === 114, JSON.stringify(c));
+  const words = new Map<number, number>(
+    all("SELECT id, text_uthmani t FROM ayahs").map((r) => [Number(r.id), String(r.t).split(" ").filter((t) => t && isWordToken(t)).length]),
+  );
+  const stops = all("SELECT ayah_id a, word_from f, word_to t, grades g FROM waqf_stops");
+  const bad = stops.filter((r) => Number(r.f) < 0 || Number(r.t) < Number(r.f) || Number(r.t) >= (words.get(Number(r.a)) ?? 0));
+  check("manar: every stop is on words of its ayah", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+  const ungraded = stops.filter((r) => r.g === "[]").length;
+  check("manar: under 2.5% of the stops have no grade", ungraded < stops.length * 0.025, `${ungraded} of ${stops.length}`);
+  const marks = one(`
+    SELECT count(*) n, sum(EXISTS (SELECT 1 FROM waqf_stops s WHERE s.ayah_id = m.ayah_id AND s.word_to = m.word_index)) ruled
+    FROM waqf_marks m`);
+  check("manar: he rules on at least 90% of the mushaf's marks", Number(marks.ruled) >= Number(marks.n) * 0.9, JSON.stringify(marks));
+  // The mushaf's لازم is a place one must stop at: for him too, each he has is a stop.
+  const lazim = all(`
+    SELECT a.surah || ':' || a.ayah k FROM waqf_marks m JOIN ayahs a ON a.id = m.ayah_id
+    JOIN waqf_stops s ON s.ayah_id = m.ayah_id AND s.word_to = m.word_index
+    WHERE m.type = 'lazim' AND json_extract(s.grades, '$[0]') = 'ليس بوقف'`);
+  check("manar: no mushaf لازم where he says ليس بوقف", lazim.length === 0, JSON.stringify(lazim));
+  const grades = (s: number, a: number, word: number) =>
+    all(`SELECT w.grades g FROM waqf_stops w JOIN ayahs a ON a.id = w.ayah_id WHERE a.surah = ? AND a.ayah = ? AND w.word_to = ?`, s, a, word)
+      .map((r) => String(r.g)).join(" ");
+  const known: [string, string, string][] = [
+    ["2:2 «لَا رَيْبَ»: tamm, or kafi by its i'rab", grades(2, 2, 3), '["تام","كاف"]'],
+    ["2:2 «لَا» alone is qabih", grades(2, 2, 2), '["قبيح"]'],
+    ["3:7 «إِلَّا ٱللَّهُ» is discussed, without a grade", grades(3, 7, 30), "[]"],
+    ["36:52 «مِن مَّرْقَدِنَا» is tamm", grades(36, 52, 5), '["تام"]'],
+    ["88:22 «بِمُصَيْطِرٍ» is found", grades(88, 22, 2) && "yes", "yes"],
+    ["112:4 ends with tamm", grades(112, 4, 4), '["تام"]'],
+  ];
+  for (const [name, got, want] of known) check(`manar: ${name}`, got === want, got === want ? "" : got);
+}
+
 // أسباب النزول («الصحيح المسند») and الناسخ والمنسوخ («نواسخ القرآن»): entries on real ayahs, known anchors.
 {
   const VERDICTS = ["rejects", "affirms", "partial", "undecided", "reported"];

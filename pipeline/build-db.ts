@@ -15,6 +15,7 @@ import { ASSERAJ_FILE, placeEntry, type AsserajFile } from "./gharib.ts";
 import { SAHIH_MUSNAD_FILE, type SahihMusnadFile } from "./nuzul.ts";
 import { NAWASIKH_FILE, type NawasikhFile } from "./naskh.ts";
 import { KARMANI_FILE, findSimilar, type KarmaniFile } from "./mutashabihat.ts";
+import { GRADES, MANAR_FILE, type ManarFile } from "./waqf.ts";
 import { BADUR_FILE, READERS, namesIn, parseRuling, readersIn, type BadurFile } from "./qiraat.ts";
 import { HAFS_FILE, QUNBUL_REPO, RIWAYAT, RIWAYAT_COMMIT, RIWAYAT_REPO, alignRiwaya, alignWords, divisionsOf, layoutOf, readMushaf, readingKey } from "./riwayat.ts";
 import { loadCopy, type TafsirRow } from "./qf-sync.ts";
@@ -193,6 +194,30 @@ db.exec(`
     source_id TEXT NOT NULL REFERENCES sources(id)
   );
   CREATE INDEX waqf_by_ayah ON waqf_marks (ayah_id);
+
+  -- الوقف والابتداء: a book's paragraphs (al-Ashmuni), and the places each rules on. One stops after
+  -- word_to (as waqf_marks.word_index); word_from..word_to are the words it quotes. grades is a JSON
+  -- list of his grades for the place (pipeline/waqf.ts GRADES), the one he opens with first, and empty
+  -- if he only discusses it; conditional: it holds on a reading, a parsing or someone's view.
+  CREATE TABLE waqf_notes (
+    id INTEGER PRIMARY KEY,          -- the book's order
+    source_id TEXT NOT NULL REFERENCES sources(id),
+    surah INTEGER NOT NULL,
+    text TEXT NOT NULL,              -- ayahs quoted in {braces}; its lines on lines of their own
+    page INTEGER NOT NULL,           -- printed page (each volume counts its own)
+    source_page INTEGER NOT NULL
+  );
+  CREATE INDEX waqf_notes_by_surah ON waqf_notes (surah);
+  CREATE TABLE waqf_stops (
+    note_id INTEGER NOT NULL REFERENCES waqf_notes(id),
+    ayah_id INTEGER NOT NULL REFERENCES ayahs(id),
+    word_from INTEGER NOT NULL,
+    word_to INTEGER NOT NULL,
+    grades TEXT NOT NULL,
+    conditional INTEGER NOT NULL
+  );
+  CREATE INDEX waqf_stops_by_note ON waqf_stops (note_id);
+  CREATE INDEX waqf_stops_by_ayah ON waqf_stops (ayah_id);
 
   CREATE TABLE tajweed_rules (
     key TEXT PRIMARY KEY,
@@ -526,6 +551,13 @@ insSource.run(
   "توجيه المتشابه اللفظي: لماذا جاءت الآية هنا بلفظ وهناك بلفظ آخر، من زيادة أو نقص أو تقديم أو تأخير أو إبدال",
   `نص المؤلف في الملك العام، وحقوق التحقيق لأصحابها (${karmani.source.edition})؛ النص من المكتبة الشاملة`,
   karmani.source.url, null, null,
+);
+const manar = JSON.parse(readFileSync(MANAR_FILE, "utf8")) as ManarFile;
+insSource.run(
+  "manar", "waqf", manar.source.title, manar.source.author, 1100,
+  "أين يوقف في كل آية، ومرتبة الوقف (تام، كاف، حسن، جائز…) وعلّته من الإعراب والمعنى والقراءة",
+  `نص المؤلف في الملك العام، وحقوق التحقيق لأصحابها (${manar.source.edition})؛ النص من المكتبة الشاملة، دون حواشي المحقق`,
+  manar.source.url, null, null,
 );
 insSource.run(
   "mp3quran", "recitation", "تلاوات المكتبة الصوتية MP3Quran", "محمود خليل الحصري، محمود علي البنا، محمد صديق المنشاوي، عبد الباسط عبد الصمد", null,
@@ -1032,6 +1064,26 @@ for (const t of TAFSIRS) {
   console.log(
     `mutashabihat: ${pairs.length} pairs of places (${withDiffs} with differences), ${groups.length} repeated spans; karmani: ${karmani.items.length} notes`,
   );
+}
+
+// ---------- الوقف والابتداء ----------
+{
+  const ids = new Map((db.prepare("SELECT id, surah, ayah FROM ayahs").all() as { id: number; surah: number; ayah: number }[]).map((a) => [`${a.surah}:${a.ayah}`, a.id]));
+  const insNote = db.prepare(`INSERT INTO waqf_notes (id, source_id, surah, text, page, source_page) VALUES (?, 'manar', ?, ?, ?, ?)`);
+  const insStop = db.prepare(`INSERT INTO waqf_stops VALUES (?, ?, ?, ?, ?, ?)`);
+  let stops = 0;
+  manar.entries.forEach(([surah, places, text, page, printed], i) => {
+    insNote.run(i + 1, surah, text, printed, page);
+    for (const [ayah, from, to, grades, conditional] of places) {
+      const id = ids.get(`${surah}:${ayah}`);
+      if (!id || from < 0 || to < from || to >= ayahWords.get(id)!.length) throw new Error(`manar ${page}: words ${from}-${to} not in ${surah}:${ayah}`);
+      const unknown = grades.find((g) => !GRADES.includes(g));
+      if (unknown) throw new Error(`manar ${page}: unknown grade «${unknown}» at ${surah}:${ayah}`);
+      insStop.run(i + 1, id, from, to, JSON.stringify(grades), conditional);
+      stops++;
+    }
+  });
+  console.log(`waqf: ${manar.entries.length} paragraphs of «${manar.source.title}» on ${stops} places`);
 }
 
 db.exec("ANALYZE"); // again, for the tables filled since: kept in the file, for the site's build

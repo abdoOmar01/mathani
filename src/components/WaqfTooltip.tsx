@@ -14,7 +14,7 @@ function tipText(el: Element) {
 }
 
 /**
- * One tooltip for every pause mark on the page (hover, keyboard focus, or a tap on touch screens),
+ * One tooltip for every pause mark on the page (hover or keyboard focus; for a sajda mark a tap too),
  * placed above the mark (below it if there's no room) and kept inside the screen, which matters
  * on phones where a mark is often near the edge.
  */
@@ -28,6 +28,9 @@ export function WaqfTooltip() {
     const show = (e: Event) => {
       const el = (e.target as Element).closest?.(".waqf");
       if (!el || el === current.current) return;
+      // A tap on a pause mark opens <WaqfPopup>, which says this and more; so does a click on one.
+      const popup = !el.matches(".sajda-mark");
+      if (popup && (e instanceof PointerEvent ? e.pointerType === "touch" : !el.matches(":focus-visible"))) return;
       const text = tipText(el);
       if (!text) return;
       current.current = el;
@@ -47,6 +50,10 @@ export function WaqfTooltip() {
       current.current = null;
       setTip(null);
     };
+    const onClick = (e: Event) => {
+      if ((e.target as Element).closest?.(".waqf:not(.sajda-mark)")) hideAll();
+    };
+    document.addEventListener("click", onClick);
     document.addEventListener("pointerover", show);
     document.addEventListener("focusin", show);
     document.addEventListener("pointerout", hide);
@@ -55,6 +62,7 @@ export function WaqfTooltip() {
     window.addEventListener("resize", hideAll);
     return () => {
       document.documentElement.classList.remove("waqf-tips");
+      document.removeEventListener("click", onClick);
       document.removeEventListener("pointerover", show);
       document.removeEventListener("focusin", show);
       document.removeEventListener("pointerout", hide);

@@ -1189,6 +1189,39 @@ input:focus-visible {
   color: var(--warn);
 }
 
+/* al-Ashmuni's grade for a place (<WaqfGrades>): the fuller the stop, the stronger its colour. */
+.waqf-grade {
+  display: inline-block;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.6rem;
+  white-space: nowrap;
+}
+.waqf-grade[data-rank="full"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+.waqf-grade[data-rank="enough"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.waqf-grade[data-rank="good"] {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent);
+}
+.waqf-grade[data-rank="allowed"] {
+  color: var(--muted);
+}
+.waqf-grade[data-rank="none"] {
+  border-color: color-mix(in srgb, var(--warn) 50%, transparent);
+  color: var(--warn);
+}
+
 /* ---------- Tajweed (<TajweedSection>, /tajweed) ----------
    One colour per rule; a rule's words in the ayah take it while its row is active
    (data-tj-on, set by TajweedHighlight). Mixed with the text colour so every rule stays
@@ -1217,6 +1250,8 @@ input:focus-visible {
 [data-tj="qiraat"], [data-qiraat-on], .qiraat-word { --tj: var(--gold); }
 /* المتشابه اللفظي (<MutashabihSection>): the shared span, in blue; the words that differ, in bold. */
 [data-tj="mutashabih"], [data-mutashabih-on] { --tj: var(--mt); }
+/* الوقف والابتداء (<WaqfSection>): the words one stops after. */
+[data-tj="waqf"], [data-waqf-on] { --tj: var(--accent); }
 .mt-diff {
   color: var(--mt);
   font-weight: 700;
@@ -1260,6 +1295,7 @@ input:focus-visible {
 [data-tj-on],
 [data-gharib-on],
 [data-qiraat-on],
+[data-waqf-on],
 [data-mutashabih-on] {
   background: color-mix(in srgb, var(--tj) 16%, transparent);
   border-radius: 0.3rem;
@@ -1268,6 +1304,7 @@ input:focus-visible {
 [data-tj-on],
 [data-gharib-on]:not([data-gharib-on="gap"]),
 [data-qiraat-on],
+[data-waqf-on],
 [data-mutashabih-on] {
   color: color-mix(in srgb, var(--tj) 75%, var(--foreground));
 }
@@ -1345,12 +1382,12 @@ input:focus-visible {
 .similar-mark:hover {
   background: color-mix(in srgb, var(--mt) 10%, transparent);
 }
-.gharib-popup .ayah-menu-body {
+:is(.gharib-popup, .waqf-popup) .ayah-menu-body {
   width: 18rem;
   max-height: min(70vh, 28rem);
   overflow-y: auto;
 }
-.gharib-popup .quran {
+:is(.gharib-popup, .waqf-popup) .quran {
   line-height: 1.9;
 }
 

@@ -58,6 +58,16 @@ const rangeOf = (first: Word, last = first) => {
 export const ayahWords = (parts: Element[]): Range[] =>
   parts.flatMap((el) => tokensOf(el).filter((w) => !isMark(w.text)).map((w) => rangeOf(w)));
 
+/** The word a pause mark (.waqf) follows: its ayah, and its number there (as `ayahWords`); null outside one. */
+export function markPlace(mark: Element): { surah: number; ayah: number; word: number } | null {
+  const anchor = mark.closest<HTMLElement>("[data-anchor]")?.dataset.anchor;
+  const at = /^s(\d+)a(\d+)$/.exec(anchor ?? "");
+  if (!at) return null;
+  const words = ayahWords(ayahParts(anchor!));
+  const after = words.findIndex((w) => mark.compareDocumentPosition(w.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING);
+  return { surah: Number(at[1]), ayah: Number(at[2]), word: (after < 0 ? words.length : after) - 1 };
+}
+
 /** Where an element is in the strip that marks an entry: a word alone is "". */
 export type StripPlace = "" | "first" | "mid" | "last" | "gap";
 

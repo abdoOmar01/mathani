@@ -40,6 +40,8 @@ export interface DataMeta {
   qiraat: { book: NuzulBook; readers: QiraatReader[] };
   /** The book of توجيه المتشابه (/data/mutashabihat/). */
   mutashabihBook: NuzulBook;
+  /** The book of الوقف والابتداء (/data/waqf/). */
+  waqfBook: NuzulBook;
   /** The riwayat other than Hafs whose text «القراءات» compares; those of prefs.ts have /data/riwaya/ files too. */
   riwayat: Riwaya[];
 }
@@ -163,6 +165,8 @@ export interface AyahData {
   qiraat?: [farsh: number, other: number];
   /** How many places share the ayah's wording (pairs and repeated spans), and al-Karmani's notes on it; absent when none. */
   mutashabih?: [places: number, notes: number];
+  /** How many places in the ayah al-Ashmuni rules on (/data/waqf/); absent when none. */
+  stops?: number;
 }
 
 /** A chunk of one tafsir's passages in a surah: the ayahs its passages cover, and its file number. */
@@ -279,6 +283,24 @@ export interface MutashabihData {
 }
 
 /**
+ * A place al-Ashmuni rules on: the words he quotes (one stops after the last), his grades for it in his
+ * own terms, the one he opens with first (none if he only discusses it), and whether it holds only on a
+ * reading, a parsing or someone's view (or he gives more than one).
+ */
+export type WaqfStop = [ayah: number, from: number, to: number, grades: string[], conditional: 0 | 1];
+
+/**
+ * A paragraph of «منار الهدى»: the places it rules on, its text (ayahs quoted in {braces}; empty when it
+ * is the grade alone), and its page (printed, and Shamela's id for the link).
+ */
+export type WaqfNote = [stops: WaqfStop[], text: string, page: number, sourcePage: number];
+
+export interface WaqfData {
+  /** In the book's order, which is the ayahs'. */
+  notes: WaqfNote[];
+}
+
+/**
  * Everything a full offline copy needs besides the mushaf pages (/data/manifest.json). The sizes, and what
  * is said of the mushaf pages, are added after the build (pipeline/ayah-redirects.ts).
  */
@@ -297,6 +319,7 @@ export interface DataManifest {
 export const surahFile = (surah: number) => `/data/surah/${surah}.json`;
 export const tafsirFile = (id: string, surah: number, chunk: number) => `/data/tafsir/${id}/${surah}-${chunk}.json`;
 export const nuzulFile = (surah: number) => `/data/nuzul/${surah}.json`;
+export const waqfFile = (surah: number) => `/data/waqf/${surah}.json`;
 export const qiraatFile = (surah: number) => `/data/qiraat/${surah}.json`;
 export const mutashabihFile = (surah: number) => `/data/mutashabihat/${surah}.json`;
 export const riwayaFile = (riwaya: string, surah: number) => `/data/riwaya/${riwaya}/${surah}.json`;
