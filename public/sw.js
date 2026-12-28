@@ -23,8 +23,11 @@ const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
 // The site may live under a sub-path (e.g. /quran/ on GitHub Pages): the worker's scope is its root.
 const BASE = new URL(self.registration.scope).pathname; // ends with "/"
+// Where the page for what cannot be loaded may be: Vercel serves unavailable.html without its extension, and
+// has nothing under the file's own name; other hosts the reverse. Kept under the file's name either way.
 const UNAVAILABLE = `${BASE}unavailable.html`;
-const PRECACHE = [BASE, UNAVAILABLE, `${BASE}manifest.webmanifest`, `${BASE}mathani-192.png`];
+const UNAVAILABLE_AT = [`${BASE}unavailable/`, UNAVAILABLE];
+const PRECACHE = [BASE, `${BASE}manifest.webmanifest`, `${BASE}mathani-192.png`];
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const STAMP = "x-sw-cached-at";
 const EXPIRING = `${BASE}data/tafsir/`;
@@ -81,14 +84,22 @@ async function keepHomeAssets() {
   await Promise.allSettled([...urls].map(async (u) => (await cache.match(u)) ?? cache.add(u)));
 }
 
+async function keepUnavailable() {
+  for (const path of UNAVAILABLE_AT) {
+    const response = await fetch(path);
+    if (response.ok) return putStamped(UNAVAILABLE, response);
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    Promise.all(
-      PRECACHE.map(async (path) => {
+    Promise.all([
+      ...PRECACHE.map(async (path) => {
         const response = await fetch(path);
         if (response.ok) await putStamped(path, response);
       }),
-    )
+      keepUnavailable(),
+    ])
       .then(() => keepHomeAssets().catch(() => {}))
       .then(() => self.skipWaiting()),
   );

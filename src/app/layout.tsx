@@ -14,6 +14,7 @@ import { SelectionBar } from "@/components/SelectionBar";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SettingsMenu } from "@/components/SettingsMenu";
 import { SyncRunner } from "@/components/SyncRunner";
+import { installBootScript } from "@/lib/install";
 import { fitBootScript } from "@/lib/mushaf-fit";
 import { settingsBootScript } from "@/lib/prefs";
 import { SITE_URL } from "@/lib/site-url";
@@ -107,7 +108,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: settingsBootScript + ";" + fitBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: settingsBootScript + ";" + fitBootScript + ";" + installBootScript }} />
       </head>
       <body className="min-h-full flex flex-col font-sans">
         <a href="#content" className="skip-link">
