@@ -121,7 +121,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               مثاني
             </Link>
             <div className="flex min-w-0 gap-3 sm:gap-4 overflow-x-auto whitespace-nowrap text-sm text-muted [scrollbar-width:none]">
-              <Link href="/" className="hover:text-foreground">السور</Link>
+              <Link href="/#surahs" className="hover:text-foreground">السور</Link>
               <Link href="/#juz" className="hover:text-foreground">الأجزاء</Link>
               <Link href="/bookmarks" className="hover:text-foreground">المحفوظات</Link>
               <Link href="/khatma" className="hover:text-foreground">الختمة</Link>
