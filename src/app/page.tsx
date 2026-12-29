@@ -2,6 +2,7 @@ import Link from "next/link";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { KhatmaCard } from "@/components/Khatma";
 import { ContinueReading } from "@/components/ReadingProgress";
+import { OfflineNews } from "@/components/OfflineNews";
 import { SavedList } from "@/components/SavedList";
 import { SurahFilter } from "@/components/SurahFilter";
 import { getJuzStarts, getSurahStartPages, getSurahs } from "@/lib/db";
@@ -65,6 +66,7 @@ export default function Home() {
       </div>
       <SavedList limit={5} />
       <InstallPrompt />
+      <OfflineNews />
       {/* The header's «السور» (/#surahs) and «الأجزاء» (/#juz) both land here, and SurahFilter opens the tab. */}
       <section id="juz" className="scroll-mt-16">
         <div id="surahs" className="scroll-mt-16" />

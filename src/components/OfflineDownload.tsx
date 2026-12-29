@@ -5,53 +5,21 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { load, type DataManifest } from "@/lib/ayah-data";
 import {
   download,
-  mushafFiles,
   offlineServerState,
   offlineState,
   refreshOffline,
   removeOffline,
-  SHELLS,
   stopDownload,
   subscribeOffline,
   type OfflineItem,
   type OfflineState,
 } from "@/lib/offline";
+import { itemsOf, mb } from "@/lib/offline-items";
 import { arNum } from "@/lib/quran-text";
-
-const mb = (bytes: number) => `${arNum(Math.max(0.1, Math.round(bytes / 1e5) / 10))} ميغابايت`;
 
 /** «ملف»، «٣ ملفات»، «١١ ملفًا»، «١٠٠ ملف». */
 const filesOf = (n: number) =>
   n === 1 ? "ملف واحد" : n === 2 ? "ملفان" : `${arNum(n)} ${n % 100 >= 11 ? "ملفًا" : n % 100 >= 3 ? "ملفات" : "ملف"}`;
-
-function itemsOf(m: DataManifest): OfflineItem[] {
-  return [
-    {
-      id: "quran",
-      title: "المصحف وعلوم الآيات",
-      description: "صفحات المصحف الـ٦٠٤، وصفحة كل آية بأحكام تجويدها وعلامات الوقف فيها وبياناتها، والبحث.",
-      urls: [...SHELLS, ...m.core, ...mushafFiles(m.pagePayloads)],
-      bytes: m.pagesBytes === undefined || m.coreBytes === undefined ? undefined : m.pagesBytes + m.coreBytes,
-      assetsFrom: ["/page/1/", ...SHELLS],
-    },
-    ...m.tafsirs.map((t) => ({
-      id: t.id,
-      title: t.title,
-      description: "يُجدَّد تلقائيًا كل أسبوع عند الاتصال بالإنترنت (شرط مؤسسة القرآن لنصوص التفاسير).",
-      urls: t.files,
-      bytes: t.bytes,
-    })),
-    ...(m.riwayat ?? []).map((r) => ({
-      id: `riwaya-${r.id}`,
-      title: r.title,
-      description: "صفحات مصحف الرواية الـ٦٠٤، ونصّها في صفحة كل آية (الإعدادات ← الرواية).",
-      // The reader's page is every riwaya's: kept with the scripts it needs, not counted or removed with one.
-      urls: r.files.filter((f) => f !== "/riwaya/"),
-      bytes: r.bytes,
-      assetsFrom: ["/riwaya/"],
-    })),
-  ];
-}
 
 const MAIN = "rounded-xl border border-accent px-3 py-1.5 text-accent hover:bg-accent-soft disabled:opacity-50";
 const SIDE = "rounded-xl border border-border px-3 py-1.5 hover:border-accent disabled:opacity-50";
@@ -59,20 +27,21 @@ const SIDE = "rounded-xl border border-border px-3 py-1.5 hover:border-accent di
 /** One download: what is kept of it on the device, and its buttons. */
 function Item({ it, state }: { it: OfflineItem; state: OfflineState }) {
   const total = it.urls.length;
-  const { have, old } = state.kept[it.id] ?? { have: 0, old: 0 };
+  const { have, old, behind } = state.kept[it.id] ?? { have: 0, old: 0 };
   const mine = state.busy?.id === it.id ? state.busy : null;
   const failed = state.failed?.id === it.id ? state.failed.files : 0;
   const all = have >= total;
   const updating = all && old > 0; // an update that was cut short: the rest are the copies from before it
   const done = mine ? mine.done : have - old;
+  const bytes = behind ? it.renew?.bytes : it.bytes; // to download now, not in all
   return (
     <li className="rounded-2xl border border-border bg-surface px-4 py-3 space-y-2" data-item={it.id}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-bold">{it.title}</h2>
-        <span className="text-xs text-muted">{it.bytes !== undefined && `نحو ${mb(it.bytes)}`}</span>
+        <span className="text-xs text-muted">{bytes !== undefined && `نحو ${mb(bytes)}`}</span>
       </div>
       <p className="text-sm text-muted">{it.description}</p>
-      {(mine || updating || (have > 0 && !all)) && (
+      {(mine || updating || (have > 0 && !all && !behind)) && (
         <div className="space-y-1.5 pt-1 text-xs text-muted" data-progress>
           <ProgressBar part={done / total} label={`ما نُزّل من ${it.title}`} />
           <div className="flex items-center justify-between gap-2 tabular-nums">
@@ -90,7 +59,7 @@ function Item({ it, state }: { it: OfflineItem; state: OfflineState }) {
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span role="status" className={`me-auto text-xs ${all && !mine ? "text-accent font-bold" : "text-muted"}`} data-status>
-          {mine ? "جارٍ التنزيل…" : all ? "متاح دون اتصال ✓" : have ? "محفوظ جزئيًا" : "غير محفوظ"}
+          {mine ? "جارٍ التنزيل…" : behind ? "متاح دون اتصال، وأُضيف إليه جديد" : all ? "متاح دون اتصال ✓" : have ? "محفوظ جزئيًا" : "غير محفوظ"}
           {!mine && updating && <span className="font-normal text-muted"> · لم يكتمل التحديث</span>}
         </span>
         {mine ? (
@@ -100,7 +69,7 @@ function Item({ it, state }: { it: OfflineItem; state: OfflineState }) {
         ) : (
           <>
             <button type="button" disabled={!!state.busy} onClick={() => download(it)} className={MAIN}>
-              {updating ? "إكمال التحديث" : all ? "تحديث" : have ? "إكمال التنزيل" : "تنزيل"}
+              {behind ? "تنزيل الجديد" : updating ? "إكمال التحديث" : all ? "تحديث" : have ? "إكمال التنزيل" : "تنزيل"}
             </button>
             {have > 0 && (
               <button type="button" disabled={!!state.busy} onClick={() => removeOffline(it)} className={SIDE}>
