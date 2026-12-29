@@ -105,6 +105,11 @@ data files, so each tafsir is stored once, not once per ayah page.
   when a listen button is used; the sound itself streams from its publisher).
 - `/data/manifest.json`: every file and its size, for the offline download page.
 
+`meta.json` and the `surah/N.json` files carry a version, `v` (`DATA_FORMAT` in `src/lib/ayah-data.ts`). **Raise it by one
+when a science or a field is added to them.** Copies saved on readers' devices outlive the code: `load()` asks for a
+new copy of an older one, and where there is none to be had the ayah page says its copy is old, and does not say that a
+book has nothing on the ayah. It is also how readers who downloaded the mushaf are told that there is more.
+
 Routes: `/` (surahs, juz, continue reading), `/page/[1-604]` (the reader: one mushaf page, as its 15 lines or
 its ayahs one per row; ← → keys or a swipe turn pages), `/riwaya/?r=warsh&p=50` (the same reader for another
 riwaya's mushaf, one page shell over the data files above), `/ayah/?s=2&a=255` (tafsir & sciences), `/search`,
@@ -174,7 +179,9 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   `public/sw.js`); this page downloads the whole mushaf with every ayah page (~157 MB before compression: each
   mushaf page as HTML, to open it, and as what a turn to it loads), and each tafsir separately, and can remove them. A
   download or update that was cut short goes on from the files already stored (`src/lib/offline.ts`), and keeps
-  running while other pages of the app are open. The caches are named by `VERSION` in `public/sw.js`: changing it
+  running while other pages of the app are open. When a science is added (`DATA_FORMAT`), the home page tells those who
+  downloaded the mushaf before it (`OfflineNews`), and what they download is the ayahs' data (~13 MB), not the mushaf
+  pages again. The caches are named by `VERSION` in `public/sw.js`: changing it
   deletes readers' downloads. The build ID is the commit (`next.config.ts`), so that a rebuild of the same code
   goes on turning the pages saved from the last one.
 - **Pages that cannot be loaded**: one neither saved nor to be had is answered with `/unavailable.html`, under its
@@ -258,7 +265,10 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   similar places gets an «المتشابه» link.
 - **Home page**: surahs and juz in two tabs, with a filter for the surahs (by name, number or
   transliteration); «متابعة القراءة» shows how far into the mushaf the last page is.
-- **Ayah page**: chips under the ayah jump to its sections (tafsir first), unfolding a folded one.
+- **Ayah page**: the tafsir first, then what explains the ayah, then the sciences of its recitation and wording, which
+  start folded (`src/lib/ayah-sections.ts`); what the reader folds or opens stays so on every ayah. A folded section
+  loads nothing. What an ayah has nothing of is named in one line at the end. Chips under the ayah jump to its
+  sections, unfolding a folded one.
   «غريب الكلمات» lists the ayah's unusual words with their meaning; hovering or tapping one highlights it in
   the ayah, as the tajweed rows do. «أسباب النزول» gives the narrations of «الصحيح المسند» on the ayah, and
   «الناسخ والمنسوخ» each claim that it was abrogated: Ibn al-Jawzi's position as a badge, the ayahs cited as
