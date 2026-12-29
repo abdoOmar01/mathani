@@ -122,11 +122,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               مثاني
             </Link>
             <div className="flex min-w-0 gap-3 sm:gap-4 overflow-x-auto whitespace-nowrap text-sm text-muted [scrollbar-width:none]">
-              <Link href="/#surahs" className="hover:text-foreground">السور</Link>
-              <Link href="/#juz" className="hover:text-foreground">الأجزاء</Link>
-              <Link href="/bookmarks" className="hover:text-foreground">المحفوظات</Link>
-              <Link href="/khatma" className="hover:text-foreground">الختمة</Link>
-              <Link href="/about" className="hover:text-foreground hidden sm:inline">المصادر</Link>
+              <Link href="/#surahs" className="flex h-14 items-center hover:text-foreground">السور</Link>
+              <Link href="/#juz" className="flex h-14 items-center hover:text-foreground">الأجزاء</Link>
+              <Link href="/bookmarks" className="flex h-14 items-center hover:text-foreground">المحفوظات</Link>
+              <Link href="/khatma" className="flex h-14 items-center hover:text-foreground">الختمة</Link>
+              <Link href="/about" className="hidden h-14 items-center hover:text-foreground sm:flex">المصادر</Link>
             </div>
             <div className="ms-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
               <Form action="/search" className="hidden md:block">

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mushafFiles, parseUpdates, pendingOf } from "./offline.ts";
+import { isBehind, mushafFiles, parseDataUpdates, parseUpdates, pendingOf } from "./offline.ts";
 
 const urls = ["/page/1/", "/page/2/", "/page/3/", "/page/4/"];
 const stored = (at: Record<string, number>) => new Map(Object.entries(at));
@@ -44,4 +44,25 @@ describe("an update", () => {
 test("saved updates: anything unreadable is no update", () => {
   assert.deepEqual(parseUpdates('{"quran":5,"x":"y"}'), { quran: 5 });
   for (const raw of [null, "", "null", "{", "[]", "3"]) assert.deepEqual(parseUpdates(raw), {});
+});
+
+describe("data the app has added to", () => {
+  const renew = { urls: ["/page/2/", "/page/3/"], since: 100 };
+  test("only the files it names are renewed, with whatever is missing", () => {
+    assert.deepEqual(pendingOf(urls, stored({ "/page/1/": 1, "/page/2/": 99, "/page/3/": 100 }), 0, renew), ["/page/2/", "/page/4/"]);
+  });
+  test("beside an unfinished update of all of them, the later start stands", () => {
+    const at = stored({ "/page/1/": 60, "/page/2/": 60, "/page/3/": 120, "/page/4/": 40 });
+    assert.deepEqual(pendingOf(urls, at, 50, renew), ["/page/2/", "/page/4/"]);
+    assert.deepEqual(pendingOf(urls, at, 200, renew), urls);
+  });
+  test("a download from before there were versions, or from an earlier one, is behind", () => {
+    assert.equal(isBehind(1, undefined), true);
+    assert.equal(isBehind(2, { format: 1, since: 0 }), true);
+    assert.equal(isBehind(1, { format: 1, since: 5 }), false);
+  });
+  test("what is saved of it: anything unreadable is nothing", () => {
+    assert.deepEqual(parseDataUpdates('{"quran":{"format":1,"since":0},"x":3,"y":{"format":1},"z":null}'), { quran: { format: 1, since: 0 } });
+    for (const raw of [null, "", "null", "{", "[]", "3"]) assert.deepEqual(parseDataUpdates(raw), {});
+  });
 });

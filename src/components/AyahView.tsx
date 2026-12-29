@@ -2,45 +2,29 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { use, useEffect, useMemo, useReducer } from "react";
+import { startTransition, use, useEffect, useMemo, useReducer } from "react";
 import { markSaved } from "@/components/AyahActions";
 import { AyahActionButtons } from "@/components/AyahActionButtons";
 import { AyahNote } from "@/components/AyahNote";
 import { AyahText } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
-import { AyahSection, goToSection, landOnSection } from "@/components/AyahSection";
+import { AyahSection, landOnSection } from "@/components/AyahSection";
 import { GharibData } from "@/components/GharibData";
 import { GharibSection } from "@/components/GharibSection";
 import { AsbabSection, NaskhSection } from "@/components/NuzulSections";
 import { TafsirPanel } from "@/components/TafsirPanel";
 import { MutashabihSection } from "@/components/MutashabihSection";
+import { SectionBar } from "@/components/SectionBar";
 import { QiraatSection } from "@/components/QiraatSection";
 import { RiwayaAyahBox } from "@/components/RiwayaText";
 import { TajweedSection } from "@/components/TajweedSection";
 import { WaqfSection } from "@/components/WaqfSection";
-import { chunksFor, load, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
+import { META_FILE, chunksFor, renewStale, load, subscribeRenewed, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
+import { sectionsOf, type SectionId } from "@/lib/ayah-sections";
 import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
 import { arNum, ayahAnchor, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
 import { playKey } from "@/lib/reciters";
-
-const META = "/data/meta.json";
-/**
- * The jump chips under the ayah: the sections most often wanted, tafsir first. Asbab and naskh
- * show only on an ayah that has some.
- */
-const JUMPS: [string, string][] = [
-  ["tafsir", "التفسير"],
-  ["gharib", "معاني الكلمات"],
-  ["asbab", "سبب النزول"],
-  ["naskh", "الناسخ والمنسوخ"],
-  ["tajweed", "التجويد"],
-  ["qiraat", "القراءات"],
-  ["mutashabih", "المتشابه"],
-  ["waqf", "الوقف"],
-  ["info", "بيانات الآية"],
-];
-const OTHER_SCIENCES = ["الإعراب"];
 
 // Short names of the tafsirs (sources.id, see TAFSIRS in pipeline/common.ts), for their tabs.
 const TAFSIR_SHORT: Record<string, string> = {
@@ -104,9 +88,26 @@ function Problem({ children, retry }: { children: React.ReactNode; retry?: () =>
   );
 }
 
+/** Above the ayah when its data is a saved copy from an older version of the app (DATA_FORMAT). */
+function OldCopy() {
+  return (
+    <p role="status" className="rounded-xl border border-border bg-surface px-4 py-3 text-sm leading-7">
+      النسخة المحفوظة على جهازك من هذه الصفحة أقدم من التطبيق، فقد تنقصها بعض علوم الآية.{" "}
+      <button
+        type="button"
+        onClick={renewStale}
+        className="text-accent underline"
+      >
+        حدّثها
+      </button>{" "}
+      عند الاتصال بالإنترنت.
+    </p>
+  );
+}
+
 /**
- * An ayah's own page (/ayah/?s=2&a=255): the ayah, its data, waqf marks, tajweed rules, the meanings
- * of its unusual words (غريب), its asbab al-nuzul and claims of naskh, and tafsir.
+ * An ayah's own page (/ayah/?s=2&a=255): the ayah, its tafsir, the meanings of its unusual words (غريب),
+ * its asbab al-nuzul and claims of naskh, then the sciences of its recitation and wording (SECTIONS).
  * One static page for all 6236 ayahs; it reads the surah's data file (src/lib/ayah-data.ts), which
  * then serves every ayah of that surah without another download.
  */
@@ -114,10 +115,12 @@ export function AyahView() {
   const params = useSearchParams();
   const [attempt, retry] = useReducer((n: number) => n + 1, 0);
   void attempt; // a retry re-renders, and load() starts again after a failure
+  // A new copy in place of an old one: the page stays as it is until it is here.
+  useEffect(() => subscribeRenewed(() => startTransition(retry)), []);
 
   const s = Number(params.get("s"));
   const a = Number(params.get("a"));
-  const meta = use(load<DataMeta>(META));
+  const meta = use(load<DataMeta>(META_FILE));
   if (!meta.ok) return <Problem retry={retry}>تعذّر تحميل بيانات الآيات. تحقّق من الاتصال.</Problem>;
   const surah = meta.data.surahs[s - 1];
   if (!Number.isInteger(s) || !Number.isInteger(a) || !surah || a < 1 || a > surah.ayahs) {
@@ -126,19 +129,30 @@ export function AyahView() {
   const data = use(load<SurahData>(surahFile(s)));
   if (!data.ok) return <Problem retry={retry}>تعذّر تحميل سورة {surah.name}. تحقّق من الاتصال.</Problem>;
   // A fresh tree per ayah: its effects (highlighting, notes, page turns) start over.
-  return <AyahContent key={`${s}:${a}`} meta={meta.data} data={data.data} s={s} a={a} />;
+  const stale = !!(meta.stale || data.stale);
+  return <AyahContent key={`${s}:${a}`} meta={meta.data} data={data.data} s={s} a={a} stale={stale} />;
 }
 
-function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s: number; a: number }) {
+interface ContentProps {
+  meta: DataMeta;
+  data: SurahData;
+  s: number;
+  a: number;
+  /** The data is a saved copy from an older version, and no newer one could be had. */
+  stale: boolean;
+}
+
+function AyahContent({ meta, data, s, a, stale }: ContentProps) {
   const surah = meta.surahs[s - 1];
   const ayah = data.ayahs[a - 1];
   const waqfTypes = useMemo(() => new Map(meta.waqfTypes.map((w) => [w.code, w])), [meta]);
   const waqfByKey = useMemo(() => new Map(meta.waqfTypes.map((w) => [w.key, w])), [meta]);
   const words = tokenize(ayah.text).flatMap((t) => (t.kind === "word" ? [t.text] : []));
   // The غريب words underlined in the ayah when the reader turns it on (Settings.gharib, GharibPopup).
-  const gharib = gharibWordKeys(ayah.gharib.map(([, , from, to], i) => ({ key: gharibKey(s, a, i + 1), from, to })));
+  const entries = ayah.gharib ?? []; // (a very old copy has none)
+  const gharib = gharibWordKeys(entries.map(([, , from, to], i) => ({ key: gharibKey(s, a, i + 1), from, to })));
   const gharibData: GharibPopupData = Object.fromEntries(
-    ayah.gharib.flatMap(([, meaning, from, to], i) =>
+    entries.flatMap(([, meaning, from, to], i) =>
       from < 0 ? [] : [[gharibKey(s, a, i + 1), [words.slice(from, to + 1).join(" "), meaning] as [string, string]]],
     ),
   );
@@ -164,16 +178,12 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
     .map((t) => ({ ...t, short: TAFSIR_SHORT[t.id] ?? t.title }));
   const toPageLabel = `العودة إلى الصفحة ${arNum(ayah.page)} في المصحف`;
   const [asbabCount, naskhCount] = ayah.nuzul ?? [0, 0];
-  const mutashabih = ayah.mutashabih ?? [0, 0];
-  const jumps = JUMPS.filter(([id]) =>
-    id === "asbab" ? asbabCount : id === "naskh" ? naskhCount : id === "mutashabih" ? mutashabih[0] + mutashabih[1] : 1,
-  );
+  const { shown, absent } = sectionsOf(ayah, meta, stale);
 
-  // Above the ayah and, on phones, kept at the bottom of the screen while reading its tafsir. The
-  // middle goes back to the ayah's page in the mushaf.
+  // Below the page and above it; on phones only below, kept at the bottom of the screen. The middle goes back to the ayah's page in the mushaf.
   const pager = (where: "top" | "bottom") => (
     <nav
-      className={`flex items-center justify-between gap-2 text-sm ${where === "bottom" ? "pager-bottom" : ""}`}
+      className={`flex items-center justify-between gap-2 text-sm ${where === "bottom" ? "pager-bottom" : "max-sm:hidden"}`}
       aria-label="تصفح الآيات"
     >
       {prevHref ? (
@@ -222,6 +232,48 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
   ];
   if (ayah.sajda) info.push(["السجدة", "في هذه الآية موضع سجدة تلاوة ۩"]);
 
+  // Called only for the sections shown: an old copy's meta file may lack the book of another.
+  const sections: Record<SectionId, () => React.ReactNode> = {
+    tafsir: () => (
+      <div className="rounded-2xl border border-border bg-surface px-5 sm:px-6 py-5">
+        <TafsirPanel tabs={tabs} surah={s} ayah={a} refs={data.tafsir} />
+      </div>
+    ),
+    gharib: () => <GharibSection entries={entries} words={words} target="ayah-text" />,
+    asbab: () => <AsbabSection surah={s} ayah={a} count={asbabCount} book={meta.nuzulBooks.asbab} />,
+    naskh: () => <NaskhSection surah={s} ayah={a} count={naskhCount} book={meta.nuzulBooks.naskh} surahs={meta.surahs} />,
+    waqf: () => (
+      <WaqfSection surah={s} ayah={a} words={words} marks={ayah.waqf} types={waqfByKey} count={ayah.stops ?? 0} book={meta.waqfBook} target="ayah-text" />
+    ),
+    qiraat: () => <QiraatSection surah={s} ayah={a} words={words} meta={meta.qiraat} target="ayah-text" riwayat={meta.riwayat} />,
+    mutashabih: () => (
+      <MutashabihSection
+        surah={s}
+        ayah={a}
+        words={words}
+        counts={ayah.mutashabih ?? [0, 0]}
+        book={meta.mutashabihBook}
+        surahs={meta.surahs}
+        target="ayah-text"
+      />
+    ),
+    tajweed: () => <TajweedSection marks={ayah.tajweed} rules={meta.tajweedRules} words={words} target="ayah-text" />,
+    info: () => (
+      <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        {info.map(([k, v]) => (
+          // On phones (2 columns) a last tile left alone on its row takes the whole row.
+          <div
+            key={k}
+            className="rounded-xl border border-border bg-surface px-3 py-2 max-sm:[&:last-child:nth-child(odd)]:col-span-2"
+          >
+            <dt className="text-xs text-muted">{k}</dt>
+            <dd className="font-bold text-sm">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    ),
+  };
+
   return (
     <article className="space-y-6">
       <PageTurn prev={prevHref ?? undefined} next={nextHref ?? undefined} />
@@ -239,6 +291,8 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
         </Link>
       </div>
       {pager("top")}
+      {stale && <OldCopy />}
+      <SectionBar shown={shown} />
 
       <div className="turn-page space-y-8">
         <section className="rounded-2xl border border-border bg-surface px-5 sm:px-8 py-6 text-center">
@@ -253,98 +307,17 @@ function AyahContent({ meta, data, s, a }: { meta: DataMeta; data: SurahData; s:
           <div className="mt-3 flex justify-center gap-2 text-xs text-muted">
             <AyahActionButtons target="ayah-text" refLabel={`${surah.name}: ${arNum(a)}`} href={self} bookmark={place} play={playKey("hafs", s, a)} />
           </div>
-          <nav aria-label="أقسام الصفحة" className="mt-4 flex flex-wrap justify-center gap-1.5 text-sm">
-            {jumps.map(([id, title]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => goToSection(id)}
-                className="rounded-full bg-accent-soft px-3 py-1 text-accent hover:underline"
-              >
-                {title}
-              </button>
-            ))}
-          </nav>
           <div className="mt-3 text-start">
             <AyahNote noteKey={place.key} href={place.href} label={place.label} />
           </div>
         </section>
 
-        <AyahSection id="info" title="بيانات الآية">
-          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {info.map(([k, v]) => (
-              // On phones (2 columns) a last tile left alone on its row takes the whole row.
-              <div
-                key={k}
-                className="rounded-xl border border-border bg-surface px-3 py-2 max-sm:[&:last-child:nth-child(odd)]:col-span-2"
-              >
-                <dt className="text-xs text-muted">{k}</dt>
-                <dd className="font-bold text-sm">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </AyahSection>
-
-        <AyahSection id="waqf" title="الوقف والابتداء">
-          <WaqfSection
-            surah={s}
-            ayah={a}
-            words={words}
-            marks={ayah.waqf}
-            types={waqfByKey}
-            count={ayah.stops ?? 0}
-            book={meta.waqfBook}
-            target="ayah-text"
-          />
-        </AyahSection>
-
-        <AyahSection id="tajweed" title="أحكام التجويد">
-          <TajweedSection marks={ayah.tajweed} rules={meta.tajweedRules} words={words} target="ayah-text" />
-        </AyahSection>
-
-        <AyahSection id="qiraat" title="القراءات">
-          <QiraatSection surah={s} ayah={a} words={words} meta={meta.qiraat} target="ayah-text" riwayat={meta.riwayat} />
-        </AyahSection>
-
-        <AyahSection id="mutashabih" title="المتشابه اللفظي">
-          <MutashabihSection
-            surah={s}
-            ayah={a}
-            words={words}
-            counts={mutashabih}
-            book={meta.mutashabihBook}
-            surahs={meta.surahs}
-            target="ayah-text"
-          />
-        </AyahSection>
-
-        <AyahSection id="gharib" title="غريب الكلمات">
-          <GharibSection entries={ayah.gharib} words={words} target="ayah-text" />
-        </AyahSection>
-
-        <AyahSection id="asbab" title="أسباب النزول">
-          <AsbabSection surah={s} ayah={a} count={asbabCount} book={meta.nuzulBooks.asbab} />
-        </AyahSection>
-
-        <AyahSection id="naskh" title="الناسخ والمنسوخ">
-          <NaskhSection surah={s} ayah={a} count={naskhCount} book={meta.nuzulBooks.naskh} surahs={meta.surahs} />
-        </AyahSection>
-
-        <AyahSection id="tafsir" title="التفسير">
-          <div className="rounded-2xl border border-border bg-surface px-5 sm:px-6 py-5">
-            <TafsirPanel tabs={tabs} surah={s} ayah={a} refs={data.tafsir} />
-          </div>
-        </AyahSection>
-
-        <AyahSection id="more" title="علوم أخرى">
-          <ul className="flex flex-wrap gap-2 text-sm text-muted">
-            {OTHER_SCIENCES.map((x) => (
-              <li key={x} className="rounded-full border border-dashed border-border px-3 py-1">
-                {x} — قريبًا
-              </li>
-            ))}
-          </ul>
-        </AyahSection>
+        {shown.map((id) => (
+          <AyahSection key={id} id={id}>
+            {sections[id]()}
+          </AyahSection>
+        ))}
+        {absent.length > 0 && <p className="text-sm text-muted">لا يوجد لهذه الآية في مصادر التطبيق: {absent.join("، ")}.</p>}
       </div>
 
       {pager("bottom")}

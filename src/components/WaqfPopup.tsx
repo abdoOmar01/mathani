@@ -36,7 +36,8 @@ function MarkInfo({ code, place, onAyahPage }: { code: string; place: Open["plac
       ) : (
         <p className="text-xs text-muted">تعذر تحميل البيانات، تحقق من الاتصال.</p>
       )}
-      {stop && meta.status === "done" && (
+      {/* A saved copy of the meta file from before the book does not name it. */}
+      {stop && meta.status === "done" && meta.data.waqfBook && (
         <div className="space-y-1 border-t border-border pt-2">
           <p className="text-xs text-muted">عند الأشموني في «{meta.data.waqfBook.title}»:</p>
           <WaqfGrades grades={stop[3]} conditional={!!stop[4]} />

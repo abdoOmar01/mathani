@@ -189,6 +189,7 @@ export default async function ReaderPage({ params }: PageProps<"/page/[page]">) 
 
   return (
     <article className="hafs-reader space-y-3" data-reader="hafs">
+      <h1 className="sr-only">{label}</h1>
       <MushafFit page={page} />
       <PageTurn prev={prev} next={next} ahead={ahead} />
       <ScrollToHash />

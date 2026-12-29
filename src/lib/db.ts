@@ -2,6 +2,8 @@ import "server-only";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { join } from "node:path";
 import {
+  DATA_FORMAT,
+  META_FILE,
   chunkPassages,
   nuzulFile,
   nuzulOn,
@@ -299,6 +301,7 @@ export const getTafsirSources = () =>
 export function getDataMeta(): DataMeta {
   const starts = getSurahStartPages();
   return {
+    v: DATA_FORMAT,
     surahs: getSurahs().map((s, i) => ({
       name: s.name_ar,
       translit: s.name_translit,
@@ -783,6 +786,7 @@ export function getSurahData(surah: number): SurahData {
     return counts[0] || counts[1] ? counts : undefined;
   };
   return {
+    v: DATA_FORMAT,
     surah,
     ayahs: ayahs.map((a) => ({
       text: a.text_uthmani,
@@ -825,8 +829,9 @@ export function getDataManifest(): DataManifest {
   const surahs = Array.from({ length: 114 }, (_, i) => i + 1);
   const pages = Array.from({ length: 604 }, (_, i) => i + 1);
   return {
+    format: DATA_FORMAT,
     core: [
-      "/data/meta.json", ...surahs.map(surahFile), ...getNuzulSurahs().map(nuzulFile), ...surahs.map(qiraatFile), ...surahs.map(mutashabihFile),
+      META_FILE, ...surahs.map(surahFile), ...getNuzulSurahs().map(nuzulFile), ...surahs.map(qiraatFile), ...surahs.map(mutashabihFile),
       ...surahs.map(waqfFile),
       "/nav-index.json", "/search-index.json",
     ],
