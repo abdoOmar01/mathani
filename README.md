@@ -267,8 +267,8 @@ similar places, ayah by ayah, with a saved filter: those whose wording differs, 
   transliteration); «متابعة القراءة» shows how far into the mushaf the last page is.
 - **Ayah page**: the tafsir first, then what explains the ayah, then the sciences of its recitation and wording, which
   start folded (`src/lib/ayah-sections.ts`); what the reader folds or opens stays so on every ayah. A folded section
-  loads nothing. What an ayah has nothing of is named in one line at the end. Chips under the ayah jump to its
-  sections, unfolding a folded one.
+  loads nothing. What an ayah has nothing of is named in one line at the end. A row of chips that stays under
+  the header (`SectionBar`) marks the section being read, and jumps to the others, unfolding a folded one.
   «غريب الكلمات» lists the ayah's unusual words with their meaning; hovering or tapping one highlights it in
   the ayah, as the tajweed rows do. «أسباب النزول» gives the narrations of «الصحيح المسند» on the ayah, and
   «الناسخ والمنسوخ» each claim that it was abrogated: Ibn al-Jawzi's position as a badge, the ayahs cited as

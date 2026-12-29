@@ -9,18 +9,19 @@ import { AyahNote } from "@/components/AyahNote";
 import { AyahText } from "@/components/AyahText";
 import { PageTurn } from "@/components/PageTurn";
 import { TrackReading } from "@/components/ReadingProgress";
-import { AyahSection, goToSection, landOnSection } from "@/components/AyahSection";
+import { AyahSection, landOnSection } from "@/components/AyahSection";
 import { GharibData } from "@/components/GharibData";
 import { GharibSection } from "@/components/GharibSection";
 import { AsbabSection, NaskhSection } from "@/components/NuzulSections";
 import { TafsirPanel } from "@/components/TafsirPanel";
 import { MutashabihSection } from "@/components/MutashabihSection";
+import { SectionBar } from "@/components/SectionBar";
 import { QiraatSection } from "@/components/QiraatSection";
 import { RiwayaAyahBox } from "@/components/RiwayaText";
 import { TajweedSection } from "@/components/TajweedSection";
 import { WaqfSection } from "@/components/WaqfSection";
 import { META_FILE, chunksFor, renewStale, load, subscribeRenewed, surahFile, type DataMeta, type SurahData } from "@/lib/ayah-data";
-import { SECTIONS, sectionsOf, type SectionId } from "@/lib/ayah-sections";
+import { sectionsOf, type SectionId } from "@/lib/ayah-sections";
 import { gharibKey, gharibWordKeys, type GharibPopupData } from "@/lib/gharib";
 import { arNum, ayahAnchor, ayahHref, ayahInfoHref, hizbLabel, revelationLabel, tokenize } from "@/lib/quran-text";
 import { playKey } from "@/lib/reciters";
@@ -179,11 +180,10 @@ function AyahContent({ meta, data, s, a, stale }: ContentProps) {
   const [asbabCount, naskhCount] = ayah.nuzul ?? [0, 0];
   const { shown, absent } = sectionsOf(ayah, meta, stale);
 
-  // Above the ayah and, on phones, kept at the bottom of the screen while reading its tafsir. The
-  // middle goes back to the ayah's page in the mushaf.
+  // Below the page and above it; on phones only below, kept at the bottom of the screen. The middle goes back to the ayah's page in the mushaf.
   const pager = (where: "top" | "bottom") => (
     <nav
-      className={`flex items-center justify-between gap-2 text-sm ${where === "bottom" ? "pager-bottom" : ""}`}
+      className={`flex items-center justify-between gap-2 text-sm ${where === "bottom" ? "pager-bottom" : "max-sm:hidden"}`}
       aria-label="تصفح الآيات"
     >
       {prevHref ? (
@@ -292,6 +292,7 @@ function AyahContent({ meta, data, s, a, stale }: ContentProps) {
       </div>
       {pager("top")}
       {stale && <OldCopy />}
+      <SectionBar shown={shown} />
 
       <div className="turn-page space-y-8">
         <section className="rounded-2xl border border-border bg-surface px-5 sm:px-8 py-6 text-center">
@@ -306,18 +307,6 @@ function AyahContent({ meta, data, s, a, stale }: ContentProps) {
           <div className="mt-3 flex justify-center gap-2 text-xs text-muted">
             <AyahActionButtons target="ayah-text" refLabel={`${surah.name}: ${arNum(a)}`} href={self} bookmark={place} play={playKey("hafs", s, a)} />
           </div>
-          <nav aria-label="أقسام الصفحة" className="mt-4 flex flex-wrap justify-center gap-1.5 text-sm">
-            {SECTIONS.filter(({ id }) => shown.includes(id)).map(({ id, chip }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => goToSection(id)}
-                className="rounded-full bg-accent-soft px-3 py-1 text-accent hover:underline"
-              >
-                {chip}
-              </button>
-            ))}
-          </nav>
           <div className="mt-3 text-start">
             <AyahNote noteKey={place.key} href={place.href} label={place.label} />
           </div>

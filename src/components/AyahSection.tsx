@@ -7,7 +7,10 @@ import { readPref, subscribePrefs, writePref } from "@/lib/prefs";
 /** The ids of the ayah page's sections the reader has folded, kept for every ayah. */
 export const FOLDED_KEY = "ayah-sections-folded";
 
-/** Opens a section (if folded) and scrolls to it: the ayah page's jump chips. */
+/** Tells <SectionBar> which section goToSection went to (a CustomEvent on window, its id in `detail`). */
+export const SECTION_PICKED = "ayah-section-picked";
+
+/** Opens a section (if folded) and scrolls to it: the ayah page's chips (SectionBar). */
 export function goToSection(id: string, glide = true) {
   const rest = parseFolded(readPref(FOLDED_KEY));
   if (rest.includes(id)) writePref(FOLDED_KEY, JSON.stringify(rest.filter((x) => x !== id)));
@@ -18,6 +21,7 @@ export function goToSection(id: string, glide = true) {
     const smooth = glide && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
     el.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
+    window.dispatchEvent(new CustomEvent(SECTION_PICKED, { detail: id }));
   });
 }
 
@@ -63,7 +67,7 @@ export function AyahSection({ id, children }: { id: SectionId; children: ReactNo
   };
 
   return (
-    <details id={`sec-${id}`} open={open} onToggle={(e) => toggle(e.currentTarget.open)} className="ayah-section group scroll-mt-20">
+    <details id={`sec-${id}`} open={open} onToggle={(e) => toggle(e.currentTarget.open)} className="ayah-section group">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg py-1 [&::-webkit-details-marker]:hidden">
         <h2 className="text-lg font-bold">{title}</h2>
         <span className="flex items-center gap-1 text-xs text-muted">

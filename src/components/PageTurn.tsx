@@ -192,8 +192,8 @@ function onTouchStart(e: TouchEvent) {
   endSwipe();
   const el = e.target as Element;
   // One finger only (pinch-zoom is not a page turn), and not in an open popover (the sidebar, the
-  // settings) or on the recitation's bar.
-  if (e.touches.length !== 1 || el.closest?.("[popover], .audio-bar") || [...document.querySelectorAll(":popover-open")].some(shown)) return;
+  // settings), on the recitation's bar, or on the ayah page's row of sections, which swipes itself.
+  if (e.touches.length !== 1 || el.closest?.("[popover], .audio-bar, .section-bar") || [...document.querySelectorAll(":popover-open")].some(shown)) return;
   const { clientX: x, clientY: y } = e.touches[0];
   swipe = { x, y, t: e.timeStamp, el, text: selected() };
   // On the element touched, not the window: a touch goes on being sent to it, and to it alone, once
