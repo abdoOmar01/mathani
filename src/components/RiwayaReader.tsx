@@ -302,6 +302,7 @@ function RiwayaPageView({ data }: { data: Loaded }) {
 
   return (
     <article className="space-y-3" data-reader={r}>
+      <h1 className="sr-only">{label}</h1>
       <MushafFit page={n} font={font} />
       <PageTurn prev={prev} next={next} shallow />
       <ScrollToHash key={`h${n}`} />
