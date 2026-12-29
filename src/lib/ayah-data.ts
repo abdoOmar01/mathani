@@ -18,6 +18,15 @@
 // their shapes, the pure helpers both sides share, and the loaders the browser uses.
 import { withBase } from "./base-path.ts";
 
+/**
+ * What /data/meta.json and /data/surah/ files hold, counted: raised by one whenever something is added to
+ * them (a science, a field), and written in them as `v`. Copies saved on a device outlive the code that
+ * made them, and one from before a science says nothing of it, which is not the same as the ayah having
+ * none: load() asks for a new copy of an older one, and says so (`stale`) when it cannot be had. It also
+ * tells a reader who downloaded the mushaf that there is more to download (OfflineNews).
+ * 1: with الوقف والابتداء (files before it have no `v`).
+ */
+export const DATA_FORMAT = 1;
 
 export interface MetaSurah {
   name: string; // Arabic
@@ -30,6 +39,7 @@ export interface MetaSurah {
 }
 
 export interface DataMeta {
+  v: number; // DATA_FORMAT
   surahs: MetaSurah[]; // index = surah - 1
   tafsirs: { id: string; title: string; author: string }[]; // in tab order
   waqfTypes: { key: string; code: string; symbol: string; name: string; rule: string }[];
@@ -173,6 +183,7 @@ export interface AyahData {
 export type ChunkRef = [from: number, to: number, chunk: number];
 
 export interface SurahData {
+  v: number; // DATA_FORMAT
   surah: number;
   ayahs: AyahData[]; // index = ayah - 1
   tafsir: Record<string, ChunkRef[]>; // by tafsir id
@@ -305,6 +316,7 @@ export interface WaqfData {
  * is said of the mushaf pages, are added after the build (pipeline/ayah-redirects.ts).
  */
 export interface DataManifest {
+  format: number; // DATA_FORMAT
   core: string[]; // paths under /data/, plus the indexes the app loads
   coreBytes?: number;
   tafsirs: { id: string; title: string; files: string[]; bytes?: number }[];
@@ -389,29 +401,90 @@ export function pickPassage(passages: Passage[], ayah: number): Passage | undefi
 
 // ---------- loading in the browser ----------
 
-/** A loaded file, or why it could not be loaded; loaders never reject. */
-export type Loaded<T> = { ok: true; data: T } | { ok: false; error: string };
+/**
+ * A loaded file, or why it could not be loaded; loaders never reject. `stale`: a copy from an older
+ * version of the app, which may lack what this one shows (DATA_FORMAT), with no newer to be had.
+ */
+export type Loaded<T> = { ok: true; data: T; stale?: boolean } | { ok: false; error: string };
+
+export const META_FILE = "/data/meta.json";
+/** The files that say which sciences an ayah has: they carry `v`. */
+const isVersioned = (path: string) => path === META_FILE || path.startsWith("/data/surah/");
+/** Whether a file was made before what this version of the app expects in it. */
+export const isOld = (path: string, data: unknown) => isVersioned(path) && ((data as { v?: number } | null)?.v ?? 0) < DATA_FORMAT;
+
+/** How long a new copy of an old file is waited for, before the old one is shown (ms). */
+const RENEW_MS = 2000;
 
 // One promise per file for the session (React's use() needs the same promise on every render);
 // a failed load is forgotten so that it can be retried.
 const cache = new Map<string, Promise<Loaded<unknown>>>();
 // The files whose load has finished, for peek().
 const loaded = new Map<string, unknown>();
+// The files shown from an old copy.
+const stale = new Set<string>();
+const listeners = new Set<() => void>();
+
+async function get(path: string, init?: RequestInit): Promise<Loaded<unknown>> {
+  try {
+    const r = await fetch(withBase(path), init);
+    return r.ok ? { ok: true, data: (await r.json()) as unknown } : { ok: false, error: `HTTP ${r.status}` };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
+}
+
+/**
+ * A new copy of an old file. "no-cache" has the service worker ask the network, and answer with its copy only
+ * if there is none (public/sw.js). One that comes too late takes the old one's place (subscribeRenewed).
+ */
+async function renewed(path: string, old: Loaded<unknown>): Promise<Loaded<unknown>> {
+  const asked = get(path, { cache: "no-cache" }).then((r) => (r.ok && !isOld(path, r.data) ? r : undefined));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), RENEW_MS);
+  });
+  const fresh = await Promise.race([asked, late]);
+  clearTimeout(timer);
+  if (fresh) return fresh;
+  stale.add(path);
+  void asked.then((r) => {
+    if (!r || !stale.delete(path)) return;
+    loaded.set(path, r.data);
+    cache.set(path, Promise.resolve(r));
+    for (const fn of listeners) fn();
+  });
+  return { ...old, stale: true } as Loaded<unknown>;
+}
 
 export function load<T>(path: string): Promise<Loaded<T>> {
   let p = cache.get(path) as Promise<Loaded<T>> | undefined;
   if (!p) {
-    p = fetch(withBase(path))
-      .then(async (r) => (r.ok ? { ok: true as const, data: (await r.json()) as T } : { ok: false as const, error: `HTTP ${r.status}` }))
-      .catch((e: unknown) => ({ ok: false as const, error: String(e) }))
+    p = get(path)
+      .then((r) => (r.ok && isOld(path, r.data) ? renewed(path, r) : r))
       .then((r) => {
         if (r.ok) loaded.set(path, r.data);
         else cache.delete(path);
-        return r;
+        return r as Loaded<T>;
       });
     cache.set(path, p);
   }
   return p;
+}
+
+/** Has the files shown from an old copy asked for again: at a tap, or once the connection is back. */
+export function renewStale() {
+  if (!stale.size) return;
+  for (const path of stale) cache.delete(path);
+  stale.clear();
+  for (const fn of listeners) fn();
+}
+if (typeof window !== "undefined") window.addEventListener("online", renewStale);
+
+/** Tells when files shown from an old copy are to be loaded again. */
+export function subscribeRenewed(fn: () => void) {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
 }
 
 /**
